@@ -106,9 +106,9 @@ namespace Belay.World
 
         private bool TryStart(string id)
         {
-            if (!InLobby || CL_EventManager.currentLevel == null)
+            if (!InLobby || CL_EventManager.currentLevel == null || LoadGuard.Busy)
             {
-                return false; // not in a level yet: try again soon
+                return false; // not in a level yet, or still building the map: try again soon
             }
             Dictionary<string, SessionEvent> current = CurrentDict();
             Dictionary<string, SessionEvent> previous = PreviousDict();

@@ -148,6 +148,10 @@ namespace Belay.World
                 return;
             }
             nextRetry = Time.unscaledTime + 1f;
+            if (LoadGuard.Busy)
+            {
+                return; // keep what was missed until the map is built
+            }
             if (NetSession.Instance == null || !NetSession.Instance.InLobby || !CL_GameManager.IsInGame())
             {
                 missed.Clear();
@@ -180,6 +184,16 @@ namespace Belay.World
 
         private static bool ApplyPress(string id, bool catchingUp = false, System.Collections.Generic.Dictionary<string, CL_Button> buttons = null)
         {
+            if (LoadGuard.Busy)
+            {
+                // Still building the map here: a press that starts a sequence now can hang the load.
+                if (!missed.ContainsKey(id))
+                {
+                    Plugin.Log.LogInfo("Teammate pressed a button while the map is still loading here; pressing it after: " + id);
+                    missed[id] = Time.unscaledTime;
+                }
+                return false;
+            }
             CL_Button button = null;
             if (buttons != null)
             {
