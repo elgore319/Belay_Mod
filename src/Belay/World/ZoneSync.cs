@@ -186,6 +186,16 @@ namespace Belay.World
         private bool Apply(string id, bool catchingUp = false, Dictionary<string, UT_TriggerZone> zones = null)
         {
             // Retrying missed sequences passes one shared lookup instead of scanning every zone per id.
+            if (LoadGuard.Busy)
+            {
+                // Still building the map here: starting it now can hang the load. Replay it once the build is done.
+                if (!missed.ContainsKey(id))
+                {
+                    Plugin.Log.LogInfo("Teammate started a sequence while the map is still loading here; starting it after: " + id);
+                    missed[id] = Time.unscaledTime;
+                }
+                return false;
+            }
             UT_TriggerZone zone = null;
             if (zones != null) zones.TryGetValue(id, out zone);
             else zone = IdLookup.Find<UT_TriggerZone>(id);
@@ -240,12 +250,20 @@ namespace Belay.World
                 return;
             }
             nextRetry = Time.unscaledTime + 1f;
+            if (LoadGuard.Busy)
+            {
+                return; // keep what was missed until the map is built
+            }
             if (NetSession.Instance == null || !NetSession.Instance.InLobby || !CL_GameManager.IsInGame())
             {
                 missed.Clear();
                 return;
             }
             if (!WorldSpace.Ready)
+            {
+                return;
+            }
+            if (LoadGuard.Busy)
             {
                 return;
             }
