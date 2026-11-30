@@ -59,12 +59,15 @@ namespace Belay.Players.Avatar
         private static readonly Mesh[] headMeshes = new Mesh[AvatarDesign.HeadStyles];
         private static readonly Mesh[] lookHeads = new Mesh[LoreLooks.Count];
         private static readonly Mesh[] lookExtras = new Mesh[LoreLooks.Count];
+        // Each head's headlamp, shown only while the player carries the game's lamp.
+        private static readonly Mesh[] headLamps = new Mesh[AvatarDesign.HeadStyles];
+        private static readonly Mesh[] lookLamps = new Mesh[LoreLooks.Count];
         private static Mesh torsoMesh, upperArmMesh, forearmMesh, thighMesh, shinMesh, bootMesh;
         private static Mesh fistLeft, fistRight, openLeft, openRight;
         private static Shader litShader;
 
         private readonly Transform root;
-        private readonly Transform torso, head, extra;
+        private readonly Transform torso, head, extra, lampGear;
         private readonly Limb leftArm, rightArm, leftLeg, rightLeg;
         private readonly Transform leftBoot, rightBoot;
         private readonly Transform leftFist, rightFist, leftOpen, rightOpen;
@@ -151,6 +154,11 @@ namespace Belay.Players.Avatar
             leftOpen = Part("LeftHand", openLeft, materials);
             rightOpen = Part("RightHand", openRight, materials);
 
+            lampGear = Part("HeadlampGear", headLamps[0], materials);
+            lampGear.SetParent(head, false);
+            lampGear.localScale = Vector3.one;
+            lampGear.gameObject.SetActive(false);
+
             var lampObject = new GameObject("Headlamp");
             lampObject.transform.SetParent(head, false);
             lampObject.transform.localPosition = new Vector3(0, 0.215f, 0.17f);
@@ -176,6 +184,9 @@ namespace Belay.Players.Avatar
             head.GetComponent<MeshFilter>().sharedMesh = lore
                 ? lookHeads[wanted.Look]
                 : headMeshes[Mathf.Clamp(wanted.Headgear, 0, headMeshes.Length - 1)];
+            lampGear.GetComponent<MeshFilter>().sharedMesh = lore
+                ? lookLamps[wanted.Look]
+                : headLamps[Mathf.Clamp(wanted.Headgear, 0, headLamps.Length - 1)];
             extra.GetComponent<MeshFilter>().sharedMesh = lore ? lookExtras[wanted.Look] : null;
             extra.gameObject.SetActive(lore);
             modelKind = ModelFor(wanted);
@@ -265,7 +276,7 @@ namespace Belay.Players.Avatar
         public void Pose(Vector3 position, float yaw, float pitch, Vector3 leftHand, Vector3 rightHand,
             bool leftGrip, bool rightGrip, Vector3 velocity, bool inventoryOpen, float dt,
             string leftHandSkin = null, string rightHandSkin = null, string leftItem = null, string rightItem = null,
-            bool crouched = false)
+            bool crouched = false, bool headlamp = false)
         {
             bool hanging = leftGrip || rightGrip;
             float actionLean = 0f;
@@ -424,7 +435,12 @@ namespace Belay.Players.Avatar
             Quaternion headRotation = Quaternion.Euler(Mathf.Clamp(signedPitch, -75f, 75f) * 0.85f, headYaw, 0);
             head.SetPositionAndRotation(neck, headRotation);
             HeadTop = neck + Vector3.up * (0.3f * Scale);
-            bool lampOn = HeadlampsEnabled && LoreLooks.HasLamp(outfit.Look);
+            // No one starts with a headlamp: it shows (and lights) while the player carries the game's lamp.
+            if (lampGear.gameObject.activeSelf != headlamp)
+            {
+                lampGear.gameObject.SetActive(headlamp);
+            }
+            bool lampOn = HeadlampsEnabled && headlamp;
             if (lamp.enabled != lampOn)
             {
                 lamp.enabled = lampOn;
@@ -824,12 +840,12 @@ namespace Belay.Players.Avatar
             for (int style = 0; style < headMeshes.Length; style++)
             {
                 int which = style;
-                headMeshes[style] = Build("Belay_Head" + style, k => AvatarDesign.BuildHead(k, which));
+                headMeshes[style] = Build("Belay_Head" + style, k => AvatarDesign.BuildHead(k, which), out headLamps[style]);
             }
             for (int look = 1; look < LoreLooks.Count; look++)
             {
                 int which = look;
-                lookHeads[look] = Build("Belay_LookHead" + look, k => LoreLooks.BuildHead(k, which));
+                lookHeads[look] = Build("Belay_LookHead" + look, k => LoreLooks.BuildHead(k, which), out lookLamps[look]);
                 lookExtras[look] = Build("Belay_LookExtra" + look, k => LoreLooks.BuildExtra(k, which));
             }
             upperArmMesh = Build("Belay_UpperArm", AvatarDesign.BuildUpperArm);
@@ -841,6 +857,18 @@ namespace Belay.Players.Avatar
             fistRight = Build("Belay_FistR", k => AvatarDesign.BuildFist(k, false));
             openLeft = Build("Belay_HandL", k => AvatarDesign.BuildOpenHand(k, true));
             openRight = Build("Belay_HandR", k => AvatarDesign.BuildOpenHand(k, false));
+        }
+
+        /// <summary>Builds a head, with its headlamp as a mesh of its own.</summary>
+        private static Mesh Build(string name, System.Action<MeshKit> build, out Mesh lampMesh)
+        {
+            var kit = new MeshKit(Slot.Count) { LampKit = new MeshKit(Slot.Count) };
+            build(kit);
+            Mesh mesh = kit.ToMesh(name);
+            Object.DontDestroyOnLoad(mesh);
+            lampMesh = kit.LampKit.ToMesh(name + "_Lamp");
+            Object.DontDestroyOnLoad(lampMesh);
+            return mesh;
         }
 
         private static Mesh Build(string name, System.Action<MeshKit> build)

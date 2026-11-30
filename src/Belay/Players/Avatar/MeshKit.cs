@@ -14,6 +14,12 @@ namespace Belay.Players.Avatar
         public readonly List<Vector3> Normals = new List<Vector3>();
         public readonly List<int>[] Submeshes;
 
+        /// <summary>
+        /// Where headlamp parts go (<see cref="AvatarDesign.Headlamp"/>): a separate kit, since the lamp is only
+        /// worn by players carrying the game's lamp. Null drops them.
+        /// </summary>
+        public MeshKit LampKit;
+
         private int current;
 
         public MeshKit(int submeshCount)

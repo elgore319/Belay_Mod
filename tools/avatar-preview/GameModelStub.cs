@@ -7,6 +7,6 @@ namespace Belay.Players.Avatar
     public sealed class GameModelAvatar
     {
         public const string GiantRoach = "roach", ZombieScientist = "zombie-scientist", ZombieSecurity = "zombie-security",
-            Soach = "soach";
+            Soach = "soach", RadSuit = "radsuit";
     }
 }

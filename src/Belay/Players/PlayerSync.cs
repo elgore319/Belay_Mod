@@ -77,6 +77,7 @@ namespace Belay.Players
                 Crouched = player.IsCrouching(),
                 LeftItem = Avatar.HeldItems.LocalHeld(0),
                 RightItem = Avatar.HeldItems.LocalHeld(1),
+                Headlamp = Avatar.HeadlampItem.LocalCarries(),
             };
         }
 

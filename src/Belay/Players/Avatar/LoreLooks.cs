@@ -120,11 +120,6 @@ namespace Belay.Players.Avatar
 
         public static bool Valid(int look) => look > 0 && look < Count;
 
-        /// <summary>
-        /// Whether the look wears a headlamp (researcher, pier worker, scavenger and denizen don't, and their
-        /// teammate light stays off).
-        /// </summary>
-        public static bool HasLamp(int look) => !(look == Researcher || look == PierWorker || look == Scavenger || look == Denizen);
 
         /// <summary>Texture recipes for a look. Swatch picks (null = none) override the look's colors.</summary>
         public static PixelTextures.Recipe[] Recipes(int look, Color player, Color? jacket, Color? hat, Color? pants, Color? pack)
@@ -244,12 +239,7 @@ namespace Belay.Players.Avatar
 
         private static void Lamp(MeshKit k, float mount, float depth, float strapZ, float strapRadius)
         {
-            if (strapRadius > 0f)
-            {
-                k.Use(Slot.Webbing).Torus(new Vector3(0, 0.208f, strapZ), Vector3.up, strapRadius, 0.009f, 10, 4);
-            }
-            k.Use(Slot.Webbing).Box(new Vector3(0, 0.215f, mount), new Vector3(0.075f, 0.05f, depth));
-            k.Use(Slot.Lamp).Tube(new Vector3(0, 0.215f, 0.157f), new Vector3(0, 0.215f, 0.166f), 0.019f, 0.019f, 8);
+            AvatarDesign.Headlamp(k, mount, depth, strapZ, strapRadius);
         }
 
         /// <summary>Sealed hood over the head and shoulders, wide face window, twin-filter respirator.</summary>
@@ -286,6 +276,7 @@ namespace Belay.Players.Avatar
                 k.Use(Slot.Metal).Torus(a + new Vector3(side * 0.025f, -0.015f, 0.015f), new Vector3(side * 0.05f, -0.03f, 0.03f), 0.027f, 0.005f, 8, 4);
             }
             k.Use(Slot.Webbing).Tube(new Vector3(0, 0.04f, 0.15f), new Vector3(0, 0.07f, 0.155f), 0.014f, 0.012f, 6);
+            Lamp(k, 0.13f, 0.06f, -0.01f, 0.126f);
         }
 
         /// <summary>Hard hat with a full brim and a ridge, ear defenders.</summary>
@@ -325,6 +316,7 @@ namespace Belay.Players.Avatar
             }, 12, true, true);
             k.Use(Slot.Accent).Tube(new Vector3(-0.1f, 0.18f, 0.03f), new Vector3(0, 0.03f, 0.08f), 0.006f, 0.006f, 4);
             k.Use(Slot.Accent).Tube(new Vector3(0.1f, 0.18f, 0.03f), new Vector3(0, 0.03f, 0.08f), 0.006f, 0.006f, 4);
+            Lamp(k, 0.135f, 0.05f, -0.005f, 0.116f);
         }
 
         /// <summary>Rags wound round the head and face, a strip trailing at the back, goggles over the top.</summary>
@@ -343,6 +335,7 @@ namespace Belay.Players.Avatar
             k.Block(new Vector3(0.0f, 0.04f, -0.1f), 0.11f, 0.05f, 0.02f, 0.06f, 0.025f, -0.03f, 0.02f);
             k.Block(new Vector3(0.03f, 0.06f, -0.095f), 0.08f, 0.035f, 0.015f, 0.04f, 0.02f, -0.02f, 0.03f);
             Goggles(k, Slot.Accent, Slot.Webbing);
+            Lamp(k, 0.13f, 0.06f, 0.0f, 0.108f);
         }
 
         /// <summary>Parka hood up, cinched round the face with a thick fur ruff.</summary>
@@ -456,6 +449,27 @@ namespace Belay.Players.Avatar
             k.Ellipsoid(new Vector3(0, 0.15f, -0.05f), new Vector3(0.115f, 0.115f, 0.1f), 3, 9, true);
             k.Block(new Vector3(0, -0.01f, -0.07f), 0.15f, 0.2f, 0.1f, 0.21f, 0.12f, 0.01f);
             k.Use(Slot.Accent).Ellipsoid(new Vector3(0.05f, 0.21f, 0.06f), new Vector3(0.03f, 0.02f, 0.03f), 2, 6);
+            // Cracks across the skull and a broken-off chunk over one eye.
+            k.Use(Slot.Visor);
+            k.Tube(new Vector3(-0.02f, 0.255f, 0.06f), new Vector3(-0.05f, 0.22f, 0.085f), 0.004f, 0.004f, 4);
+            k.Tube(new Vector3(-0.05f, 0.22f, 0.085f), new Vector3(-0.035f, 0.19f, 0.097f), 0.004f, 0.004f, 4);
+            k.Tube(new Vector3(0.04f, 0.25f, 0.05f), new Vector3(0.07f, 0.23f, 0.06f), 0.004f, 0.004f, 4);
+            k.Ellipsoid(new Vector3(0.055f, 0.175f, 0.083f), new Vector3(0.022f, 0.02f, 0.012f), 2, 6);
+            // Sinews standing out down the neck.
+            k.Use(Slot.Flesh);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                k.Tube(new Vector3(side * 0.035f, -0.01f, 0.035f), new Vector3(side * 0.05f, 0.075f, 0.03f), 0.009f, 0.007f, 5);
+                k.Tube(new Vector3(side * 0.015f, -0.01f, 0.05f), new Vector3(side * 0.02f, 0.06f, 0.05f), 0.007f, 0.006f, 4);
+            }
+            // Strips of the hood hanging loose.
+            k.Use(Slot.Jacket);
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -0.09f + i * 0.06f;
+                k.Block(new Vector3(x, -0.06f - 0.02f * (i % 2), -0.1f), 0.08f, 0.012f, 0.01f, 0.035f, 0.012f);
+            }
+            Lamp(k, 0.12f, 0.08f, -0.005f, 0.092f);
         }
 
         // ---------------------------------------------------------------------------------------------
@@ -723,27 +737,72 @@ namespace Belay.Players.Avatar
 
         private static void DenizenExtra(MeshKit k)
         {
-            // The jacket torn open over bare ribs, shredded cloth hanging off the hem.
-            k.Use(Slot.Visor).Box(new Vector3(0, 0.29f, 0.122f), new Vector3(0.17f, 0.25f, 0.012f));
+            // The jacket torn open over a dark cavity and curved ribs either side of the breastbone.
+            k.Use(Slot.Visor).Ellipsoid(new Vector3(0, 0.29f, 0.118f), new Vector3(0.11f, 0.15f, 0.02f), 3, 10);
             k.Use(Slot.Flesh);
+            for (int i = 0; i < 5; i++)
+            {
+                float y = 0.37f - i * 0.045f;
+                float reach = 0.1f - Mathf.Abs(i - 1.5f) * 0.01f;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector3 prev = new Vector3(side * 0.012f, y, 0.138f);
+                    for (int seg = 1; seg <= 4; seg++)
+                    {
+                        float t = seg / 4f;
+                        var p = new Vector3(side * (0.012f + reach * t), y - 0.03f * t * t, 0.138f - 0.035f * t * t);
+                        k.Tube(prev, p, 0.008f, 0.008f, 5);
+                        prev = p;
+                    }
+                }
+            }
+            k.Box(new Vector3(0, 0.29f, 0.14f), new Vector3(0.024f, 0.22f, 0.016f)); // breastbone
+            for (int side = -1; side <= 1; side += 2)
+            {
+                k.Tube(new Vector3(side * 0.02f, 0.44f, 0.12f), new Vector3(side * 0.14f, 0.46f, 0.07f), 0.011f, 0.01f, 5); // collarbone
+            }
+            // Ragged flaps of jacket peeled back round the tear.
+            k.Use(Slot.Jacket);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    float y = 0.18f + i * 0.07f;
+                    float w = 0.03f + 0.02f * Mathf.Abs(Mathf.Sin(i * 2.3f + side));
+                    k.Block(new Vector3(side * (0.115f + 0.01f * (i % 2)), y, 0.13f), 0.06f, w, 0.012f, w * 0.4f, 0.01f, 0.012f, side * 0.025f);
+                }
+            }
+            // Shredded hem.
+            for (int i = 0; i < 11; i++)
+            {
+                float a = (i + 0.3f) * Mathf.PI * 2f / 11f;
+                float len = 0.05f + 0.09f * Mathf.Abs(Mathf.Sin(i * 1.9f));
+                Vector3 p = new Vector3(Mathf.Sin(a) * 0.185f, 0f, Mathf.Cos(a) * 0.125f);
+                k.Block(p - new Vector3(0, len, 0), len, 0.015f, 0.012f, 0.06f, 0.02f);
+            }
+            // A tear down the back showing the spine and a shoulder blade.
+            k.Use(Slot.Visor).Ellipsoid(new Vector3(0.0f, 0.3f, -0.122f), new Vector3(0.06f, 0.16f, 0.02f), 3, 8);
+            k.Use(Slot.Flesh);
+            for (int i = 0; i < 7; i++)
+            {
+                k.Block(new Vector3(0, 0.16f + i * 0.042f, -0.134f), 0.028f, 0.03f, 0.022f, 0.026f, 0.02f);
+            }
+            k.Ellipsoid(new Vector3(0.09f, 0.38f, -0.128f), new Vector3(0.05f, 0.065f, 0.012f), 2, 7);
+            // A snapped harness strap hanging off one shoulder.
+            k.Use(Slot.Webbing);
+            k.Box(new Vector3(-0.1f, 0.4f, 0.14f), new Vector3(0.03f, 0.12f, 0.01f));
+            k.Tube(new Vector3(-0.1f, 0.34f, 0.145f), new Vector3(-0.125f, 0.2f, 0.16f), 0.012f, 0.008f, 4);
+            k.Use(Slot.Metal).Torus(new Vector3(-0.125f, 0.19f, 0.162f), Vector3.forward, 0.016f, 0.005f, 8, 4);
+            // Old blood: a soaked patch, drips and a smear across the back.
+            k.Use(Slot.Accent);
+            k.Ellipsoid(new Vector3(-0.11f, 0.1f, 0.128f), new Vector3(0.06f, 0.08f, 0.012f), 2, 7);
             for (int i = 0; i < 4; i++)
             {
-                float y = 0.2f + i * 0.06f;
-                float w = 0.15f - Mathf.Abs(i - 1.5f) * 0.012f;
-                k.Block(new Vector3(0, y, 0.13f), 0.018f, w, 0.016f, w * 0.96f, 0.016f, 0.003f);
+                float x = -0.14f + i * 0.025f;
+                k.Ellipsoid(new Vector3(x, 0.02f - 0.02f * (i % 2), 0.13f), new Vector3(0.01f, 0.03f + 0.012f * i, 0.008f), 2, 5);
             }
-            k.Box(new Vector3(0, 0.29f, 0.136f), new Vector3(0.025f, 0.27f, 0.016f));
-            k.Use(Slot.Jacket);
-            for (int i = 0; i < 9; i++)
-            {
-                float a = (i + 0.3f) * Mathf.PI * 2f / 9f;
-                float len = 0.06f + 0.07f * Mathf.Abs(Mathf.Sin(i * 1.9f));
-                Vector3 p = new Vector3(Mathf.Sin(a) * 0.18f, -0.0f, Mathf.Cos(a) * 0.12f);
-                k.Block(p - new Vector3(0, len, 0), len, 0.02f, 0.015f, 0.07f, 0.02f);
-            }
-            k.Use(Slot.Accent);
-            k.Ellipsoid(new Vector3(-0.1f, 0.12f, 0.125f), new Vector3(0.06f, 0.08f, 0.012f), 2, 6);
             k.Ellipsoid(new Vector3(0.13f, 0.4f, -0.1f), new Vector3(0.07f, 0.06f, 0.03f), 2, 6);
+            k.Ellipsoid(new Vector3(-0.08f, 0.22f, -0.12f), new Vector3(0.05f, 0.03f, 0.012f), 2, 6);
         }
     }
 }

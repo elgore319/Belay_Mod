@@ -210,7 +210,7 @@ namespace Belay.Players.Avatar
             BuildHead(k, HeadHelmet);
         }
 
-        /// <summary>Head, headgear, goggles and headlamp. Origin at the base of the neck, +z is where they look.</summary>
+        /// <summary>Head, headgear, goggles and (into the lamp kit) headlamp. Origin at the base of the neck, +z is where they look.</summary>
         public static void BuildHead(MeshKit k, int style)
         {
             // Neck gaiter and a face covered by a balaclava.
@@ -271,13 +271,27 @@ namespace Belay.Players.Avatar
                     break;
             }
 
-            // Headlamp on the front, in the same spot whatever is worn (the light source sits there).
+            Headlamp(k, lampMount, lampDepth, strapZ, strapRadius);
+        }
+
+        /// <summary>
+        /// The headlamp, into <see cref="MeshKit.LampKit"/>: on the front, in the same spot whatever is worn (the
+        /// light source sits there). <paramref name="mount"/> and <paramref name="depth"/> place its housing
+        /// against the headgear; a strap of <paramref name="strapRadius"/> (0 = clipped on) goes round the head.
+        /// </summary>
+        public static void Headlamp(MeshKit k, float mount, float depth, float strapZ, float strapRadius)
+        {
+            MeshKit lamp = k.LampKit;
+            if (lamp == null)
+            {
+                return;
+            }
             if (strapRadius > 0f)
             {
-                k.Use(Slot.Webbing).Torus(new Vector3(0, 0.208f, strapZ), Vector3.up, strapRadius, 0.009f, 10, 4);
+                lamp.Use(Slot.Webbing).Torus(new Vector3(0, 0.208f, strapZ), Vector3.up, strapRadius, 0.009f, 10, 4);
             }
-            k.Use(Slot.Webbing).Box(new Vector3(0, 0.215f, lampMount), new Vector3(0.075f, 0.05f, lampDepth));
-            k.Use(Slot.Lamp).Tube(new Vector3(0, 0.215f, 0.157f), new Vector3(0, 0.215f, 0.166f), 0.019f, 0.019f, 8);
+            lamp.Use(Slot.Webbing).Box(new Vector3(0, 0.215f, mount), new Vector3(0.075f, 0.05f, depth));
+            lamp.Use(Slot.Lamp).Tube(new Vector3(0, 0.215f, 0.157f), new Vector3(0, 0.215f, 0.166f), 0.019f, 0.019f, 8);
         }
 
         // Limbs are built one unit long along +z and stretched to the bone length in game. Local +y is the
