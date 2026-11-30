@@ -435,12 +435,66 @@ namespace Belay.Players.Avatar
             k.Torus(new Vector3(0, 0.035f, 0.015f), Vector3.up, 0.072f, 0.022f, 10, 5);
             k.Torus(new Vector3(0, 0.065f, 0.025f), new Vector3(0, 1f, 0.15f), 0.068f, 0.018f, 10, 5);
             k.Block(new Vector3(0.03f, -0.04f, 0.08f), 0.07f, 0.04f, 0.015f, 0.035f, 0.015f, 0.01f, 0.01f);
-            k.Use(Slot.Accent);
-            for (int i = 0; i < 12; i++)
+            // Hood construction: a center seam over the crown, side panel seams, a stiffened wire rim round the
+            // opening, and drawcords with toggles hanging under the chin.
+            k.Use(Slot.Webbing);
+            Vector3 prev = Vector3.zero;
+            for (int i = 0; i <= 8; i++)
             {
-                float a = i * Mathf.PI * 2f / 12f;
-                Vector3 p = new Vector3(Mathf.Cos(a) * 0.112f, 0.13f + Mathf.Sin(a) * 0.118f, 0.085f);
-                k.Ellipsoid(p, new Vector3(0.032f, 0.032f, 0.03f), 2, 6);
+                float t = Mathf.Lerp(0.15f, Mathf.PI - 0.25f, i / 8f);
+                Vector3 p = new Vector3(0, 0.15f + Mathf.Sin(t) * 0.138f, -0.03f + Mathf.Cos(t) * 0.143f);
+                if (i > 0)
+                {
+                    k.Tube(prev, p, 0.005f, 0.005f, 4);
+                }
+                prev = p;
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = 0; i <= 6; i++)
+                {
+                    float t = Mathf.Lerp(0.1f, Mathf.PI * 0.62f, i / 6f);
+                    Vector3 p = new Vector3(side * 0.07f, 0.15f + Mathf.Sin(t) * 0.118f, -0.04f + Mathf.Cos(t) * 0.12f);
+                    p.x = side * Mathf.Sqrt(Mathf.Max(0f, 1f - Mathf.Pow((p.y - 0.15f) / 0.137f, 2) - Mathf.Pow((p.z + 0.03f) / 0.142f, 2))) * 0.132f;
+                    if (i > 0)
+                    {
+                        k.Tube(prev, p, 0.004f, 0.004f, 4);
+                    }
+                    prev = p;
+                }
+                Vector3 cord = new Vector3(side * 0.05f, 0.03f, 0.1f);
+                k.Use(Slot.Webbing).Tube(cord, cord + new Vector3(side * 0.006f, -0.07f, 0.012f), 0.004f, 0.004f, 4);
+                k.Use(Slot.Metal).Tube(cord + new Vector3(side * 0.006f, -0.07f, 0.012f), cord + new Vector3(side * 0.007f, -0.095f, 0.014f), 0.009f, 0.007f, 6);
+                k.Use(Slot.Webbing);
+            }
+            k.Use(Slot.JacketTrim).Torus(new Vector3(0, 0.13f, 0.08f), Vector3.forward, 0.11f, 0.012f, 16, 4);
+
+            // Fur ruff: a dense inner ring of short tufts and an outer ring of longer, uneven locks fanning out
+            // and forward, in two tones so it reads as fur rather than beads.
+            for (int i = 0; i < 22; i++)
+            {
+                float a = i * Mathf.PI * 2f / 22f;
+                Vector2 d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                Vector3 p = new Vector3(d.x * 0.104f, 0.13f + d.y * 0.11f, 0.09f);
+                k.Use(i % 3 == 0 ? Slot.Pad : Slot.Accent).Ellipsoid(p, new Vector3(0.02f, 0.02f, 0.018f), 2, 5);
+            }
+            for (int layer = 0; layer < 2; layer++)
+            {
+                int count = layer == 0 ? 26 : 20;
+                for (int i = 0; i < count; i++)
+                {
+                    float a = (i + 0.5f * layer) * Mathf.PI * 2f / count;
+                    Vector2 d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                    float jitter = Mathf.Abs(Mathf.Sin(i * 2.7f + layer * 1.3f));
+                    float len = (layer == 0 ? 0.026f : 0.018f) + 0.014f * jitter;
+                    float ring = layer == 0 ? 0.124f : 0.132f;
+                    Vector3 root = new Vector3(d.x * ring, 0.13f + d.y * (ring + 0.006f), 0.08f - layer * 0.02f);
+                    // Locks lie forward and outward, and hang a little under their own weight.
+                    Vector3 dir = new Vector3(d.x * 0.55f, d.y * 0.55f - 0.25f, 0.8f).normalized;
+                    Vector3 tip = root + dir * len;
+                    k.Use((i + layer) % 3 == 0 ? Slot.Pad : Slot.Accent);
+                    k.Ellipsoid((root + tip) * 0.5f, new Vector3(0.017f + 0.004f * jitter, 0.016f, 0.014f + len * 0.45f), 2, 5);
+                }
             }
             Lamp(k, 0.115f, 0.085f, -0.03f, 0.13f);
         }
