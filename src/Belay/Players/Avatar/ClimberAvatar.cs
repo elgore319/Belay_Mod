@@ -578,6 +578,13 @@ namespace Belay.Players.Avatar
                     }
                 }
             }
+            // A worn item (the EVA glove) takes the place of the fist.
+            MeshRenderer fistRenderer = fist.GetComponent<MeshRenderer>();
+            bool showFist = heldModels[hand] == null || !HeldGrip.IsWorn(item);
+            if (fistRenderer != null && !climberHidden && fistRenderer.enabled != showFist)
+            {
+                fistRenderer.enabled = showFist;
+            }
             return item != null;
         }
 

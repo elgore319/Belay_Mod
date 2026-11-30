@@ -137,6 +137,9 @@ namespace Belay.Players.Avatar
             bool any = false;
             Vector3 massSum = Vector3.zero;
             float massTotal = 0f;
+            int unread = 0;
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
             foreach (Piece piece in pieces)
             {
                 Bounds local = piece.Mesh != null ? piece.Mesh.bounds : piece.Sprite.bounds;
@@ -150,20 +153,23 @@ namespace Belay.Players.Avatar
                 {
                     bounds.Encapsulate(b);
                 }
-                if (piece.Mesh != null && piece.Mesh.isReadable && piece.Mesh.vertexCount > 0)
+                if (piece.Mesh != null && ReadMesh(piece.Mesh, verts, tris))
                 {
-                    foreach (Vector3 v in piece.Mesh.vertices)
+                    for (int i = 0; i < verts.Count; i++)
                     {
-                        massSum += piece.Matrix.MultiplyPoint3x4(v);
-                        massTotal += 1f;
+                        verts[i] = piece.Matrix.MultiplyPoint3x4(verts[i]);
                     }
+                    HeldGrip.AddSurface(verts, tris, ref massSum, ref massTotal);
                 }
                 else
                 {
-                    float volume = Mathf.Max(1e-6f, b.size.x * b.size.y * b.size.z);
-                    massSum += b.center * volume;
-                    massTotal += volume;
+                    unread++;
+                    HeldGrip.AddBox(b.center, b.size, ref massSum, ref massTotal);
                 }
+            }
+            if (unread > 0)
+            {
+                Plugin.Log?.LogInfo("Held item " + prefabName + ": couldn't read " + unread + " of " + pieces.Count + " meshes, guessing its heavy end from their boxes");
             }
             Vector3 mass = massTotal > 0f ? massSum / massTotal : bounds.center;
             Vector3 size = bounds.size;
@@ -271,6 +277,111 @@ namespace Belay.Players.Avatar
                 holder = go.transform;
             }
             return holder;
+        }
+
+        /// <summary>
+        /// A mesh's vertices and triangles. A mesh shipped without CPU-side data (not readable) used to count as
+        /// its bounding box, and a one-piece model's box says nothing about which end is heavy (the hammer
+        /// could come out head down), so those are copied back from the GPU.
+        /// </summary>
+        private static bool ReadMesh(Mesh mesh, List<Vector3> verts, List<int> tris)
+        {
+            verts.Clear();
+            tris.Clear();
+            try
+            {
+                if (mesh.vertexCount == 0)
+                {
+                    return false;
+                }
+                if (mesh.isReadable)
+                {
+                    mesh.GetVertices(verts);
+                    for (int s = 0; s < mesh.subMeshCount; s++)
+                    {
+                        if (mesh.GetTopology(s) == MeshTopology.Triangles)
+                        {
+                            tris.AddRange(mesh.GetTriangles(s));
+                        }
+                    }
+                    return tris.Count > 0;
+                }
+                return ReadMeshFromGpu(mesh, verts, tris);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log?.LogInfo("Can't read held item mesh " + mesh.name + ": " + e.Message);
+                verts.Clear();
+                tris.Clear();
+                return false;
+            }
+        }
+
+        private static bool ReadMeshFromGpu(Mesh mesh, List<Vector3> verts, List<int> tris)
+        {
+            var position = UnityEngine.Rendering.VertexAttribute.Position;
+            if (!mesh.HasVertexAttribute(position) || mesh.GetVertexAttributeFormat(position) != UnityEngine.Rendering.VertexAttributeFormat.Float32
+                || mesh.GetVertexAttributeDimension(position) < 3)
+            {
+                return false;
+            }
+            int stream = mesh.GetVertexAttributeStream(position);
+            int offset = mesh.GetVertexAttributeOffset(position);
+            int stride = mesh.GetVertexBufferStride(stream);
+            int count = mesh.vertexCount;
+            if (stride <= 0 || offset + 12 > stride)
+            {
+                return false;
+            }
+            var raw = new byte[stride * count];
+            using (GraphicsBuffer vb = mesh.GetVertexBuffer(stream))
+            {
+                if (vb == null || vb.count * vb.stride < raw.Length)
+                {
+                    return false;
+                }
+                vb.GetData(raw);
+            }
+            for (int i = 0; i < count; i++)
+            {
+                int at = i * stride + offset;
+                verts.Add(new Vector3(BitConverter.ToSingle(raw, at), BitConverter.ToSingle(raw, at + 4), BitConverter.ToSingle(raw, at + 8)));
+            }
+            int[] indices;
+            using (GraphicsBuffer ib = mesh.GetIndexBuffer())
+            {
+                if (ib == null || ib.count == 0)
+                {
+                    return false;
+                }
+                indices = new int[ib.count];
+                if (mesh.indexFormat == UnityEngine.Rendering.IndexFormat.UInt16)
+                {
+                    var shorts = new ushort[ib.count];
+                    ib.GetData(shorts);
+                    for (int i = 0; i < shorts.Length; i++)
+                    {
+                        indices[i] = shorts[i];
+                    }
+                }
+                else
+                {
+                    ib.GetData(indices);
+                }
+            }
+            for (int s = 0; s < mesh.subMeshCount; s++)
+            {
+                var sub = mesh.GetSubMesh(s);
+                if (sub.topology != MeshTopology.Triangles)
+                {
+                    continue;
+                }
+                for (int i = sub.indexStart; i < sub.indexStart + sub.indexCount && i < indices.Length; i++)
+                {
+                    tris.Add(indices[i] + sub.baseVertex);
+                }
+            }
+            return tris.Count > 0;
         }
 
         private static Bounds Transform(Bounds b, Matrix4x4 m)
