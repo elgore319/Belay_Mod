@@ -188,32 +188,61 @@ namespace Belay.Players.Avatar
             return piece;
         }
 
-        // Even-coloured spots on the suit's own texture (128 px) that the helmet is painted with, one flat colour
-        // per part so it reads smooth next to the busy suit.
-        private static readonly Vector2 BlueSpot = new Vector2(110f / 128f, 122f / 128f);
-        private static readonly Vector2 BlackSpot = new Vector2(43f / 128f, 126f / 128f);
-        private static readonly Vector2 GreySpot = new Vector2(96f / 128f, 124f / 128f);
+        // Patches of the suit's own texture (128 px) the helmet is painted with: a few texels each, so it keeps
+        // the suit's chunky look without its busiest detail.
+        private static readonly Rect BluePatch = new Rect(64f / 128f, 34f / 128f, 6f / 128f, 6f / 128f);
+        private static readonly Rect BlackPatch = new Rect(18f / 128f, 107f / 128f, 4f / 128f, 4f / 128f);
+        private static readonly Rect GreyPatch = new Rect(92f / 128f, 118f / 128f, 6f / 128f, 6f / 128f);
 
         /// <summary>
-        /// A rounded helmet to go with the suit: blue shell, wide dark visor, grey collar ring and twin filters,
-        /// riding on the neck bone.
+        /// A faceted helmet in the suit's style, riding on the neck bone: blue shell in panels split by black
+        /// seams, a wide slanted visor in a grey frame, silver side plates like the suit's shoulders, a top ridge,
+        /// chin vents and twin filters.
         /// </summary>
         private static void Helmet(List<Vector3> verts, List<Vector3> normals, List<Vector2> uvs, List<BoneWeight> weights, List<int> tris)
         {
             const int Blue = 0, Black = 1, Grey = 2;
-            var k = new MeshKit(3) { TileSize = 0.3f, Softness = 1f };
-            Vector3 c = new Vector3(0f, 2.17f, -0.13f);
-            k.Use(Blue).Ellipsoid(c, new Vector3(0.165f, 0.19f, 0.185f), 6, 14);
-            k.Use(Black).Ellipsoid(c + new Vector3(0f, 0.01f, 0.07f), new Vector3(0.135f, 0.082f, 0.135f), 6, 18);
-            k.Use(Grey).Torus(new Vector3(0f, 1.99f, -0.13f), Vector3.up, 0.165f, 0.026f, 16, 5);
+            const float Z = -0.13f;
+            var k = new MeshKit(3) { TileSize = 0.2f, Softness = 0.15f };
+
+            // Shell: an eight-sided loft, square-shouldered, flat on top.
+            k.Use(Blue).Loft(new[]
+            {
+                new Vector4(1.98f, 0.14f, 0.15f, Z + 0.01f),
+                new Vector4(2.04f, 0.168f, 0.182f, Z + 0.02f),
+                new Vector4(2.2f, 0.172f, 0.19f, Z),
+                new Vector4(2.3f, 0.158f, 0.176f, Z - 0.01f),
+                new Vector4(2.345f, 0.12f, 0.14f, Z - 0.015f),
+                new Vector4(2.36f, 0.07f, 0.09f, Z - 0.015f),
+            }, 8);
+            // Black seam bands round the jaw and the crown, like the suit's joint bands.
+            k.Use(Black).Loft(new[] { new Vector4(2.055f, 0.174f, 0.188f, Z + 0.02f), new Vector4(2.075f, 0.176f, 0.19f, Z + 0.018f) }, 8, false, false);
+            k.Use(Black).Loft(new[] { new Vector4(2.28f, 0.166f, 0.184f, Z - 0.006f), new Vector4(2.295f, 0.162f, 0.18f, Z - 0.008f) }, 8, false, false);
+            // Ridge over the top, front to back.
+            k.Use(Grey).Block(new Vector3(0f, 2.32f, Z - 0.015f), 0.048f, 0.045f, 0.28f, 0.03f, 0.24f);
+            // Visor: a wide slanted plate in a grey frame.
+            k.Use(Grey).Block(new Vector3(0f, 2.105f, 0.045f), 0.125f, 0.27f, 0.035f, 0.25f, 0.035f, -0.015f);
+            k.Use(Black).Block(new Vector3(0f, 2.117f, 0.058f), 0.1f, 0.24f, 0.024f, 0.22f, 0.024f, -0.015f);
+            // Chin: a raised block with vent slots.
+            k.Use(Blue).Block(new Vector3(0f, 2.0f, 0.03f), 0.09f, 0.16f, 0.05f, 0.2f, 0.04f, 0.005f);
+            for (int i = 0; i < 3; i++)
+            {
+                k.Use(Black).Box(new Vector3(0f, 2.02f + i * 0.022f, 0.058f), new Vector3(0.1f, 0.009f, 0.012f));
+            }
             for (int s = -1; s <= 1; s += 2)
             {
-                Vector3 a = c + new Vector3(s * 0.1f, -0.11f, 0.1f);
-                k.Use(Grey).Tube(a, a + new Vector3(s * 0.04f, -0.035f, 0.05f), 0.04f, 0.04f, 10);
-                k.Use(Black).Tube(a + new Vector3(s * 0.04f, -0.035f, 0.05f), a + new Vector3(s * 0.046f, -0.04f, 0.057f), 0.033f, 0.03f, 10);
-                k.Use(Grey).Tube(c + new Vector3(s * 0.155f, 0f, -0.01f), c + new Vector3(s * 0.178f, 0f, -0.01f), 0.045f, 0.04f, 12);
+                // Silver side plate over each ear with a bolt, like the suit's shoulders.
+                k.Use(Grey).Block(new Vector3(s * 0.168f, 2.1f, Z), 0.15f, 0.035f, 0.17f, 0.03f, 0.13f, -0.01f);
+                k.Use(Black).Tube(new Vector3(s * 0.185f, 2.17f, Z), new Vector3(s * 0.2f, 2.17f, Z), 0.022f, 0.02f, 8);
+                // Filters on either side of the chin.
+                Vector3 a = new Vector3(s * 0.11f, 2.03f, 0.0f);
+                k.Use(Grey).Tube(a, a + new Vector3(s * 0.045f, -0.035f, 0.05f), 0.038f, 0.038f, 8);
+                k.Use(Black).Tube(a + new Vector3(s * 0.045f, -0.035f, 0.05f), a + new Vector3(s * 0.05f, -0.04f, 0.058f), 0.032f, 0.028f, 8);
             }
-            Vector2[] spots = { BlueSpot, BlackSpot, GreySpot };
+            // Collar ring where the helmet seals to the suit.
+            k.Use(Grey).Torus(new Vector3(0f, 1.99f, Z), Vector3.up, 0.16f, 0.024f, 8, 4);
+
+            Rect[] patches = { BluePatch, BlackPatch, GreyPatch };
             int start = verts.Count;
             for (int i = 0; i < k.Vertices.Count; i++)
             {
@@ -224,12 +253,19 @@ namespace Belay.Players.Avatar
             }
             for (int s = 0; s < 3; s++)
             {
+                Rect r = patches[s];
                 foreach (int i in k.Submeshes[s])
                 {
-                    uvs[start + i] = spots[s];
+                    Vector2 uv = k.UVs[i];
+                    uvs[start + i] = new Vector2(r.x + Frac(uv.x) * r.width, r.y + Frac(uv.y) * r.height);
                     tris.Add(start + i);
                 }
             }
+        }
+
+        private static float Frac(float x)
+        {
+            return x - Mathf.Floor(x);
         }
     }
 }
