@@ -188,10 +188,11 @@ namespace Belay.Players.Avatar
             return piece;
         }
 
-        // Spots on the suit's own texture (128 px) to paint the helmet with.
-        private static readonly Rect BluePatch = new Rect(0.4922f, 0.2656f, 0.078f, 0.078f);
-        private static readonly Rect BlackPatch = new Rect(0.383f, 0.953f, 0.047f, 0.047f);
-        private static readonly Rect GreyPatch = new Rect(0.719f, 0.922f, 0.047f, 0.047f);
+        // Even-coloured spots on the suit's own texture (128 px) that the helmet is painted with, one flat colour
+        // per part so it reads smooth next to the busy suit.
+        private static readonly Vector2 BlueSpot = new Vector2(110f / 128f, 122f / 128f);
+        private static readonly Vector2 BlackSpot = new Vector2(43f / 128f, 126f / 128f);
+        private static readonly Vector2 GreySpot = new Vector2(96f / 128f, 124f / 128f);
 
         /// <summary>
         /// A rounded helmet to go with the suit: blue shell, wide dark visor, grey collar ring and twin filters,
@@ -204,7 +205,6 @@ namespace Belay.Players.Avatar
             Vector3 c = new Vector3(0f, 2.17f, -0.13f);
             k.Use(Blue).Ellipsoid(c, new Vector3(0.165f, 0.19f, 0.185f), 6, 14);
             k.Use(Black).Ellipsoid(c + new Vector3(0f, 0.01f, 0.07f), new Vector3(0.135f, 0.082f, 0.135f), 6, 18);
-            
             k.Use(Grey).Torus(new Vector3(0f, 1.99f, -0.13f), Vector3.up, 0.165f, 0.026f, 16, 5);
             for (int s = -1; s <= 1; s += 2)
             {
@@ -213,7 +213,7 @@ namespace Belay.Players.Avatar
                 k.Use(Black).Tube(a + new Vector3(s * 0.04f, -0.035f, 0.05f), a + new Vector3(s * 0.046f, -0.04f, 0.057f), 0.033f, 0.03f, 10);
                 k.Use(Grey).Tube(c + new Vector3(s * 0.155f, 0f, -0.01f), c + new Vector3(s * 0.178f, 0f, -0.01f), 0.045f, 0.04f, 12);
             }
-            Rect[] patches = { BluePatch, BlackPatch, GreyPatch };
+            Vector2[] spots = { BlueSpot, BlackSpot, GreySpot };
             int start = verts.Count;
             for (int i = 0; i < k.Vertices.Count; i++)
             {
@@ -226,17 +226,10 @@ namespace Belay.Players.Avatar
             {
                 foreach (int i in k.Submeshes[s])
                 {
-                    Vector2 uv = k.UVs[i];
-                    Rect r = patches[s];
-                    uvs[start + i] = new Vector2(r.x + Frac(uv.x) * r.width, r.y + Frac(uv.y) * r.height);
+                    uvs[start + i] = spots[s];
                     tris.Add(start + i);
                 }
             }
-        }
-
-        private static float Frac(float x)
-        {
-            return x - Mathf.Floor(x);
         }
     }
 }
