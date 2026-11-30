@@ -113,11 +113,8 @@ namespace Belay.Players.Avatar
             new Look
             {
                 Name = "Radiation suit",
-                Blurb = "Sealed rubberized coverall, faceplate hood and filter, for the Core's hot zones.",
-                Jacket = new Color(0.78f, 0.64f, 0.14f), Trim = new Color(0.52f, 0.42f, 0.1f),
-                Pants = new Color(0.76f, 0.62f, 0.14f), Pack = new Color(0.3f, 0.31f, 0.3f),
-                Hat = new Color(0.78f, 0.64f, 0.14f), Accent = new Color(0.12f, 0.12f, 0.12f),
-                Boot = new Color(0.12f, 0.12f, 0.13f), Glove = new Color(0.14f, 0.14f, 0.15f), Grime = 0.16f,
+                Blurb = "The Core's own radiation suit, sealed up with a helmet to match.",
+                Model = GameModelAvatar.RadSuit,
             },
         };
 
@@ -127,8 +124,7 @@ namespace Belay.Players.Avatar
         /// Whether the look wears a headlamp (researcher, pier worker, scavenger and denizen don't, and their
         /// teammate light stays off).
         /// </summary>
-        public static bool HasLamp(int look) => !(look == Researcher || look == PierWorker || look == Scavenger || look == Denizen
-            || look == RadiationSuit);
+        public static bool HasLamp(int look) => !(look == Researcher || look == PierWorker || look == Scavenger || look == Denizen);
 
         /// <summary>Texture recipes for a look. Swatch picks (null = none) override the look's colors.</summary>
         public static PixelTextures.Recipe[] Recipes(int look, Color player, Color? jacket, Color? hat, Color? pants, Color? pack)
@@ -162,11 +158,6 @@ namespace Belay.Players.Avatar
                 Color soot = new Color(0.16f, 0.13f, 0.1f);
                 r[Slot.Jacket].Grime = r[Slot.JacketTrim].Grime = r[Slot.Pants].Grime = r[Slot.Helmet].Grime = soot;
             }
-            if (look == RadiationSuit)
-            {
-                // Black rubber pads and seals instead of the climber's padding.
-                r[Slot.Pad] = R(new Color(0.13f, 0.13f, 0.14f), 0.1f, 0.04f, 0.3f);
-            }
             if (look == Infested)
             {
                 r[Slot.Flesh].Grime = new Color(0.45f, 0.12f, 0.16f);
@@ -195,7 +186,6 @@ namespace Belay.Players.Avatar
                 case Expedition: ExpeditionHead(k); break;
                 case Infested: InfestedHead(k); break;
                 case Denizen: DenizenHead(k); break;
-                case RadiationSuit: RadiationHead(k); break;
                 default: AvatarDesign.BuildHead(k, AvatarDesign.HeadHelmet); break;
             }
         }
@@ -296,38 +286,6 @@ namespace Belay.Players.Avatar
                 k.Use(Slot.Metal).Torus(a + new Vector3(side * 0.025f, -0.015f, 0.015f), new Vector3(side * 0.05f, -0.03f, 0.03f), 0.027f, 0.005f, 8, 4);
             }
             k.Use(Slot.Webbing).Tube(new Vector3(0, 0.04f, 0.15f), new Vector3(0, 0.07f, 0.155f), 0.014f, 0.012f, 6);
-        }
-
-        /// <summary>
-        /// Loose hood sealed to the suit: a wide flat faceplate in a black gasket, one big screw-in filter under
-        /// the chin, and an exhale valve.
-        /// </summary>
-        private static void RadiationHead(MeshKit k)
-        {
-            k.Use(Slot.Helmet);
-            k.Ellipsoid(new Vector3(0, 0.16f, -0.012f), new Vector3(0.128f, 0.14f, 0.136f), 4, 10, true);
-            k.Loft(new[]
-            {
-                new Vector4(-0.05f, 0.17f, 0.14f, -0.02f),
-                new Vector4(-0.01f, 0.15f, 0.128f, -0.018f),
-                new Vector4(0.06f, 0.124f, 0.13f, -0.014f),
-                new Vector4(0.16f, 0.128f, 0.136f, -0.012f),
-            }, 12, true, false);
-            // Baggy folds where the hood gathers at the neck.
-            k.Use(Slot.JacketTrim);
-            k.Torus(new Vector3(0, 0.02f, -0.016f), Vector3.up, 0.15f, 0.012f, 12, 4);
-            k.Torus(new Vector3(0, -0.035f, -0.018f), Vector3.up, 0.165f, 0.011f, 12, 4);
-            // Wide curved faceplate in a thick black gasket.
-            k.Use(Slot.Visor).Ellipsoid(new Vector3(0, 0.165f, 0.072f), new Vector3(0.092f, 0.068f, 0.062f), 3, 12);
-            k.Use(Slot.Accent).Torus(new Vector3(0, 0.165f, 0.108f), Vector3.forward, 0.084f, 0.014f, 14, 5);
-            // Filter: short snout, a big canister screwed in under the chin, ribbed, with an exhale valve beside.
-            k.Use(Slot.Accent).Ellipsoid(new Vector3(0, 0.07f, 0.13f), new Vector3(0.048f, 0.036f, 0.034f), 3, 8);
-            k.Use(Slot.Pack).Tube(new Vector3(0, 0.06f, 0.15f), new Vector3(0, 0.03f, 0.205f), 0.038f, 0.038f, 10);
-            k.Use(Slot.Metal);
-            k.Torus(new Vector3(0, 0.052f, 0.162f), new Vector3(0, -0.5f, 0.87f), 0.04f, 0.006f, 10, 4);
-            k.Torus(new Vector3(0, 0.04f, 0.185f), new Vector3(0, -0.5f, 0.87f), 0.04f, 0.006f, 10, 4);
-            k.Use(Slot.Accent).Tube(new Vector3(0, 0.03f, 0.205f), new Vector3(0, 0.026f, 0.212f), 0.03f, 0.026f, 10);
-            k.Use(Slot.Accent).Tube(new Vector3(0.05f, 0.075f, 0.13f), new Vector3(0.062f, 0.072f, 0.148f), 0.017f, 0.015f, 6);
         }
 
         /// <summary>Hard hat with a full brim and a ridge, ear defenders.</summary>
@@ -514,7 +472,6 @@ namespace Belay.Players.Avatar
                 case Expedition: ExpeditionExtra(k); break;
                 case Infested: InfestedExtra(k); break;
                 case Denizen: DenizenExtra(k); break;
-                case RadiationSuit: RadiationExtra(k); break;
             }
         }
 
@@ -570,58 +527,6 @@ namespace Belay.Players.Avatar
             k.Use(Slot.Accent).Box(new Vector3(0.1f, 0.33f, 0.142f), new Vector3(0.055f, 0.075f, 0.008f));
             k.Use(Slot.Pad).Box(new Vector3(0.1f, 0.34f, 0.146f), new Vector3(0.035f, 0.025f, 0.004f));
             k.Use(Slot.Metal).Tube(new Vector3(-0.1f, 0.3f, 0.142f), new Vector3(-0.1f, 0.4f, 0.142f), 0.006f, 0.006f, 5);
-        }
-
-        private static void RadiationExtra(MeshKit k)
-        {
-            // Baggy one-piece suit: zip flap down the front, taped seams, a dosimeter, trefoil on the chest,
-            // air hose from the back to the filter.
-            k.Use(Slot.Jacket);
-            k.Loft(new[]
-            {
-                new Vector4(-0.06f, 0.196f, 0.13f, -0.004f),
-                new Vector4(0.08f, 0.2f, 0.134f, 0.002f),
-                new Vector4(0.24f, 0.214f, 0.138f, 0.012f),
-                new Vector4(0.36f, 0.226f, 0.142f, 0.016f),
-                new Vector4(0.46f, 0.214f, 0.13f, 0.01f),
-            }, 12, false, false);
-            k.Use(Slot.JacketTrim);
-            k.Box(new Vector3(0, 0.18f, 0.152f), new Vector3(0.04f, 0.64f, 0.014f));
-            k.Loft(new[] { new Vector4(0.02f, 0.2f, 0.134f, 0.002f), new Vector4(0.05f, 0.202f, 0.135f, 0.003f) }, 12, false, false);
-            // Black tape over the shoulder seams.
-            k.Use(Slot.Accent);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                k.Box(new Vector3(side * 0.15f, 0.43f, 0.0f), new Vector3(0.03f, 0.016f, 0.25f));
-            }
-            // Trefoil on the left chest: black disc, three blades round a hub on a yellow patch.
-            Vector3 c = new Vector3(-0.1f, 0.34f, 0.162f);
-            k.Use(Slot.Helmet).Tube(c, c + new Vector3(0, 0, 0.006f), 0.05f, 0.05f, 12);
-            k.Use(Slot.Accent);
-            for (int i = 0; i < 3; i++)
-            {
-                float a = Mathf.PI / 2f + i * Mathf.PI * 2f / 3f;
-                Vector3 dir = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
-                k.Tube(c + dir * 0.014f + Vector3.forward * 0.008f, c + dir * 0.042f + Vector3.forward * 0.008f, 0.008f, 0.018f, 4);
-            }
-            k.Ellipsoid(c + new Vector3(0, 0, 0.01f), new Vector3(0.008f, 0.008f, 0.004f), 2, 6);
-            // Dosimeter clipped to the right chest.
-            k.Use(Slot.Pack).Box(new Vector3(0.11f, 0.34f, 0.164f), new Vector3(0.04f, 0.06f, 0.016f));
-            k.Use(Slot.Visor).Box(new Vector3(0.11f, 0.355f, 0.173f), new Vector3(0.026f, 0.02f, 0.004f));
-            // Air hose from the back, over the right shoulder, to the filter.
-            k.Use(Slot.Accent);
-            Vector3 prev = new Vector3(0.12f, 0.3f, -0.17f);
-            Vector3[] path =
-            {
-                new Vector3(0.16f, 0.42f, -0.12f), new Vector3(0.16f, 0.5f, -0.02f), new Vector3(0.12f, 0.52f, 0.08f),
-                new Vector3(0.06f, 0.5f, 0.15f),
-            };
-            foreach (Vector3 p in path)
-            {
-                k.Tube(prev, p, 0.016f, 0.016f, 6);
-                k.Ellipsoid(p, new Vector3(0.017f, 0.017f, 0.017f), 2, 6);
-                prev = p;
-            }
         }
 
         private static void MaintenanceExtra(MeshKit k)
