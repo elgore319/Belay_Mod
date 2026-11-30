@@ -846,6 +846,7 @@ internal static class Program
             var mesh = new ItemMesh();
             Vector3 min = Vector3.one * 1e9f, max = Vector3.one * -1e9f, sum = Vector3.zero;
             int count = 0;
+            var corners = new List<Vector3>();
             foreach (var sub in item.Value.EnumerateArray())
             {
                 int tex = texBase + sub.GetProperty("tex").GetInt32();
@@ -858,14 +859,18 @@ internal static class Program
                     for (int j = 0; j < 3; j++)
                     {
                         var p = new Vector3(f[i + j * 5], f[i + j * 5 + 1], f[i + j * 5 + 2]);
-                        min = Vector3.Min(min, p); max = Vector3.Max(max, p); sum += p; count++;
+                        min = Vector3.Min(min, p); max = Vector3.Max(max, p); corners.Add(p); count++;
                     }
                 }
             }
             if (count == 0) continue;
             Vector3 size = max - min;
             mesh.Length = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
-            mesh.Fit = HeldGrip.Fit(min, max, sum / count, item.Name);
+            var order = new List<int>(corners.Count);
+            for (int i = 0; i < corners.Count; i++) order.Add(i);
+            float area = 0f;
+            HeldGrip.AddSurface(corners, order, ref sum, ref area);
+            mesh.Fit = HeldGrip.Fit(min, max, area > 0f ? sum / area : (min + max) * 0.5f, item.Name);
             Items[item.Name] = mesh;
             names.Add(item.Name);
         }

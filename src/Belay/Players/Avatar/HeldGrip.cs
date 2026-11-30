@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Belay.Players.Avatar
@@ -199,6 +200,36 @@ namespace Belay.Players.Avatar
                 grip = center;
             }
             return Basis(axis, across, grip);
+        }
+
+        /// <summary>
+        /// Adds a mesh's surface (triangles, already in item root space) to a running center of mass, each
+        /// triangle weighted by its area. Unlike a plain vertex average this doesn't lean toward wherever the
+        /// modeller spent the most vertices (a wrapped grip, a bevelled edge), so a hammer's head stays its heavy end.
+        /// </summary>
+        public static void AddSurface(IList<Vector3> vertices, IList<int> triangles, ref Vector3 sum, ref float total)
+        {
+            int n = vertices.Count;
+            for (int i = 0; i + 2 < triangles.Count; i += 3)
+            {
+                int a = triangles[i], b = triangles[i + 1], c = triangles[i + 2];
+                if ((uint)a >= (uint)n || (uint)b >= (uint)n || (uint)c >= (uint)n)
+                {
+                    continue;
+                }
+                Vector3 pa = vertices[a], pb = vertices[b], pc = vertices[c];
+                float area = Vector3.Cross(pb - pa, pc - pa).magnitude * 0.5f;
+                sum += (pa + pb + pc) * (area / 3f);
+                total += area;
+            }
+        }
+
+        /// <summary>A piece we can't read the triangles of counts as a solid box (weighted by its surface, like <see cref="AddSurface"/>).</summary>
+        public static void AddBox(Vector3 center, Vector3 size, ref Vector3 sum, ref float total)
+        {
+            float area = Mathf.Max(1e-6f, 2f * (size.x * size.y + size.y * size.z + size.z * size.x));
+            sum += center * area;
+            total += area;
         }
 
         private static Matrix4x4 Basis(Vector3 axis, Vector3 across, Vector3 grip)
