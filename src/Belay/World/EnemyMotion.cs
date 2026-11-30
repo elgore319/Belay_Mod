@@ -393,7 +393,8 @@ namespace Belay.World
             }
         }
 
-        private bool IsFollowed(AIGameEntity e)
+        /// <summary>True when this PC holds its copy of this enemy where another PC says it is.</summary>
+        internal bool IsFollowed(AIGameEntity e)
         {
             foreach (Follow f in follows.Values)
             {
