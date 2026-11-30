@@ -215,7 +215,7 @@ internal static class Program
             tris = new StringBuilder();
             Frame palm = Frame.Look(Vector3.zero, Vector3.forward, Vector3.right);
             Emit(k => AvatarDesign.BuildForearm(k), Frame.Look(new Vector3(0, 0, -AvatarDesign.Forearm), Vector3.forward, Vector3.right, AvatarDesign.Forearm));
-            Emit(k => AvatarDesign.BuildFist(k, false), palm);
+            if (!HeldGrip.IsWorn(item)) Emit(k => AvatarDesign.BuildFist(k, false), palm);
             EmitItem(item, palm, false);
             Figures.Add("\"grip:" + item + "\":[" + tris.ToString().TrimEnd(',') + "]");
         }
@@ -392,7 +392,11 @@ internal static class Program
         bool left = side < 0;
         bool fist = grip || item != null;
         Frame palm = Frame.Look(wrist, forearm, back);
-        Emit(k => { if (fist) AvatarDesign.BuildFist(k, left); else AvatarDesign.BuildOpenHand(k, left); }, palm, Reform.Part.Hand);
+        // A worn item (the EVA glove) takes the place of the fist, as in game.
+        if (item == null || !HeldGrip.IsWorn(item))
+        {
+            Emit(k => { if (fist) AvatarDesign.BuildFist(k, left); else AvatarDesign.BuildOpenHand(k, left); }, palm, Reform.Part.Hand);
+        }
         if (item != null)
         {
             EmitItem(item, palm, left);

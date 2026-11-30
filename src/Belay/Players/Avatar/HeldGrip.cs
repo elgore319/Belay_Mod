@@ -29,6 +29,8 @@ namespace Belay.Players.Avatar
             public float Tilt;
             /// <summary>Held flat in the palm (food, notes, small things) instead of gripped like a tool.</summary>
             public bool Palm;
+            /// <summary>Worn over the hand instead of held (the EVA glove): it replaces the fist.</summary>
+            public bool Worn;
             /// <summary>
             /// A pistol grip in the item's world model space: hand position, barrel direction and the gun's top.
             /// Overrides the shape guess.
@@ -95,12 +97,12 @@ namespace Belay.Players.Avatar
             }
             else if (n.Contains("rebar"))
             {
-                // A spear: point up out of the thumb side. Every rebar model points along +Z (the charge, bone knuckle
-                // and candy-cane crook sit at the -Z butt).
+                // The -Z end (the charge, bone knuckle, candy-cane crook) comes out of the thumb side. The return
+                // artifact is a spear the other way round: its blade and point are at +Z, and go up.
                 t.GripAt = 0.3f;
                 t.Tilt = 35f;
                 t.TipSet = true;
-                t.Tip = Vector3.forward;
+                t.Tip = n.Contains("artifact") ? Vector3.forward : Vector3.back;
             }
             else if (n.Contains("piton"))
             {
@@ -114,6 +116,33 @@ namespace Belay.Players.Avatar
                 // The model lies flat: the barrel runs along -Z and the grip sticks out to -X at the back
                 // (+Z) end. The fist closes round the middle of that grip.
                 t = Pistol(new Vector3(-0.15f, 0f, 0.21f), Vector3.back, Vector3.right);
+            }
+            else if (IsWorn(n))
+            {
+                t.Worn = true;
+                t.Tilt = 0f;
+            }
+            else if (n.Contains("scissors"))
+            {
+                // Fingers through the loops (at -Z, side by side along X), points out past the knuckles, the
+                // blades standing on edge.
+                t = Pistol(new Vector3(0.03f, 0f, -0.18f), Vector3.forward, Vector3.right);
+            }
+            else if (n.Contains("cryogun"))
+            {
+                // Nozzle at -Z, tank on top (+Y), the fist under the body.
+                t = Pistol(new Vector3(0f, -0.2f, 0.08f), Vector3.back, Vector3.up);
+            }
+            else if (n.Contains("entityscanner"))
+            {
+                // Carried by the arched handle on top (+X), the sensor box (-Z) pointing ahead.
+                t = Pistol(new Vector3(0.22f, 0f, 0.01f), Vector3.back, Vector3.right);
+            }
+            else if (n.Contains("crossbow"))
+            {
+                // Like the handgun: the bow is at the front (-Z), the stock runs back along +Z and the pistol grip
+                // hangs down to -X under the back of the stock.
+                t = Pistol(new Vector3(-0.12f, 0f, 0.29f), Vector3.back, Vector3.right);
             }
             else if (n.Contains("flashlight"))
             {
@@ -139,8 +168,28 @@ namespace Belay.Players.Avatar
                 t.GripAt = 0.5f;
                 t.Tilt = 0f;
             }
+            // Upright containers whose heavy end is the bottom: name the top so they don't stand on their heads.
+            if (n.Contains("pillbottle"))
+            {
+                t.TipSet = true;
+                t.Tip = Vector3.forward; // the cap
+            }
+            else if (n.Contains("milk"))
+            {
+                t.TipSet = true;
+                t.Tip = Vector3.up; // the folded carton top
+            }
             return t;
         }
+
+        /// <summary>Items worn over the hand rather than held in it.</summary>
+        public static bool IsWorn(string prefabName)
+        {
+            return (prefabName ?? "").ToLowerInvariant().Contains("evaglove");
+        }
+
+        /// <summary>A worn glove's length from cuff to fingertips, in avatar units (a little over the fist).</summary>
+        public const float WornLength = 0.24f;
 
         private static bool IsLongTool(string n)
         {
@@ -156,7 +205,7 @@ namespace Belay.Players.Avatar
         private static bool IsTool(string n)
         {
             return n.Contains("hammer") || n.Contains("cleaver") || n.Contains("wrench") || n.Contains("rebar") || n.Contains("piton")
-                || n.Contains("rapier") || IsLongTool(n);
+                || n.Contains("rapier") || n.Contains("crossbow") || n.Contains("cryogun") || IsLongTool(n);
         }
 
         private static Tweak Pistol(Vector3 grip, Vector3 forward, Vector3 up)
@@ -198,6 +247,11 @@ namespace Belay.Players.Avatar
             }
             float length = size[longest];
             Tweak tweak = plain ? new Tweak { GripAt = -1f } : TweakFor(prefabName, length);
+            if (tweak.Worn)
+            {
+                // Kept as modelled (cuff at -Z, fingers toward +Z, palm down), origin at the middle of the cuff.
+                return Matrix4x4.Translate(-new Vector3(center.x, center.y, min.z));
+            }
             if (tweak.Pistol)
             {
                 // The top of the gun comes out of the thumb side (+X) and the barrel runs along the
@@ -269,6 +323,15 @@ namespace Belay.Players.Avatar
         public static Matrix4x4 InFist(bool left, string prefabName, float length, float avatarScale)
         {
             Tweak tweak = TweakFor(prefabName, length);
+            if (tweak.Worn)
+            {
+                // Over the fist from just behind the wrist. The model is a right glove (thumb at -X); mirror it
+                // for the left hand.
+                float g = WornLength / Mathf.Max(0.01f, length);
+                var w = Matrix4x4.Scale(new Vector3(left ? -g : g, g, g));
+                w.SetColumn(3, new Vector4(0f, -0.015f, -0.05f, 1f));
+                return w;
+            }
             // Where the curled fingers close: inside the fist, under the knuckles.
             Vector3 hole = tweak.Palm ? new Vector3(left ? 0.012f : -0.012f, -0.05f, 0.075f) : new Vector3(0f, -0.036f, 0.105f);
             // Out of the thumb side (+X for the left hand, -X for the right), leaning forward (toward the
@@ -294,7 +357,7 @@ namespace Belay.Players.Avatar
         public static bool Aims(string prefabName)
         {
             string n = (prefabName ?? "").ToLowerInvariant();
-            return n.Contains("gun") || n.Contains("scanner") || n.Contains("flashlight") || n.Contains("remote");
+            return n.Contains("gun") || n.Contains("crossbow") || n.Contains("scanner") || n.Contains("flashlight") || n.Contains("remote");
         }
 
         /// <summary>
