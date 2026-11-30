@@ -599,7 +599,9 @@ namespace Belay.UI
             GUILayout.Space(8);
 
             GUILayout.Label("Look");
-            outfit.Look = GUILayout.SelectionGrid(outfit.Look, Players.Avatar.Outfits.LookNames, 4, BelayTheme.Tab ?? GUI.skin.button);
+            int shown = System.Array.IndexOf(Players.Avatar.LoreLooks.Selectable, outfit.Look);
+            shown = GUILayout.SelectionGrid(Mathf.Max(shown, 0), Players.Avatar.Outfits.LookNames, 4, BelayTheme.Tab ?? GUI.skin.button);
+            outfit.Look = Players.Avatar.LoreLooks.Selectable[shown];
             GUILayout.Label(Players.Avatar.LoreLooks.All[Mathf.Clamp(outfit.Look, 0, Players.Avatar.LoreLooks.Count - 1)].Blurb,
                 BelayTheme.Hint ?? GUI.skin.label);
             GUILayout.Space(8);

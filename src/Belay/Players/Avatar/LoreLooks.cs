@@ -118,7 +118,15 @@ namespace Belay.Players.Avatar
             },
         };
 
-        public static bool Valid(int look) => look > 0 && look < Count;
+        public static bool Valid(int look) => look > 0 && look < Count && !Retired(look);
+
+        /// <summary>Looks taken out of the picker. Their index stays reserved so saved outfits and older
+        /// clients keep lining up; anyone still set to one is shown as the standard climber.</summary>
+        public static bool Retired(int look) => look == Denizen;
+
+        /// <summary>Looks the picker offers, in order.</summary>
+        public static readonly int[] Selectable = System.Linq.Enumerable.ToArray(
+            System.Linq.Enumerable.Where(System.Linq.Enumerable.Range(0, Count), l => !Retired(l)));
 
 
         /// <summary>Texture recipes for a look. Swatch picks (null = none) override the look's colors.</summary>

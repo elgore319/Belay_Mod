@@ -45,6 +45,7 @@ namespace Belay.Players.Avatar
             o.Pants = Part(parts, 3, Outfits.Colors.Length);
             o.Pack = Part(parts, 4, Outfits.Colors.Length);
             o.Look = Part(parts, 5, LoreLooks.Count);
+            if (LoreLooks.Retired(o.Look)) o.Look = LoreLooks.Climber;
             o.Roach = Part(parts, 6, 2) == 1;
             return o;
         }
@@ -65,7 +66,7 @@ namespace Belay.Players.Avatar
         public static readonly string[] HeadgearNames = { "Helmet", "Beanie", "Hood up", "Balaclava" };
 
         /// <summary>Names of the lore looks, for the menu.</summary>
-        public static readonly string[] LookNames = System.Array.ConvertAll(LoreLooks.All, l => l.Name);
+        public static readonly string[] LookNames = System.Array.ConvertAll(LoreLooks.Selectable, l => LoreLooks.All[l].Name);
 
         public struct Swatch
         {

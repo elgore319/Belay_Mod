@@ -4,4 +4,4 @@
 
 Players on older versions see a teammate wearing it as the standard climber.
 - **Headlamps come from the lamp item.** No outfit wears a headlamp by default any more. When you carry the game's headlamp item, a lamp appears on your head and lights up, and your teammates see it too.
-- **Denizen outfit reworked.** Torn-open chest with ribs and a dark cavity, shredded jacket, a ripped back showing the spine, a cracked visor with a broken chunk, neck sinews and more blood.
+- **Denizen outfit removed.** Anyone who had it picked now shows as the standard climber.

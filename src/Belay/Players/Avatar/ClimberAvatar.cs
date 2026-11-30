@@ -844,6 +844,10 @@ namespace Belay.Players.Avatar
             }
             for (int look = 1; look < LoreLooks.Count; look++)
             {
+                if (LoreLooks.Retired(look))
+                {
+                    continue;
+                }
                 int which = look;
                 lookHeads[look] = Build("Belay_LookHead" + look, k => LoreLooks.BuildHead(k, which), out lookLamps[look]);
                 lookExtras[look] = Build("Belay_LookExtra" + look, k => LoreLooks.BuildExtra(k, which));
