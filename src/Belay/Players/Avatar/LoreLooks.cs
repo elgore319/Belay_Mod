@@ -469,32 +469,15 @@ namespace Belay.Players.Avatar
             }
             k.Use(Slot.JacketTrim).Torus(new Vector3(0, 0.13f, 0.08f), Vector3.forward, 0.11f, 0.012f, 16, 4);
 
-            // Fur ruff: a dense inner ring of short tufts and an outer ring of longer, uneven locks fanning out
-            // and forward, in two tones so it reads as fur rather than beads.
-            for (int i = 0; i < 22; i++)
+            // Fur ruff: one soft roll round the opening, with gentle lumps so the outline isn't perfectly even.
+            k.Use(Slot.Accent);
+            k.Torus(new Vector3(0, 0.13f, 0.088f), Vector3.forward, 0.118f, 0.03f, 20, 8);
+            for (int i = 0; i < 14; i++)
             {
-                float a = i * Mathf.PI * 2f / 22f;
-                Vector2 d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-                Vector3 p = new Vector3(d.x * 0.104f, 0.13f + d.y * 0.11f, 0.09f);
-                k.Use(i % 3 == 0 ? Slot.Pad : Slot.Accent).Ellipsoid(p, new Vector3(0.02f, 0.02f, 0.018f), 2, 5);
-            }
-            for (int layer = 0; layer < 2; layer++)
-            {
-                int count = layer == 0 ? 26 : 20;
-                for (int i = 0; i < count; i++)
-                {
-                    float a = (i + 0.5f * layer) * Mathf.PI * 2f / count;
-                    Vector2 d = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-                    float jitter = Mathf.Abs(Mathf.Sin(i * 2.7f + layer * 1.3f));
-                    float len = (layer == 0 ? 0.026f : 0.018f) + 0.014f * jitter;
-                    float ring = layer == 0 ? 0.124f : 0.132f;
-                    Vector3 root = new Vector3(d.x * ring, 0.13f + d.y * (ring + 0.006f), 0.08f - layer * 0.02f);
-                    // Locks lie forward and outward, and hang a little under their own weight.
-                    Vector3 dir = new Vector3(d.x * 0.55f, d.y * 0.55f - 0.25f, 0.8f).normalized;
-                    Vector3 tip = root + dir * len;
-                    k.Use((i + layer) % 3 == 0 ? Slot.Pad : Slot.Accent);
-                    k.Ellipsoid((root + tip) * 0.5f, new Vector3(0.017f + 0.004f * jitter, 0.016f, 0.014f + len * 0.45f), 2, 5);
-                }
+                float a = (i + 0.5f) * Mathf.PI * 2f / 14f;
+                float puff = 0.028f + 0.006f * Mathf.Abs(Mathf.Sin(i * 1.9f));
+                Vector3 p = new Vector3(Mathf.Cos(a) * 0.126f, 0.13f + Mathf.Sin(a) * 0.126f, 0.09f);
+                k.Ellipsoid(p, new Vector3(puff, puff, puff * 0.9f), 3, 7);
             }
             Lamp(k, 0.115f, 0.085f, -0.03f, 0.13f);
         }
