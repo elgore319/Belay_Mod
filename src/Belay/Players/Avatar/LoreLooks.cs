@@ -80,7 +80,7 @@ namespace Belay.Players.Avatar
                 Pants = new Color(0.24f, 0.19f, 0.21f), Pack = new Color(0.28f, 0.2f, 0.2f),
                 Hat = new Color(0.34f, 0.3f, 0.3f), Accent = new Color(0.82f, 0.62f, 0.3f),
                 Flesh = new Color(0.82f, 0.46f, 0.44f), Boot = new Color(0.15f, 0.12f, 0.13f),
-                Glove = new Color(0.4f, 0.27f, 0.28f), Grime = 0.55f,
+                Glove = new Color(0.4f, 0.27f, 0.28f), Grime = 0f,
             },
             new Look
             {
@@ -156,6 +156,11 @@ namespace Belay.Players.Avatar
             r[Slot.Accent] = R(l.Accent, look == Denizen ? 0.2f : 0.08f, 0.05f, 0.3f);
             r[Slot.Flesh] = R(l.Flesh.a > 0f ? l.Flesh : AvatarDesign.BoneColor, 0.35f, 0.18f, 0.55f, new Color(0.9f, 0.75f, 0.5f));
             r[Slot.Jacket].Panels = r[Slot.Pants].Panels = r[Slot.Pack].Panels = r[Slot.Helmet].Panels = true;
+            if (look == PierWorker)
+            {
+                // Oilskin: one smooth sheet, no plating.
+                r[Slot.Helmet].Panels = false;
+            }
             if (look == Scavenger)
             {
                 // Soot and damp, not blood.
@@ -164,8 +169,17 @@ namespace Belay.Players.Avatar
             }
             if (look == Infested)
             {
+                // Clean: no dirt on the cloth or the growth, just the growth's own darker shading.
                 r[Slot.Flesh].Grime = new Color(0.45f, 0.12f, 0.16f);
-                r[Slot.Flesh].GrimeAmount = 0.5f;
+                r[Slot.Flesh].GrimeAmount = 0f;
+                for (int i = 0; i < r.Length; i++)
+                {
+                    if (i != Slot.Flesh)
+                    {
+                        r[i].GrimeAmount = 0f;
+                        r[i].SpeckAmount = 0f;
+                    }
+                }
             }
             if (look == Denizen)
             {
@@ -316,16 +330,73 @@ namespace Belay.Players.Avatar
         private static void PierHead(MeshKit k)
         {
             Face(k);
+            // Oilskin sou'wester: a soft six-panel crown, a band, and a brim that is short and turned up at the
+            // front and runs long and low down the sides and back to shed rain off the neck.
             k.Use(Slot.Helmet);
-            k.Ellipsoid(new Vector3(0, 0.19f, -0.005f), new Vector3(0.112f, 0.11f, 0.122f), 4, 10, true);
             k.Loft(new[]
             {
-                new Vector4(0.165f, 0.17f, 0.2f, -0.05f),
-                new Vector4(0.19f, 0.118f, 0.13f, -0.005f),
-            }, 12, true, true);
-            k.Use(Slot.Accent).Tube(new Vector3(-0.1f, 0.18f, 0.03f), new Vector3(0, 0.03f, 0.08f), 0.006f, 0.006f, 4);
-            k.Use(Slot.Accent).Tube(new Vector3(0.1f, 0.18f, 0.03f), new Vector3(0, 0.03f, 0.08f), 0.006f, 0.006f, 4);
+                new Vector4(0.15f, 0.11f, 0.122f, -0.006f),
+                new Vector4(0.19f, 0.112f, 0.124f, -0.008f),
+                new Vector4(0.225f, 0.104f, 0.115f, -0.01f),
+                new Vector4(0.25f, 0.084f, 0.094f, -0.012f),
+                new Vector4(0.265f, 0.052f, 0.058f, -0.012f),
+                new Vector4(0.271f, 0.012f, 0.014f, -0.012f),
+            }, 12, false, true);
+            k.Use(Slot.Webbing);
+            for (int i = 0; i < 6; i++)
+            {
+                // Crown seams.
+                float a = i * Mathf.PI / 3f;
+                Vector3 dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+                Vector3 low = new Vector3(dir.x * 0.112f, 0.19f, dir.z * 0.124f - 0.008f);
+                Vector3 mid = new Vector3(dir.x * 0.1f, 0.234f, dir.z * 0.11f - 0.01f);
+                Vector3 high = new Vector3(dir.x * 0.058f, 0.264f, dir.z * 0.064f - 0.012f);
+                k.Tube(low, mid, 0.003f, 0.003f, 4);
+                k.Tube(mid, high, 0.003f, 0.003f, 4);
+            }
+            k.Use(Slot.JacketTrim).Loft(new[] { new Vector4(0.148f, 0.118f, 0.13f, -0.006f), new Vector4(0.172f, 0.117f, 0.129f, -0.006f) }, 12, false, false);
+            Brim(k, 0.15f, 0.114f, 0.126f, -0.006f);
+            k.Use(Slot.Metal).Ellipsoid(new Vector3(0.118f, 0.158f, -0.01f), new Vector3(0.006f, 0.01f, 0.01f), 2, 5);
+            // Chin ties.
+            k.Use(Slot.Accent).Tube(new Vector3(-0.105f, 0.15f, 0.0f), new Vector3(0, 0.03f, 0.08f), 0.006f, 0.006f, 4);
+            k.Use(Slot.Accent).Tube(new Vector3(0.105f, 0.15f, 0.0f), new Vector3(0, 0.03f, 0.08f), 0.006f, 0.006f, 4);
             Lamp(k, 0.135f, 0.05f, -0.005f, 0.116f);
+        }
+
+        /// <summary>Sou'wester brim round a crown base at <paramref name="y"/>: both faces and the rolled edge.</summary>
+        private static void Brim(MeshKit k, float y, float rx, float rz, float z)
+        {
+            const int Segments = 20;
+            const float Thick = 0.009f;
+            var inner = new Vector3[Segments + 1];
+            var outer = new Vector3[Segments + 1];
+            for (int i = 0; i <= Segments; i++)
+            {
+                float a = i * 2f * Mathf.PI / Segments;
+                float s = Mathf.Sin(a), c = Mathf.Cos(a);
+                float back = (1f - c) * 0.5f; // 0 at the front, 1 at the back
+                float width = Mathf.Lerp(0.03f, 0.11f, back);
+                float drop = Mathf.Lerp(-0.018f, 0.1f, back * back);
+                inner[i] = new Vector3(s * rx, y, c * rz + z);
+                outer[i] = new Vector3(s * (rx + width), y - drop, c * (rz + width * 1.05f) + z);
+            }
+            Vector3 up = Vector3.up * Thick;
+            k.Use(Slot.Helmet);
+            for (int i = 0; i < Segments; i++)
+            {
+                Vector3 a = inner[i], b = inner[i + 1], c = outer[i + 1], d = outer[i];
+                Vector3 mid = (a + b + c + d) * 0.25f;
+                k.Quad(a + up, b + up, c + up, d + up, mid - up);
+                k.Quad(a, b, c, d, mid + up * 2f);
+            }
+            k.Use(Slot.JacketTrim);
+            for (int i = 0; i < Segments; i++)
+            {
+                // Stitched, rolled edge.
+                Vector3 c = outer[i], d = outer[i + 1];
+                Vector3 inward = ((inner[i] + inner[i + 1]) * 0.5f - (c + d) * 0.5f).normalized * 0.012f;
+                k.Quad(c - up * 0.5f, d - up * 0.5f, d + up * 1.6f, c + up * 1.6f, (c + d) * 0.5f + inward);
+            }
         }
 
         /// <summary>Rags wound round the head and face, a strip trailing at the back, goggles over the top.</summary>

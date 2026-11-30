@@ -233,9 +233,7 @@ namespace Belay.Players.Avatar
             k.Ellipsoid(new Vector3(0, 0.09f, 0.095f), new Vector3(0.05f, 0.04f, 0.03f), 2, 6); // mouth guard
 
             // Goggles: strap all the way round and a wide dark lens in a padded frame.
-            k.Use(Slot.Webbing).Block(new Vector3(0, 0.15f, 0.015f), 0.03f, 0.175f, 0.195f, 0.175f, 0.195f);
-            k.Use(Slot.Pad).Block(new Vector3(0, 0.125f, 0.098f), 0.078f, 0.176f, 0.028f, 0.166f, 0.028f, 0.008f);
-            k.Use(Slot.Visor).Block(new Vector3(0, 0.133f, 0.105f), 0.062f, 0.16f, 0.03f, 0.15f, 0.026f, 0.008f);
+            Goggles(k);
 
             float lampMount = 0.14f, lampDepth = 0.04f;
             // The headlamp's strap, where there is no helmet to clip it to: center depth and radius.
@@ -292,6 +290,84 @@ namespace Belay.Players.Avatar
         /// light source sits there). <paramref name="mount"/> and <paramref name="depth"/> place its housing
         /// against the headgear; a strap of <paramref name="strapRadius"/> (0 = clipped on) goes round the head.
         /// </summary>
+        /// <summary>
+        /// Wraparound climbing goggles: a curved frame following the face with vents along the top, a foam gasket
+        /// behind it, a split smoked lens with a glint, riveted strap hinges and a strap with an adjuster buckle.
+        /// </summary>
+        private static void Goggles(MeshKit k)
+        {
+            const float Z = 0.014f, Rx = 0.086f, Rz = 0.097f, Span = 1.12f;
+            // Strap all the way round, with a slider buckle at the back.
+            k.Use(Slot.Webbing).Loft(new[] { new Vector4(0.124f, 0.09f, 0.101f, Z), new Vector4(0.15f, 0.09f, 0.101f, Z) }, 14, false, false);
+            k.Use(Slot.Metal).Box(new Vector3(0, 0.137f, Z - 0.104f), new Vector3(0.03f, 0.03f, 0.008f));
+            // Foam gasket against the face.
+            k.Use(Slot.Buff);
+            CurvedBand(k, Z, Rx, Rz, 0.104f, 0.166f, Span, 0.012f);
+            // Frame: top and bottom rims standing proud, and end caps.
+            k.Use(Slot.Pad);
+            CurvedBand(k, Z, Rx + 0.01f, Rz + 0.01f, 0.153f, 0.168f, Span, 0.016f);
+            CurvedBand(k, Z, Rx + 0.01f, Rz + 0.01f, 0.102f, 0.115f, Span, 0.016f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 end = Around(Z, Rx + 0.018f, Rz + 0.018f, side * Span, 0.135f);
+                k.Ellipsoid(end, new Vector3(0.012f, 0.034f, 0.014f), 2, 6);
+                k.Use(Slot.Metal).Ellipsoid(end + new Vector3(side * 0.01f, 0f, -0.004f), new Vector3(0.006f, 0.006f, 0.006f), 2, 5);
+                k.Use(Slot.Pad);
+            }
+            // Nose bridge notch splitting the lens.
+            k.Block(new Vector3(0, 0.103f, Z + Rz + 0.014f), 0.03f, 0.03f, 0.022f, 0.012f, 0.018f);
+            // Smoked lens set into the frame, and a glint across one side.
+            k.Use(Slot.Visor);
+            CurvedBand(k, Z, Rx + 0.008f, Rz + 0.008f, 0.113f, 0.156f, Span * 0.96f, 0.006f);
+            k.Use(Slot.Metal);
+            Vector3 glint = Around(Z, Rx + 0.016f, Rz + 0.016f, -0.45f, 0.144f);
+            k.Box(glint, new Vector3(0.018f, 0.004f, 0.003f));
+            k.Box(glint + new Vector3(0.012f, -0.009f, 0.004f), new Vector3(0.008f, 0.003f, 0.003f));
+            // Vent slots along the top rim.
+            k.Use(Slot.Webbing);
+            for (int i = -2; i <= 2; i++)
+            {
+                if (i == 0)
+                {
+                    continue;
+                }
+                Vector3 v = Around(Z, Rx + 0.019f, Rz + 0.019f, i * 0.28f, 0.1605f);
+                k.Box(v, new Vector3(0.016f, 0.005f, 0.004f));
+            }
+        }
+
+        // A point on the ellipse round the head at angle a (0 = straight ahead, + toward the player's left) and height y.
+        private static Vector3 Around(float z, float rx, float rz, float a, float y)
+        {
+            return new Vector3(Mathf.Sin(a) * rx, y, Mathf.Cos(a) * rz + z);
+        }
+
+        /// <summary>A band of the given thickness wrapping round the front of the head from -span to +span.</summary>
+        private static void CurvedBand(MeshKit k, float z, float rx, float rz, float y0, float y1, float span, float thickness)
+        {
+            const int Segments = 10;
+            Vector3 center = new Vector3(0, (y0 + y1) * 0.5f, z);
+            for (int i = 0; i < Segments; i++)
+            {
+                float a0 = Mathf.Lerp(-span, span, (float)i / Segments), a1 = Mathf.Lerp(-span, span, (float)(i + 1) / Segments);
+                Vector3 i0 = Around(z, rx, rz, a0, y0), i1 = Around(z, rx, rz, a1, y0);
+                Vector3 j0 = Around(z, rx, rz, a0, y1), j1 = Around(z, rx, rz, a1, y1);
+                Vector3 o0 = Around(z, rx + thickness, rz + thickness, a0, y0), o1 = Around(z, rx + thickness, rz + thickness, a1, y0);
+                Vector3 p0 = Around(z, rx + thickness, rz + thickness, a0, y1), p1 = Around(z, rx + thickness, rz + thickness, a1, y1);
+                k.Quad(o0, o1, p1, p0, center);
+                k.Quad(j0, j1, p1, p0, center + Vector3.down);
+                k.Quad(i0, i1, o1, o0, center + Vector3.up);
+                if (i == 0)
+                {
+                    k.Quad(i0, o0, p0, j0, center + new Vector3(1, 0, 0));
+                }
+                if (i == Segments - 1)
+                {
+                    k.Quad(i1, o1, p1, j1, center + new Vector3(-1, 0, 0));
+                }
+            }
+        }
+
         public static void Headlamp(MeshKit k, float mount, float depth, float strapZ, float strapRadius)
         {
             MeshKit lamp = k.LampKit;
