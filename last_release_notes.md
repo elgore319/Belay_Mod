@@ -1,5 +1,5 @@
-## Not Alone 0.8.46
+## Not Alone 0.8.47
 
-Everyone in a lobby needs 0.8.46 (the network protocol changed).
+No protocol change: 0.8.47 plays with 0.8.46. Everyone who isn't hosting should update to get the fix.
 
-- **No more endless loading when a teammate starts a sequence early.** If someone started the Abyss meltdown, or another sequence, while your game was still building that part of the map, your game could stay on the loading screen forever. Teammates' sequences, button presses and world events now wait until your map has finished loading, then start.
+- **No more invisible wall on the stress test gantry drone.** If you weren't the host, your game still flew its own copy of the big drone in the middle of the Core stress test rooms, then snapped it back to where the host's drone was. The drone you could see wasn't where its body really was, so climbing its side (to get at the power cells) got you shoved down by something invisible. Now the drone only moves where the host's drone is.
