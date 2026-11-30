@@ -68,7 +68,7 @@ namespace Belay.Players.Avatar
                 return new PixelTextures.Recipe
                 {
                     Base = b, Grime = GrimeColor, Speck = speckColor ?? Color.Lerp(b * 1.3f, BoneColor, 0.3f),
-                    GrimeAmount = grime, SpeckAmount = speck, Contrast = contrast,
+                    GrimeAmount = grime, SpeckAmount = speck, Contrast = contrast, Suit = true,
                 };
             }
             var r = new PixelTextures.Recipe[Slot.Count];
@@ -89,6 +89,7 @@ namespace Belay.Players.Avatar
             r[Slot.Pad] = R(BoneColor * 0.85f, 0.45f, 0.12f, 0.45f, RustColor);
             r[Slot.Flesh] = R(BoneColor, 0.35f, 0.15f);
             r[Slot.Accent] = R(BoneColor * 0.8f, 0.2f, 0.05f);
+            r[Slot.Jacket].Panels = r[Slot.Pants].Panels = r[Slot.Pack].Panels = r[Slot.Helmet].Panels = true;
             return r;
         }
 
@@ -127,6 +128,18 @@ namespace Belay.Players.Avatar
             k.Box(new Vector3(0, 0.25f, 0.128f), new Vector3(0.035f, 0.4f, 0.016f));
             k.Box(new Vector3(0.095f, 0.33f, 0.126f), new Vector3(0.11f, 0.1f, 0.02f));
             k.Loft(new[] { new Vector4(-0.005f, 0.177f, 0.115f, 0f), new Vector4(0.035f, 0.174f, 0.114f, 0.001f) });
+            // Second chest pocket, flaps over both, a zip pull, and hand-warmer pockets low on the front.
+            k.Box(new Vector3(-0.095f, 0.3f, 0.126f), new Vector3(0.09f, 0.08f, 0.018f));
+            k.Use(Slot.Webbing);
+            k.Box(new Vector3(0.095f, 0.385f, 0.132f), new Vector3(0.114f, 0.022f, 0.02f));
+            k.Box(new Vector3(-0.095f, 0.345f, 0.13f), new Vector3(0.094f, 0.02f, 0.02f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                k.Box(new Vector3(side * 0.12f, 0.12f, 0.112f), new Vector3(0.008f, 0.09f, 0.014f));
+                k.Box(new Vector3(side * 0.205f, 0.26f, 0f), new Vector3(0.008f, 0.38f, 0.03f));
+            }
+            k.Use(Slot.Metal).Box(new Vector3(0.012f, 0.43f, 0.138f), new Vector3(0.012f, 0.03f, 0.008f));
+            k.Use(Slot.JacketTrim);
 
             // Padded shoulder plates.
             k.Use(Slot.Pad);
@@ -216,7 +229,7 @@ namespace Belay.Players.Avatar
             // Neck gaiter and a face covered by a balaclava.
             k.Use(Slot.Buff);
             k.Tube(new Vector3(0, -0.02f, 0), new Vector3(0, 0.08f, 0.01f), 0.07f, 0.064f, 8);
-            k.Block(new Vector3(0, 0.06f, 0.015f), 0.13f, 0.16f, 0.18f, 0.15f, 0.17f, 0.005f);
+            LoreLooks.CoveredHead(k, Slot.Buff, Slot.Buff);
             k.Ellipsoid(new Vector3(0, 0.09f, 0.095f), new Vector3(0.05f, 0.04f, 0.03f), 2, 6); // mouth guard
 
             // Goggles: strap all the way round and a wide dark lens in a padded frame.
@@ -301,16 +314,27 @@ namespace Belay.Players.Avatar
         public static void BuildUpperArm(MeshKit k)
         {
             k.UvAxisScale = new Vector3(1, 1, UpperArm);
-            k.Use(Slot.Jacket).Tube(new Vector3(0, 0, -0.04f), new Vector3(0, 0, 1.03f), 0.068f, 0.055f, 8);
-            k.Use(Slot.JacketTrim).Tube(new Vector3(0, 0, 0.4f), new Vector3(0, 0, 0.5f), 0.07f, 0.068f, 8, false);
+            k.Use(Slot.Jacket).Tube(new Vector3(0, 0, -0.04f), new Vector3(0, 0, 1.03f), 0.068f, 0.055f, 12);
+            k.Use(Slot.JacketTrim).Tube(new Vector3(0, 0, 0.4f), new Vector3(0, 0, 0.5f), 0.07f, 0.068f, 12, false);
+            // Shoulder seam and a sleeve pocket with its flap and press stud.
+            k.Use(Slot.Webbing).Tube(new Vector3(0, 0, 0.04f), new Vector3(0, 0, 0.07f), 0.07f, 0.07f, 12, false);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                k.Use(Slot.JacketTrim).Box(new Vector3(side * 0.064f, 0f, 0.7f), new Vector3(0.014f, 0.055f, 0.22f));
+                k.Use(Slot.Webbing).Box(new Vector3(side * 0.069f, 0f, 0.6f), new Vector3(0.008f, 0.058f, 0.06f));
+                k.Use(Slot.Metal).Box(new Vector3(side * 0.074f, 0f, 0.61f), new Vector3(0.006f, 0.01f, 0.03f));
+            }
         }
 
         /// <summary>Forearm sleeve with an elbow pad, along +z from elbow (0) to wrist (1).</summary>
         public static void BuildForearm(MeshKit k)
         {
             k.UvAxisScale = new Vector3(1, 1, Forearm);
-            k.Use(Slot.Jacket).Tube(new Vector3(0, 0, -0.05f), new Vector3(0, 0, 0.88f), 0.058f, 0.048f, 8);
-            k.Use(Slot.JacketTrim).Tube(new Vector3(0, 0, 0.82f), new Vector3(0, 0, 1.01f), 0.054f, 0.052f, 8);
+            k.Use(Slot.Jacket).Tube(new Vector3(0, 0, -0.05f), new Vector3(0, 0, 0.88f), 0.058f, 0.048f, 12);
+            k.Use(Slot.JacketTrim).Tube(new Vector3(0, 0, 0.82f), new Vector3(0, 0, 1.01f), 0.054f, 0.052f, 12);
+            // Cuff tab and its buckle.
+            k.Use(Slot.Webbing).Tube(new Vector3(0, 0, 0.88f), new Vector3(0, 0, 0.94f), 0.056f, 0.055f, 12, false);
+            k.Use(Slot.Metal).Box(new Vector3(0.056f, 0f, 0.91f), new Vector3(0.008f, 0.018f, 0.09f));
             k.Use(Slot.Pad).Ellipsoid(new Vector3(0, 0.04f, 0.05f), new Vector3(0.055f, 0.045f, 0.3f), 3, 7);
         }
 
@@ -318,17 +342,28 @@ namespace Belay.Players.Avatar
         public static void BuildThigh(MeshKit k)
         {
             k.UvAxisScale = new Vector3(1, 1, Thigh);
-            k.Use(Slot.Pants).Tube(new Vector3(0, 0, -0.06f), new Vector3(0, 0, 1.02f), 0.092f, 0.07f, 8);
-            k.Use(Slot.Webbing).Tube(new Vector3(0, 0, 0.1f), new Vector3(0, 0, 0.18f), 0.096f, 0.094f, 8, false);
-            k.Use(Slot.JacketTrim).Ellipsoid(new Vector3(0.075f, 0f, 0.5f), new Vector3(0.03f, 0.06f, 0.16f), 2, 6);
+            k.Use(Slot.Pants).Tube(new Vector3(0, 0, -0.06f), new Vector3(0, 0, 1.02f), 0.092f, 0.07f, 12);
+            k.Use(Slot.Webbing).Tube(new Vector3(0, 0, 0.1f), new Vector3(0, 0, 0.18f), 0.096f, 0.094f, 12, false);
+            k.Use(Slot.Metal).Box(new Vector3(0f, 0.094f, 0.14f), new Vector3(0.03f, 0.008f, 0.05f));
+            // Cargo pocket: box with a flap and press studs, a seam down the outside, a reinforced knee.
+            k.Use(Slot.Pants).Box(new Vector3(0.084f, 0f, 0.5f), new Vector3(0.024f, 0.09f, 0.3f));
+            k.Use(Slot.JacketTrim).Box(new Vector3(0.088f, 0f, 0.37f), new Vector3(0.026f, 0.094f, 0.08f));
+            k.Use(Slot.Metal);
+            k.Box(new Vector3(0.102f, 0.025f, 0.39f), new Vector3(0.004f, 0.01f, 0.025f));
+            k.Box(new Vector3(0.102f, -0.025f, 0.39f), new Vector3(0.004f, 0.01f, 0.025f));
+            k.Use(Slot.JacketTrim).Tube(new Vector3(0, 0, 0.9f), new Vector3(0, 0, 1.0f), 0.074f, 0.072f, 12, false);
         }
 
         /// <summary>Shin, along +z from knee (0) to ankle (1), with a knee pad.</summary>
         public static void BuildShin(MeshKit k)
         {
             k.UvAxisScale = new Vector3(1, 1, Shin);
-            k.Use(Slot.Pants).Tube(new Vector3(0, 0, -0.04f), new Vector3(0, 0, 0.95f), 0.07f, 0.056f, 8);
-            k.Use(Slot.Pad).Ellipsoid(new Vector3(0, 0.07f, 0.04f), new Vector3(0.075f, 0.04f, 0.16f), 3, 7);
+            k.Use(Slot.Pants).Tube(new Vector3(0, 0, -0.04f), new Vector3(0, 0, 0.95f), 0.07f, 0.056f, 12);
+            k.Use(Slot.Pad).Ellipsoid(new Vector3(0, 0.07f, 0.04f), new Vector3(0.075f, 0.04f, 0.16f), 3, 8);
+            // Knee pad strap, and a gaiter cinched over the top of the boot.
+            k.Use(Slot.Webbing).Tube(new Vector3(0, 0, 0.12f), new Vector3(0, 0, 0.17f), 0.071f, 0.07f, 12, false);
+            k.Use(Slot.JacketTrim).Tube(new Vector3(0, 0, 0.74f), new Vector3(0, 0, 0.98f), 0.058f, 0.064f, 12);
+            k.Use(Slot.Webbing).Tube(new Vector3(0, 0, 0.8f), new Vector3(0, 0, 0.84f), 0.062f, 0.062f, 12, false);
         }
 
         /// <summary>Chunky climbing boot. Origin at the ankle, +z toward the toes, +y up.</summary>
@@ -340,6 +375,17 @@ namespace Belay.Players.Avatar
             k.Ellipsoid(new Vector3(0, -0.03f, 0.15f), new Vector3(0.06f, 0.05f, 0.05f), 3, 6);
             k.Use(Slot.Webbing).Block(new Vector3(0, -AnkleHeight - 0.005f, 0.04f), 0.028f, 0.125f, 0.305f, 0.125f, 0.3f);
             k.Use(Slot.Metal).Box(new Vector3(0, 0.02f, 0.07f), new Vector3(0.055f, 0.014f, 0.06f));
+            // Rubber toe cap, heel counter and crossed laces up the front.
+            k.Use(Slot.Webbing);
+            k.Ellipsoid(new Vector3(0, -0.045f, 0.165f), new Vector3(0.062f, 0.038f, 0.045f), 3, 7);
+            k.Block(new Vector3(0, -AnkleHeight + 0.02f, -0.085f), 0.05f, 0.11f, 0.03f, 0.105f, 0.03f);
+            for (int i = 0; i < 4; i++)
+            {
+                float y = -0.025f + i * 0.026f, z = 0.064f + (3 - i) * 0.012f;
+                k.Use(Slot.Webbing).Box(new Vector3(0, y, z), new Vector3(0.07f, 0.009f, 0.012f));
+                k.Use(Slot.Metal).Box(new Vector3(0.042f, y, z - 0.002f), new Vector3(0.01f, 0.012f, 0.012f));
+                k.Box(new Vector3(-0.042f, y, z - 0.002f), new Vector3(0.01f, 0.012f, 0.012f));
+            }
         }
 
         // Hands. Origin at the wrist, +z to the fingertips, +y the back of the hand. UVs are projected from above

@@ -143,7 +143,7 @@ namespace Belay.Players.Avatar
                 return new PixelTextures.Recipe
                 {
                     Base = b, Grime = AvatarDesign.GrimeColor, Speck = speckColor ?? Color.Lerp(b * 1.3f, AvatarDesign.BoneColor, 0.3f),
-                    GrimeAmount = grime, SpeckAmount = speck, Contrast = contrast,
+                    GrimeAmount = grime, SpeckAmount = speck, Contrast = contrast, Suit = true,
                 };
             }
             r[Slot.Jacket] = R(jacket ?? l.Jacket, l.Grime, 0.06f);
@@ -155,6 +155,7 @@ namespace Belay.Players.Avatar
             r[Slot.Glove] = R(l.Glove, l.Grime, 0.05f);
             r[Slot.Accent] = R(l.Accent, look == Denizen ? 0.2f : 0.08f, 0.05f, 0.3f);
             r[Slot.Flesh] = R(l.Flesh.a > 0f ? l.Flesh : AvatarDesign.BoneColor, 0.35f, 0.18f, 0.55f, new Color(0.9f, 0.75f, 0.5f));
+            r[Slot.Jacket].Panels = r[Slot.Pants].Panels = r[Slot.Pack].Panels = r[Slot.Helmet].Panels = true;
             if (look == Scavenger)
             {
                 // Soot and damp, not blood.
@@ -207,7 +208,7 @@ namespace Belay.Players.Avatar
         /// <summary>
         /// A head under a balaclava or wrappings, with nose, ears and a mouth patch showing through.
         /// </summary>
-        private static void CoveredHead(MeshKit k, int cloth, int mouth)
+        internal static void CoveredHead(MeshKit k, int cloth, int mouth)
         {
             k.Use(cloth);
             k.Loft(new[]

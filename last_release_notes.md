@@ -5,3 +5,4 @@
 Players on older versions see a teammate wearing it as the standard climber.
 - **Headlamps come from the lamp item.** No outfit wears a headlamp by default any more. When you carry the game's headlamp item, a lamp appears on your head and lights up, and your teammates see it too.
 - **Denizen outfit removed.** Anyone who had it picked now shows as the standard climber.
+- **More detailed outfits.** Every outfit is shaded like the radiation suit now: smooth light and dark areas, a fine woven look and panel seams instead of random specks. Faces are rounder, and the clothing has more to it: sleeve and cargo pockets, seams, cuff tabs, knee pad straps, gaiters, and laced boots with toe caps.
