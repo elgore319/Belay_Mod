@@ -337,13 +337,13 @@ namespace Belay.Players.Avatar
         }
 
         // A point on the ellipse round the head at angle a (0 = straight ahead, + toward the player's left) and height y.
-        private static Vector3 Around(float z, float rx, float rz, float a, float y)
+        internal static Vector3 Around(float z, float rx, float rz, float a, float y)
         {
             return new Vector3(Mathf.Sin(a) * rx, y, Mathf.Cos(a) * rz + z);
         }
 
         /// <summary>A band of the given thickness wrapping round the front of the head from -span to +span.</summary>
-        private static void CurvedBand(MeshKit k, float z, float rx, float rz, float y0, float y1, float span, float thickness)
+        internal static void CurvedBand(MeshKit k, float z, float rx, float rz, float y0, float y1, float span, float thickness)
         {
             const int Segments = 10;
             Vector3 center = new Vector3(0, (y0 + y1) * 0.5f, z);

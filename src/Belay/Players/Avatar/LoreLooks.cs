@@ -421,7 +421,26 @@ namespace Belay.Players.Avatar
         /// <summary>Parka hood up, cinched round the face with a thick fur ruff.</summary>
         private static void ExpeditionHead(MeshKit k)
         {
-            Face(k);
+            Face(k, goggles: false);
+            // Snow visor: one wide smoked shield wrapping round the face, a padded brow bar on top, a lower rim,
+            // and pivot hubs at the temples where it hinges.
+            const float Z = 0.014f, Rx = 0.09f, Rz = 0.1f, Span = 1.2f;
+            k.Use(Slot.Visor);
+            AvatarDesign.CurvedBand(k, Z, Rx + 0.008f, Rz + 0.012f, 0.094f, 0.168f, Span, 0.007f);
+            k.Use(Slot.Pad);
+            AvatarDesign.CurvedBand(k, Z, Rx + 0.004f, Rz + 0.006f, 0.164f, 0.184f, Span + 0.06f, 0.02f);
+            k.Use(Slot.JacketTrim);
+            AvatarDesign.CurvedBand(k, Z, Rx + 0.012f, Rz + 0.016f, 0.09f, 0.098f, Span, 0.01f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 hub = AvatarDesign.Around(Z, Rx + 0.02f, Rz + 0.02f, side * (Span + 0.08f), 0.14f);
+                k.Use(Slot.Pad).Ellipsoid(hub, new Vector3(0.012f, 0.026f, 0.026f), 2, 7);
+                k.Use(Slot.Metal).Ellipsoid(hub + new Vector3(side * 0.01f, 0f, 0f), new Vector3(0.005f, 0.011f, 0.011f), 2, 6);
+            }
+            k.Use(Slot.Metal);
+            Vector3 glint = AvatarDesign.Around(Z, Rx + 0.022f, Rz + 0.022f, -0.5f, 0.15f);
+            k.Box(glint, new Vector3(0.024f, 0.004f, 0.003f));
+            k.Box(glint + new Vector3(0.016f, -0.011f, 0.004f), new Vector3(0.01f, 0.003f, 0.003f));
             k.Use(Slot.Jacket);
             k.Ellipsoid(new Vector3(0, 0.15f, -0.03f), new Vector3(0.13f, 0.135f, 0.14f), 4, 10, true);
             k.Loft(new[]
