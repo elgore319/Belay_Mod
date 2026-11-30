@@ -88,7 +88,7 @@ const page = `<html><body style="margin:0;background:#16171a"><canvas id="c"></c
       renderer.render(scenes[name], camera);
     });
     const labels = document.createElement('div');
-    labels.style.cssText = 'position:absolute;top:14px;left:0;display:flex;font:15px sans-serif;color:#ccd';
+    labels.style.cssText = `position:absolute;top:${H - 34}px;left:0;display:flex;font:16px sans-serif;color:#dde`;
     labels.innerHTML = views.map(v => `<div style="width:${W}px;text-align:center">${v[2]}</div>`).join('');
     if (views.length === 1 && views[0][0] === 'skins') {
       // Put each skin's name under its hands by projecting its spot through the camera.

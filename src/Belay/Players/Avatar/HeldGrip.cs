@@ -17,6 +17,12 @@ namespace Belay.Players.Avatar
             public float GripAt;
             /// <summary>Hold the other end (the shape guessed the heavy end wrong).</summary>
             public bool FlipAxis;
+            /// <summary>
+            /// The end that comes out of the thumb side, as a direction in the item's model space, for items whose
+            /// shape doesn't say (a plain bar has no heavy end). Overrides the shape guess and <see cref="FlipAxis"/>.
+            /// </summary>
+            public bool TipSet;
+            public Vector3 Tip;
             /// <summary>Turn the item about its own length (degrees), e.g. so a blade's edge faces forward.</summary>
             public float Roll;
             /// <summary>Tilt the item forward out of the fist (degrees), like a hammer held ready.</summary>
@@ -89,8 +95,12 @@ namespace Belay.Players.Avatar
             }
             else if (n.Contains("rebar"))
             {
+                // A spear: point up out of the thumb side. Every rebar model points along +Z (the charge, bone knuckle
+                // and candy-cane crook sit at the -Z butt).
                 t.GripAt = 0.3f;
                 t.Tilt = 35f;
+                t.TipSet = true;
+                t.Tip = Vector3.forward;
             }
             else if (n.Contains("piton"))
             {
@@ -104,6 +114,12 @@ namespace Belay.Players.Avatar
                 // The model lies flat: the barrel runs along -Z and the grip sticks out to -X at the back
                 // (+Z) end. The fist closes round the middle of that grip.
                 t = Pistol(new Vector3(-0.15f, 0f, 0.21f), Vector3.back, Vector3.right);
+            }
+            else if (n.Contains("flashlight"))
+            {
+                // The lamp head (and the game's light) is the wide end at -Z; the fist closes round the thin handle
+                // behind it, lamp pointing where the player looks.
+                t = Pistol(new Vector3(0f, 0f, 0.08f), Vector3.back, Vector3.up);
             }
             else if (n.Contains("flaregun"))
             {
@@ -188,7 +204,11 @@ namespace Belay.Players.Avatar
                 // forearm out past the knuckles (+Z, as the tilt is 0).
                 return Basis(tweak.PistolUp, tweak.PistolForward, tweak.PistolGrip);
             }
-            if (tweak.FlipAxis)
+            if (tweak.TipSet && Mathf.Abs(Vector3.Dot(tweak.Tip.normalized, axis)) > 0.7f)
+            {
+                axis = Vector3.Dot(tweak.Tip, axis) < 0f ? -axis : axis;
+            }
+            else if (tweak.FlipAxis)
             {
                 axis = -axis;
             }
