@@ -195,31 +195,32 @@ namespace Belay.Players.Avatar
         private static readonly Rect GreyPatch = new Rect(92f / 128f, 118f / 128f, 6f / 128f, 6f / 128f);
 
         /// <summary>
-        /// A faceted helmet in the suit's style, riding on the neck bone: blue shell in panels split by black
-        /// seams, a wide slanted visor in a grey frame, silver side plates like the suit's shoulders, a top ridge,
+        /// A helmet in the suit's style, riding on the neck bone: blue shell in panels split by black
+        /// seams, a wide slanted visor in a grey frame, round silver ear plates, a top ridge,
         /// chin vents and twin filters.
         /// </summary>
         private static void Helmet(List<Vector3> verts, List<Vector3> normals, List<Vector2> uvs, List<BoneWeight> weights, List<int> tris)
         {
             const int Blue = 0, Black = 1, Grey = 2;
             const float Z = -0.13f;
-            var k = new MeshKit(3) { TileSize = 0.2f, Softness = 0.15f };
+            var k = new MeshKit(3) { TileSize = 0.2f, Softness = 0.4f };
 
-            // Shell: an eight-sided loft, square-shouldered, flat on top.
+            // Shell: a twelve-sided loft, straight-sided with a rounded crown.
             k.Use(Blue).Loft(new[]
             {
                 new Vector4(1.98f, 0.14f, 0.15f, Z + 0.01f),
-                new Vector4(2.04f, 0.168f, 0.182f, Z + 0.02f),
-                new Vector4(2.2f, 0.172f, 0.19f, Z),
-                new Vector4(2.3f, 0.158f, 0.176f, Z - 0.01f),
-                new Vector4(2.345f, 0.12f, 0.14f, Z - 0.015f),
-                new Vector4(2.36f, 0.07f, 0.09f, Z - 0.015f),
-            }, 8);
+                new Vector4(2.04f, 0.166f, 0.18f, Z + 0.02f),
+                new Vector4(2.18f, 0.172f, 0.19f, Z),
+                new Vector4(2.26f, 0.162f, 0.18f, Z - 0.008f),
+                new Vector4(2.31f, 0.138f, 0.156f, Z - 0.012f),
+                new Vector4(2.345f, 0.1f, 0.115f, Z - 0.015f),
+                new Vector4(2.362f, 0.05f, 0.06f, Z - 0.015f),
+            }, 12);
             // Black seam bands round the jaw and the crown, like the suit's joint bands.
-            k.Use(Black).Loft(new[] { new Vector4(2.055f, 0.174f, 0.188f, Z + 0.02f), new Vector4(2.075f, 0.176f, 0.19f, Z + 0.018f) }, 8, false, false);
-            k.Use(Black).Loft(new[] { new Vector4(2.28f, 0.166f, 0.184f, Z - 0.006f), new Vector4(2.295f, 0.162f, 0.18f, Z - 0.008f) }, 8, false, false);
+            k.Use(Black).Loft(new[] { new Vector4(2.055f, 0.172f, 0.186f, Z + 0.02f), new Vector4(2.075f, 0.174f, 0.188f, Z + 0.018f) }, 12, false, false);
+            k.Use(Black).Loft(new[] { new Vector4(2.27f, 0.162f, 0.18f, Z - 0.009f), new Vector4(2.285f, 0.156f, 0.173f, Z - 0.01f) }, 12, false, false);
             // Ridge over the top, front to back.
-            k.Use(Grey).Block(new Vector3(0f, 2.32f, Z - 0.015f), 0.048f, 0.045f, 0.28f, 0.03f, 0.24f);
+            k.Use(Grey).Block(new Vector3(0f, 2.315f, Z - 0.015f), 0.05f, 0.04f, 0.26f, 0.026f, 0.2f);
             // Visor: a wide slanted plate in a grey frame.
             k.Use(Grey).Block(new Vector3(0f, 2.105f, 0.045f), 0.125f, 0.27f, 0.035f, 0.25f, 0.035f, -0.015f);
             k.Use(Black).Block(new Vector3(0f, 2.117f, 0.058f), 0.1f, 0.24f, 0.024f, 0.22f, 0.024f, -0.015f);
@@ -231,16 +232,16 @@ namespace Belay.Players.Avatar
             }
             for (int s = -1; s <= 1; s += 2)
             {
-                // Silver side plate over each ear with a bolt, like the suit's shoulders.
-                k.Use(Grey).Block(new Vector3(s * 0.168f, 2.1f, Z), 0.15f, 0.035f, 0.17f, 0.03f, 0.13f, -0.01f);
-                k.Use(Black).Tube(new Vector3(s * 0.185f, 2.17f, Z), new Vector3(s * 0.2f, 2.17f, Z), 0.022f, 0.02f, 8);
+                // Round silver plate over each ear with a bolt.
+                k.Use(Grey).Tube(new Vector3(s * 0.16f, 2.17f, Z), new Vector3(s * 0.185f, 2.17f, Z), 0.075f, 0.068f, 10);
+                k.Use(Black).Tube(new Vector3(s * 0.184f, 2.17f, Z), new Vector3(s * 0.196f, 2.17f, Z), 0.022f, 0.02f, 8);
                 // Filters on either side of the chin.
                 Vector3 a = new Vector3(s * 0.11f, 2.03f, 0.0f);
                 k.Use(Grey).Tube(a, a + new Vector3(s * 0.045f, -0.035f, 0.05f), 0.038f, 0.038f, 8);
                 k.Use(Black).Tube(a + new Vector3(s * 0.045f, -0.035f, 0.05f), a + new Vector3(s * 0.05f, -0.04f, 0.058f), 0.032f, 0.028f, 8);
             }
             // Collar ring where the helmet seals to the suit.
-            k.Use(Grey).Torus(new Vector3(0f, 1.99f, Z), Vector3.up, 0.16f, 0.024f, 8, 4);
+            k.Use(Grey).Torus(new Vector3(0f, 1.99f, Z), Vector3.up, 0.16f, 0.024f, 12, 4);
 
             Rect[] patches = { BluePatch, BlackPatch, GreyPatch };
             int start = verts.Count;
