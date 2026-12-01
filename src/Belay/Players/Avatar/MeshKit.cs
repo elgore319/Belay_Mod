@@ -322,6 +322,44 @@ namespace Belay.Players.Avatar
             v = Vector3.Cross(axis, u);
         }
 
+        /// <summary>
+        /// Stretches everything added since vertex <paramref name="from"/> vertically about y = 0: heights above
+        /// by <paramref name="up"/>, depths below by <paramref name="down"/>. Normals follow.
+        /// </summary>
+        public void ScaleFrom(int from, float scale)
+        {
+            for (int i = from; i < Vertices.Count; i++)
+            {
+                Vertices[i] *= scale;
+            }
+        }
+
+        /// <summary>Scales everything added since <paramref name="from"/> per axis; normals follow.</summary>
+        public void ScaleAxes(int from, Vector3 scale)
+        {
+            for (int i = from; i < Vertices.Count; i++)
+            {
+                Vertices[i] = Vector3.Scale(Vertices[i], scale);
+                Vector3 n = Normals[i];
+                Normals[i] = new Vector3(n.x / scale.x, n.y / scale.y, n.z / scale.z).normalized;
+            }
+        }
+
+        public void StretchY(int from, float up, float down)
+        {
+            for (int i = from; i < Vertices.Count; i++)
+            {
+                Vector3 v = Vertices[i];
+                float f = v.y >= 0f ? up : down;
+                v.y *= f;
+                Vertices[i] = v;
+                Vector3 n = Normals[i];
+                n.y /= f;
+                Normals[i] = n.normalized;
+            }
+        }
+
+
 #if !AVATAR_PREVIEW
         public Mesh ToMesh(string name)
         {

@@ -32,16 +32,27 @@ namespace Belay.Players.Avatar
     public static class AvatarDesign
     {
         // Skeleton proportions, measured from the soles of the feet.
-        public const float PelvisHeight = 0.95f;
-        public const float ShoulderHeight = 0.48f;   // above the pelvis
-        public const float ShoulderWidth = 0.205f;   // half width
-        public const float NeckHeight = 0.56f;       // above the pelvis
-        public const float HipWidth = 0.095f;        // half width
+        // Matched to the game's radiation suit: a long torso on shorter, sturdier legs, same overall height.
+        public const float PelvisHeight = 0.84f;
+        public const float ShoulderHeight = 0.48f * TorsoStretch;   // above the pelvis
+        public const float ShoulderWidth = 0.19f;   // half width
+        public const float NeckHeight = 0.56f * TorsoStretch;       // above the pelvis
+        public const float HipWidth = 0.088f;        // half width
         public const float UpperArm = 0.29f;
         public const float Forearm = 0.27f;
-        public const float Thigh = 0.45f;
-        public const float Shin = 0.43f;
-        public const float AnkleHeight = 0.08f;
+        public const float Thigh = 0.35f;
+        public const float Shin = 0.395f;
+        public const float AnkleHeight = 0.095f;
+
+        /// <summary>The torso and anything worn on it is modelled at the old proportions and stretched by this above the waist.</summary>
+        public const float TorsoStretch = 1.21f;
+        /// <summary>Coats and anything else hanging below the waist shorten by this, to follow the shorter legs.</summary>
+        public const float HemShrink = 0.8f;
+        /// <summary>Heads are a little smaller than they were modelled, like the suit's.</summary>
+        public const float HeadScale = 0.9f;
+        /// <summary>Torso width and depth, and limb thickness, slimmed toward the suit's build.</summary>
+        public static readonly Vector3 TorsoSlim = new Vector3(0.9f, 1f, 0.92f);
+        public static readonly Vector3 LimbSlim = new Vector3(0.88f, 0.88f, 1f);
         public const float HarnessLoopDrop = 0.06f;  // belay loop sits just under the pelvis origin
 
         // Palette pulled toward the game's: rusty maroon grime, bone, charcoal, slate.
@@ -96,6 +107,14 @@ namespace Belay.Players.Avatar
         /// <summary>Torso and harness (the pack is its own part). Origin at the pelvis, +y up, +z forward.</summary>
         public static void BuildTorso(MeshKit k)
         {
+            int start = k.Vertices.Count;
+            BuildTorsoShape(k);
+            k.StretchY(start, TorsoStretch, 1f);
+            k.ScaleAxes(start, TorsoSlim);
+        }
+
+        private static void BuildTorsoShape(MeshKit k)
+        {
             // Hips and seat of the pants.
             k.Use(Slot.Pants).Loft(new[]
             {
@@ -145,7 +164,7 @@ namespace Belay.Players.Avatar
             k.Use(Slot.Pad);
             for (int side = -1; side <= 1; side += 2)
             {
-                k.Ellipsoid(new Vector3(side * (ShoulderWidth - 0.005f), ShoulderHeight - 0.02f, 0.005f), new Vector3(0.075f, 0.06f, 0.09f), 3, 8, true);
+                k.Ellipsoid(new Vector3(side * (ShoulderWidth - 0.005f), ShoulderHeight / TorsoStretch - 0.02f, 0.005f), new Vector3(0.075f, 0.06f, 0.09f), 3, 8, true);
             }
 
             // Harness: waist belt, buckle, belay loop, gear loops with carabiners, pack straps.
@@ -176,7 +195,7 @@ namespace Belay.Players.Avatar
         }
 
         // Where the pack rides on the back, in torso space (its panel against the jacket).
-        public static readonly Vector3 PackOnBack = new Vector3(0, 0.26f, -0.125f);
+        public static readonly Vector3 PackOnBack = new Vector3(0, 0.26f * TorsoStretch, -0.125f * 0.92f);
 
         /// <summary>
         /// The backpack. Origin at the middle of its back panel, +z away from the wearer, +y up. The lid is
@@ -225,6 +244,17 @@ namespace Belay.Players.Avatar
 
         /// <summary>Head, headgear, goggles and (into the lamp kit) headlamp. Origin at the base of the neck, +z is where they look.</summary>
         public static void BuildHead(MeshKit k, int style)
+        {
+            int start = k.Vertices.Count, lampStart = k.LampKit != null && k.LampKit != k ? k.LampKit.Vertices.Count : -1;
+            BuildHeadShape(k, style);
+            k.ScaleFrom(start, HeadScale);
+            if (lampStart >= 0)
+            {
+                k.LampKit.ScaleFrom(lampStart, HeadScale);
+            }
+        }
+
+        private static void BuildHeadShape(MeshKit k, int style)
         {
             // Neck gaiter and a face covered by a balaclava.
             k.Use(Slot.Buff);
@@ -389,6 +419,13 @@ namespace Belay.Players.Avatar
         /// <summary>Upper arm sleeve, along +z from shoulder (0) to elbow (1).</summary>
         public static void BuildUpperArm(MeshKit k)
         {
+            int start = k.Vertices.Count;
+            BuildUpperArmShape(k);
+            k.ScaleAxes(start, LimbSlim);
+        }
+
+        private static void BuildUpperArmShape(MeshKit k)
+        {
             k.UvAxisScale = new Vector3(1, 1, UpperArm);
             k.Use(Slot.Jacket).Tube(new Vector3(0, 0, -0.04f), new Vector3(0, 0, 1.03f), 0.068f, 0.055f, 12);
             k.Use(Slot.JacketTrim).Tube(new Vector3(0, 0, 0.4f), new Vector3(0, 0, 0.5f), 0.07f, 0.068f, 12, false);
@@ -405,6 +442,13 @@ namespace Belay.Players.Avatar
         /// <summary>Forearm sleeve with an elbow pad, along +z from elbow (0) to wrist (1).</summary>
         public static void BuildForearm(MeshKit k)
         {
+            int start = k.Vertices.Count;
+            BuildForearmShape(k);
+            k.ScaleAxes(start, LimbSlim);
+        }
+
+        private static void BuildForearmShape(MeshKit k)
+        {
             k.UvAxisScale = new Vector3(1, 1, Forearm);
             k.Use(Slot.Jacket).Tube(new Vector3(0, 0, -0.05f), new Vector3(0, 0, 0.88f), 0.058f, 0.048f, 12);
             k.Use(Slot.JacketTrim).Tube(new Vector3(0, 0, 0.82f), new Vector3(0, 0, 1.01f), 0.054f, 0.052f, 12);
@@ -416,6 +460,13 @@ namespace Belay.Players.Avatar
 
         /// <summary>Thigh, along +z from hip (0) to knee (1), with the harness leg loop and a cargo pocket.</summary>
         public static void BuildThigh(MeshKit k)
+        {
+            int start = k.Vertices.Count;
+            BuildThighShape(k);
+            k.ScaleAxes(start, LimbSlim);
+        }
+
+        private static void BuildThighShape(MeshKit k)
         {
             k.UvAxisScale = new Vector3(1, 1, Thigh);
             k.Use(Slot.Pants).Tube(new Vector3(0, 0, -0.06f), new Vector3(0, 0, 1.02f), 0.092f, 0.07f, 12);
@@ -433,6 +484,13 @@ namespace Belay.Players.Avatar
         /// <summary>Shin, along +z from knee (0) to ankle (1), with a knee pad.</summary>
         public static void BuildShin(MeshKit k)
         {
+            int start = k.Vertices.Count;
+            BuildShinShape(k);
+            k.ScaleAxes(start, LimbSlim);
+        }
+
+        private static void BuildShinShape(MeshKit k)
+        {
             k.UvAxisScale = new Vector3(1, 1, Shin);
             k.Use(Slot.Pants).Tube(new Vector3(0, 0, -0.04f), new Vector3(0, 0, 0.95f), 0.07f, 0.056f, 12);
             k.Use(Slot.Pad).Ellipsoid(new Vector3(0, 0.07f, 0.04f), new Vector3(0.075f, 0.04f, 0.16f), 3, 8);
@@ -444,6 +502,13 @@ namespace Belay.Players.Avatar
 
         /// <summary>Chunky climbing boot. Origin at the ankle, +z toward the toes, +y up.</summary>
         public static void BuildBoot(MeshKit k)
+        {
+            int start = k.Vertices.Count;
+            BuildBootShape(k);
+            k.ScaleAxes(start, new Vector3(0.9f, 1f, 1f));
+        }
+
+        private static void BuildBootShape(MeshKit k)
         {
             k.Use(Slot.Boot);
             k.Block(new Vector3(0, -AnkleHeight + 0.02f, 0.04f), 0.08f, 0.12f, 0.29f, 0.11f, 0.22f, 0.01f);

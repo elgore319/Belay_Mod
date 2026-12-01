@@ -195,6 +195,22 @@ namespace Belay.Players.Avatar
 
         public static void BuildHead(MeshKit k, int look)
         {
+            if (look < Researcher || look > Denizen)
+            {
+                AvatarDesign.BuildHead(k, AvatarDesign.HeadHelmet);
+                return;
+            }
+            int start = k.Vertices.Count, lampStart = k.LampKit != null && k.LampKit != k ? k.LampKit.Vertices.Count : -1;
+            BuildHeadShape(k, look);
+            k.ScaleFrom(start, AvatarDesign.HeadScale);
+            if (lampStart >= 0)
+            {
+                k.LampKit.ScaleFrom(lampStart, AvatarDesign.HeadScale);
+            }
+        }
+
+        private static void BuildHeadShape(MeshKit k, int look)
+        {
             switch (look)
             {
                 case Researcher: ResearcherHead(k); break;
@@ -613,6 +629,14 @@ namespace Belay.Players.Avatar
 
         public static void BuildExtra(MeshKit k, int look)
         {
+            int start = k.Vertices.Count;
+            BuildExtraShape(k, look);
+            k.StretchY(start, AvatarDesign.TorsoStretch, AvatarDesign.HemShrink);
+            k.ScaleAxes(start, AvatarDesign.TorsoSlim);
+        }
+
+        private static void BuildExtraShape(MeshKit k, int look)
+        {
             switch (look)
             {
                 case Researcher: ResearcherExtra(k); break;
@@ -634,9 +658,9 @@ namespace Belay.Players.Avatar
             back = 0f;
             switch (look)
             {
-                case Researcher: hem = -0.5f; flare = 0.05f; return true;
-                case PierWorker: hem = -0.42f; flare = 0.07f; back = 0.02f; return true;
-                case Expedition: hem = -0.3f; flare = 0.04f; return true;
+                case Researcher: hem = -0.5f * AvatarDesign.HemShrink; flare = 0.05f; return true;
+                case PierWorker: hem = -0.42f * AvatarDesign.HemShrink; flare = 0.07f; back = 0.02f; return true;
+                case Expedition: hem = -0.3f * AvatarDesign.HemShrink; flare = 0.04f; return true;
                 default: hem = 0f; flare = 0f; return false;
             }
         }
