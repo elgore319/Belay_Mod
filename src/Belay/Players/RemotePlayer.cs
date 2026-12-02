@@ -150,7 +150,7 @@ namespace Belay.Players
             avatar.Pose(transform.position, frame.Yaw, frame.Pitch, leftHand, rightHand,
                 shown.LeftHanging, shown.RightHanging, velocity, shown.InventoryOpen, dt,
                 HandSkins.SkinOf(SteamId, 0), HandSkins.SkinOf(SteamId, 1), shown.LeftItem, shown.RightItem,
-                shown.Crouched);
+                shown.Crouched, shown.Headlamp);
             avatar.ApplyReform();
 
             UpdateNameTag();

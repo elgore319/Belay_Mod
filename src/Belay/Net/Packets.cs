@@ -130,6 +130,8 @@ namespace Belay.Net
         public Vector3 PlatformPosition;
         public Vector3 PlatformLeftHand;
         public Vector3 PlatformRightHand;
+        /// <summary>Carrying the game's lamp (it lights from the bag like a headlamp), so the avatar wears one.</summary>
+        public bool Headlamp;
 
         public void Write(BinaryWriter w)
         {
@@ -163,6 +165,10 @@ namespace Belay.Net
                 w.WriteVector(PlatformLeftHand);
                 w.WriteVector(PlatformRightHand);
             }
+            // A second flags byte, last so older versions just stop before it.
+            byte more = 0;
+            if (Headlamp) more |= 1;
+            w.Write(more);
         }
 
         public static PlayerState Read(BinaryReader r)
@@ -200,6 +206,11 @@ namespace Belay.Net
                 s.PlatformPosition = r.ReadVector();
                 s.PlatformLeftHand = r.ReadVector();
                 s.PlatformRightHand = r.ReadVector();
+            }
+            if (r.BaseStream.Position < r.BaseStream.Length)
+            {
+                byte more = r.ReadByte();
+                s.Headlamp = (more & 1) != 0;
             }
             return s;
         }

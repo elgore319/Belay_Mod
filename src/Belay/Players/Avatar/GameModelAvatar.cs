@@ -15,7 +15,7 @@ namespace Belay.Players.Avatar
     public sealed class GameModelAvatar
     {
         public const string GiantRoach = "roach", ZombieScientist = "zombie-scientist", ZombieSecurity = "zombie-security",
-            Soach = "soach";
+            Soach = "soach", RadSuit = "radsuit";
 
         /// <summary>How one game model is found, cleaned up and rigged.</summary>
         private sealed class Spec
@@ -69,6 +69,12 @@ namespace Belay.Players.Avatar
                 ArmL = new[] { "ArmTop.L", "ArmMid.L", "Hand.L" }, ArmR = new[] { "ArmTop.R", "ArmMid.R", "Hand.R" },
                 LegL = new[] { "F_Leg_top.L", "F_Leg_mid.L", "F_Foot.L" }, LegR = new[] { "F_Leg_top.R", "F_Leg_mid.R", "F_Foot.R" },
                 RearL = new[] { "R_Leg_top.L", "R_Leg_mid.L", "R_Foot.L" }, RearR = new[] { "R_Leg_top.R", "R_Leg_mid.R", "R_Foot.R" },
+            },
+            [RadSuit] = new Spec
+            {
+                Source = RadSuitModel.Source,
+                Left = "UpperArm.L", Right = "UpperArm.R", Height = 1.62f, Hips = "Hips", Head = "Neck",
+                ArmL = RadSuitRig.ArmL, ArmR = RadSuitRig.ArmR, LegL = RadSuitRig.LegL, LegR = RadSuitRig.LegR,
             },
         };
 

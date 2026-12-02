@@ -328,7 +328,7 @@ internal static class Program
 
         Vector3 neck = torso.Apply(new Vector3(0, AvatarDesign.NeckHeight, 0.01f));
         float pitch = (inventory ? 40f : standing ? 10f : -25f) * Mathf.Deg2Rad;
-        Emit(k => { if (LoreLooks.Valid(look)) LoreLooks.BuildHead(k, look); else AvatarDesign.BuildHead(k, headStyle); }, Frame.Look(neck, new Vector3(0, -Mathf.Sin(pitch), Mathf.Cos(pitch)), Vector3.up), Reform.Part.Head);
+        Emit(k => { if (Environment.GetEnvironmentVariable("LAMP") == "1") k.LampKit = k; if (LoreLooks.Valid(look)) LoreLooks.BuildHead(k, look); else AvatarDesign.BuildHead(k, headStyle); }, Frame.Look(neck, new Vector3(0, -Mathf.Sin(pitch), Mathf.Cos(pitch)), Vector3.up), Reform.Part.Head);
 
         Arm(torso, -1, leftHand, leftGrip, leftItem);
         Arm(torso, 1, rightHand, rightGrip, rightItem);
