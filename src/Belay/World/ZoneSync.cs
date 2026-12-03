@@ -103,7 +103,7 @@ namespace Belay.World
                 {
                     Bounds b = c.bounds;
                     b.Expand(3f);
-                    return InterludeGate.Missing(p => b.Contains(p));
+                    return InterludeGate.Missing(p => b.Contains(p), level);
                 }
             }
             where = "the room";

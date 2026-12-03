@@ -36,7 +36,7 @@ namespace Belay.World
             {
                 return true;
             }
-            if (!ShouldWait(car, out List<string> missing))
+            if (!ShouldWait(level, car, out List<string> missing))
             {
                 held.Remove(mover);
                 return true;
@@ -50,7 +50,7 @@ namespace Belay.World
         }
 
         /// <summary>True when someone is aboard but not every living player is.</summary>
-        private static bool ShouldWait(Transform car, out List<string> missing)
+        private static bool ShouldWait(M_Level level, Transform car, out List<string> missing)
         {
             Bounds bounds;
             if (!CarBounds(car, out bounds))
@@ -70,7 +70,7 @@ namespace Belay.World
                     anyoneAboard = true;
                 }
             }
-            missing = InterludeGate.Missing(aboard);
+            missing = InterludeGate.Missing(aboard, level);
             if (meAlive && !meAboard)
             {
                 missing.Insert(0, "you");
@@ -127,7 +127,7 @@ namespace Belay.World
                     continue;
                 }
                 Transform car = CarOf(pair.Key);
-                if (car != null && ShouldWait(car, out List<string> missing))
+                if (car != null && ShouldWait(pair.Key.GetComponentInParent<M_Level>(), car, out List<string> missing))
                 {
                             continue;
                 }

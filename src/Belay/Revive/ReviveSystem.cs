@@ -339,13 +339,21 @@ namespace Belay.Revive
                 && !CommandConsole.IsConsoleVisible();
         }
 
-        private static List<RemotePlayer> LivingRemotes()
+        /// <summary>
+        /// Ending the run waits this long for a living teammate who has gone quiet (a long load or a network
+        /// hitch stops their updates) before counting them out. Someone who really left drops out of the lobby.
+        /// </summary>
+        private const float RunOverSilence = 60f;
+
+        private static List<RemotePlayer> LivingRemotes() => LivingRemotes(RemotePlayer.PresenceTimeout);
+
+        private static List<RemotePlayer> LivingRemotes(float silence)
         {
             var alive = new List<RemotePlayer>();
             foreach (SteamId id in NetSession.Instance.MemberOrder())
             {
                 if (PlayerSync.Instance.Remotes.TryGetValue(id, out RemotePlayer remote) && remote != null
-                    && !remote.Latest.Dead && remote.Present)
+                    && !remote.Latest.Dead && Time.unscaledTime - remote.LastReceived <= silence)
                 {
                     alive.Add(remote);
                 }
@@ -402,7 +410,7 @@ namespace Belay.Revive
                 }
                 teamReloadAt = -1f;
             }
-            bool everyoneDead = player != null && player.dead && LivingRemotes().Count == 0;
+            bool everyoneDead = player != null && player.dead && LivingRemotes(RunOverSilence).Count == 0;
             if (!everyoneDead)
             {
                 allDeadSince = -1f;
@@ -866,6 +874,17 @@ namespace Belay.Revive
             if (!ready)
             {
                 Plugin.Log.LogWarning("The revive spot still isn't built here; getting up there anyway");
+                if (!inRoom && World.WorldCatchUp.LevelAt(spot) == null)
+                {
+                    // Nothing at all there on this PC (that part of the map was already cleared away here):
+                    // the nearest level that is built beats the void.
+                    Vector3? near = World.WorldCatchUp.NearestBuiltSpot(spot);
+                    if (near.HasValue)
+                    {
+                        Plugin.Log.LogWarning("No level at the revive spot here; reviving at the nearest built level instead");
+                        spot = near.Value;
+                    }
+                }
             }
             pendingRevive = false;
             Spectating = false;
