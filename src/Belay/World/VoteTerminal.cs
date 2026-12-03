@@ -9,6 +9,9 @@ namespace Belay.World
     public class VoteTerminalMarker : MonoBehaviour
     {
         public M_Level Level;
+
+        /// <summary>Why the spot wasn't fully clear ("clear" when it was), for the dev photos.</summary>
+        public string Note = "";
     }
 
     /// <summary>
@@ -43,6 +46,28 @@ namespace Belay.World
         internal static bool HasFor(M_Level level)
         {
             return level != null && placed.TryGetValue(level, out var m) && m != null;
+        }
+
+        /// <summary>Where you sit at this level's vote terminal copy, if it has one.</summary>
+        internal static bool SeatIn(M_Level level, out Vector3 seat)
+        {
+            seat = Vector3.zero;
+            if (level == null || !placed.TryGetValue(level, out VoteTerminalMarker m) || m == null)
+            {
+                return false;
+            }
+            OS_Computer_Interface t = m.GetComponentInChildren<OS_Computer_Interface>(true);
+            seat = t != null && t.playerPosition != null ? t.playerPosition.position : m.transform.position;
+            return true;
+        }
+
+        /// <summary>Every vote terminal copy placed this run (for the dev photos).</summary>
+        internal static IEnumerable<VoteTerminalMarker> All()
+        {
+            foreach (VoteTerminalMarker m in placed.Values)
+            {
+                if (m != null) yield return m;
+            }
         }
 
         /// <summary>The level's own game terminal (never one of Belay's copies), or null.</summary>
@@ -203,6 +228,7 @@ namespace Belay.World
         {
             Transform root = PropRoot(anchor, level);
             Bounds bounds = BoundsOf(root);
+            PlaceCheck.Scope = level;
             // "Right" as seen by someone standing at the terminal and looking at it.
             Vector3 right = Vector3.ProjectOnPlane(root.right, Vector3.up).normalized;
             Transform stand = anchor.playerPosition;
@@ -224,24 +250,29 @@ namespace Belay.World
                 right = Vector3.Dot(side, right) >= 0f ? side : -side;
             }
             float width = Mathf.Clamp(Mathf.Abs(bounds.size.x * right.x) + Mathf.Abs(bounds.size.z * right.z), 0.8f, 3f);
-            var spots = new List<Spot>();
-            foreach (float k in new[] { 1f, 1.3f, 1.6f, -1f, -1.3f, -1.6f, 2.2f, -2.2f })
+            // Toward the wall: from where you sit to the prop. The copy should be as far off that wall as the original.
+            Vector3 back = Vector3.Cross(right, Vector3.up).normalized;
+            if (stand != null && Vector3.Dot(back, bounds.center - stand.position) < 0f) back = -back;
+            Vector3 baseFoot = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            bool hadWall = PlaceCheck.FlatWallBehind(baseFoot, back, right, width * 0.35f, 2.5f, out float wallGap)
+                || WallGap(baseFoot, back, out wallGap);
+            float baseFloor = FloorY(baseFoot, out _) ?? bounds.min.y;
+            var own = new HashSet<Collider>(root.GetComponentsInChildren<Collider>());
+            Spot best = default;
+            int bestScore = int.MaxValue;
+            string bestWhy = "";
+            foreach (float k in new[] { 1f, -1f, 1.15f, -1.15f, 1.35f, -1.35f, 1.6f, -1.6f, 2f, -2f, 2.5f, -2.5f })
             {
                 Vector3 shift = right * (width + 0.25f) * k;
-                spots.Add(new Spot { Position = root.position + shift, Rotation = root.rotation, Shift = shift, What = k > 0 ? "right of" : "left of" });
-            }
-            var own = new HashSet<Collider>(root.GetComponentsInChildren<Collider>());
-            Spot best = spots[0];
-            int bestHits = int.MaxValue;
-            foreach (Spot spot in spots)
-            {
-                int hits = Blockers(bounds, spot.Shift, own);
-                if (hits < bestHits)
+                int score = Score(level, bounds, shift, own, stand, back, right, width, hadWall, wallGap, baseFloor, out float lift, out string why);
+                if (score < bestScore)
                 {
-                    best = spot;
-                    bestHits = hits;
+                    shift += Vector3.up * lift;
+                    best = new Spot { Position = root.position + shift, Rotation = root.rotation, Shift = shift, What = k > 0 ? "right of" : "left of" };
+                    bestScore = score;
+                    bestWhy = why;
                 }
-                if (hits == 0)
+                if (score == 0)
                 {
                     break;
                 }
@@ -251,43 +282,107 @@ namespace Belay.World
             MakeStandOut(copy, bounds, best.Shift);
             var marker = copy.AddComponent<VoteTerminalMarker>();
             marker.Level = level;
+            marker.Note = bestScore == 0 ? "clear" : bestWhy;
             foreach (OS_Computer_Interface t in copy.GetComponentsInChildren<OS_Computer_Interface>(true))
             {
                 t.computerID = "";
                 t.desktopData = EmptyDisk();
             }
             placed[level] = marker;
-            Plugin.Log.LogInfo($"Placed a vote terminal {best.What} {root.name} in {level.name} at {best.Position}" + (bestHits > 0 ? $" (touching {bestHits} things: no clear spot)" : ""));
+            PlaceCheck.Scope = null;
+            Plugin.Log.LogInfo($"Placed a vote terminal {best.What} {root.name} in {level.name} at {best.Position}" + (bestScore > 0 ? $" (no fully clear spot: {bestWhy})" : ""));
         }
 
-        /// <summary>How many solid things a copy of the prop moved by shift would overlap, plus one if it has no floor.</summary>
-        private static int Blockers(Bounds bounds, Vector3 shift, HashSet<Collider> own)
+        /// <summary>
+        /// How bad a spot is for a copy of the prop moved by shift (0 = clear): solid things or furniture in it,
+        /// no floor or a step under it, not flush with the wall the original stands against, no room to sit, or
+        /// in a doorway. lift is how far to raise or lower it onto the floor there.
+        /// </summary>
+        private static int Score(M_Level level, Bounds bounds, Vector3 shift, HashSet<Collider> own, Transform stand, Vector3 back,
+            Vector3 right, float width, bool hadWall, float wallGap, float baseFloor, out float lift, out string why)
         {
-            int hits = 0;
-            Vector3 center = bounds.center + shift + Vector3.up * 0.15f;
-            Vector3 half = new Vector3(bounds.extents.x * 0.8f, Mathf.Max(0.1f, bounds.extents.y - 0.25f), bounds.extents.z * 0.8f);
-            foreach (Collider c in Physics.OverlapBox(center, half, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
-            {
-                if (c == null || own.Contains(c) || c.attachedRigidbody != null)
-                {
-                    continue; // loose props get pushed aside
-                }
-                if (ENT_Player.playerObject != null && c.transform.IsChildOf(ENT_Player.playerObject.transform))
-                {
-                    continue;
-                }
-                if (c.GetComponentInParent<Players.RemoteBody>() != null || c.GetComponentInParent<Players.RemotePlayer>() != null)
-                {
-                    continue; // teammates and bots move
-                }
-                hits++;
-            }
+            int score = 0;
+            var reasons = new List<string>();
+            lift = 0f;
             Vector3 foot = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z) + shift;
-            if (!Physics.Raycast(foot + Vector3.up * 0.5f, Vector3.down, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+            float? floor = FloorY(foot, out bool level0);
+            if (floor == null)
             {
-                hits++;
+                score += 40;
+                reasons.Add("no floor");
             }
-            return hits;
+            else if (Mathf.Abs(floor.Value - baseFloor) > 0.3f || !level0)
+            {
+                score += 20;
+                reasons.Add("uneven floor");
+            }
+            else
+            {
+                lift = floor.Value - baseFloor;
+            }
+            Vector3 center = bounds.center + shift + Vector3.up * (lift + 0.15f);
+            Vector3 half = new Vector3(bounds.extents.x * 0.85f, Mathf.Max(0.1f, bounds.extents.y - 0.2f), bounds.extents.z * 0.85f);
+            int solid = PlaceCheck.Overlaps(center, half, Quaternion.identity, own);
+            if (solid > 0)
+            {
+                score += 10 * solid;
+                reasons.Add($"{solid} things in the way");
+            }
+            if (hadWall)
+            {
+                Vector3 newFoot = foot + Vector3.up * lift;
+                bool flat = PlaceCheck.FlatWallBehind(newFoot, back, right, width * 0.35f, wallGap + 0.6f, out float gap);
+                if ((!flat && !WallGap(newFoot, back, out gap)) || Mathf.Abs(gap - wallGap) > 0.15f)
+                {
+                    score += 5;
+                    reasons.Add("not flush with the wall");
+                }
+            }
+            if (stand != null)
+            {
+                Vector3 seat = stand.position + shift + Vector3.up * lift;
+                if (PlaceCheck.Overlaps(seat + Vector3.up * 0.25f, new Vector3(0.28f, 0.6f, 0.28f), Quaternion.identity, own) > 0)
+                {
+                    score += 8;
+                    reasons.Add("no room to sit");
+                }
+                if (PlaceCheck.NearDoor(level, seat, 1.4f))
+                {
+                    score += 8;
+                    reasons.Add("seat in a doorway");
+                }
+            }
+            if (PlaceCheck.NearDoor(level, center, 1.6f))
+            {
+                score += 8;
+                reasons.Add("in a doorway");
+            }
+            why = string.Join(", ", reasons);
+            return score;
+        }
+
+        /// <summary>The floor's height under a point (looked for half a meter either way), and whether it's level.</summary>
+        private static float? FloorY(Vector3 foot, out bool level)
+        {
+            level = false;
+            if (!Physics.Raycast(foot + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 1.1f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                return null;
+            }
+            level = Vector3.Angle(hit.normal, Vector3.up) < 8f;
+            return hit.point.y;
+        }
+
+        /// <summary>The wall's distance behind a point at waist height, when it isn't flat enough for the full check.</summary>
+        private static bool WallGap(Vector3 foot, Vector3 back, out float gap)
+        {
+            gap = 0f;
+            if (Physics.Raycast(foot + Vector3.up * 1f, back, out RaycastHit hit, 2.5f, ~0, QueryTriggerInteraction.Ignore) && PlaceCheck.Blocks(hit.collider))
+            {
+                gap = hit.distance;
+                return true;
+            }
+            return false;
         }
 
         private static OS_DiskData EmptyDisk()
