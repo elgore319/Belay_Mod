@@ -140,7 +140,9 @@ namespace Belay.World
                 return bestIndex > gateIndex;
             }
             // In no level built here: past the top of the map means they climbed on ahead of this PC's building.
-            return top != null && pos.y > WorldCatchUp.TopOf(top) + 2f;
+            // Only on the main climb: in a branch (a shortcut, the Hadal) the old way can lie above it, and
+            // someone still back there hasn't gone on.
+            return branch.parentLevel == null && top != null && pos.y > WorldCatchUp.TopOf(top) + 2f;
         }
     }
 

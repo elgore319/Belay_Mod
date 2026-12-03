@@ -874,7 +874,7 @@ namespace Belay.Revive
             if (!ready)
             {
                 Plugin.Log.LogWarning("The revive spot still isn't built here; getting up there anyway");
-                if (!inRoom && World.WorldCatchUp.LevelAt(spot) == null)
+                if (!inRoom && World.WorldCatchUp.LevelAt(spot) == null && !GroundUnder(spot))
                 {
                     // Nothing at all there on this PC (that part of the map was already cleared away here):
                     // the nearest level that is built beats the void.
