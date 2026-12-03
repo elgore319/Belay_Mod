@@ -54,6 +54,15 @@ namespace Belay.Revive
             Instance = this;
         }
 
+        /// <summary>Every chamber placed this run (for the dev photos).</summary>
+        internal static IEnumerable<BioChamberMarker> All()
+        {
+            foreach (BioChamberMarker m in placed.Values)
+            {
+                if (m != null) yield return m;
+            }
+        }
+
         internal static bool IsChamber(Collider c) => c != null && c.GetComponentInParent<BioChamberMarker>() != null;
 
         // ---------------------------------------------------------------- Placing
@@ -122,6 +131,7 @@ namespace Belay.Revive
             VoteTerminal.EnsureFor(level);
             try
             {
+                PlaceCheck.Scope = level;
                 m = Place(level, terminal);
             }
             catch (System.Exception e)
@@ -129,6 +139,7 @@ namespace Belay.Revive
                 Plugin.Log.LogWarning("Couldn't place a biochamber in " + level.name + ": " + e.Message);
                 m = null;
             }
+            PlaceCheck.Scope = null;
             if (m == null)
             {
                 noRoom.Add(level);
@@ -149,7 +160,7 @@ namespace Belay.Revive
             Vector3 origin = new Vector3(stand.x, floorY, stand.z);
 
             // First choice: back against a wall near the terminal, its hoses running into the wall.
-            if (AgainstWall(origin, floorY, out Vector3 spot, out Quaternion facing, out float wallDist))
+            if (AgainstWall(level, origin, floorY, out Vector3 spot, out Quaternion facing, out float wallDist))
             {
                 BioChamberMarker onWall = Build(spot, facing, level.transform);
                 onWall.Level = level;
@@ -167,6 +178,10 @@ namespace Belay.Revive
                     float a = i * Mathf.PI * 2f / 16f;
                     Vector3 p = origin + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * dist;
                     int hits = Blockers(p, floorY, out Vector3 floor);
+                    if (hits < 100 && InTheWay(level, floor, Quaternion.LookRotation(Flat(origin - floor), Vector3.up)))
+                    {
+                        hits += 50; // in a doorway or on the vote terminal's seat
+                    }
                     if (hits < bestHits || (hits == bestHits && dist < bestDist))
                     {
                         best = floor;
@@ -198,7 +213,25 @@ namespace Belay.Revive
         /// <see cref="BioChamberLook.WallBack"/> facing away from it, and checks the chamber and a step-out
         /// space in front of it are clear.
         /// </summary>
-        private static bool AgainstWall(Vector3 origin, float floorY, out Vector3 spot, out Quaternion facing, out float distance)
+        private static Vector3 Flat(Vector3 v)
+        {
+            v = Vector3.ProjectOnPlane(v, Vector3.up);
+            return v.sqrMagnitude > 0.0001f ? v.normalized : Vector3.forward;
+        }
+
+        /// <summary>Whether a chamber here (or the space to step out of it) is in a doorway or on the vote terminal's seat.</summary>
+        private static bool InTheWay(M_Level level, Vector3 floor, Quaternion facing)
+        {
+            Vector3 step = floor + facing * new Vector3(0, 0, 1.15f);
+            if (PlaceCheck.NearDoor(level, floor, 1.9f) || PlaceCheck.NearDoor(level, step, 1.3f))
+            {
+                return true;
+            }
+            return VoteTerminal.SeatIn(level, out Vector3 seat)
+                && (new Vector2(seat.x - floor.x, seat.z - floor.z).magnitude < 1.5f || new Vector2(seat.x - step.x, seat.z - step.z).magnitude < 0.9f);
+        }
+
+        private static bool AgainstWall(M_Level level, Vector3 origin, float floorY, out Vector3 spot, out Quaternion facing, out float distance)
         {
             spot = Vector3.zero;
             facing = Quaternion.identity;
@@ -242,6 +275,18 @@ namespace Belay.Revive
                         continue; // no level floor there
                     }
                     Quaternion rot = Quaternion.LookRotation(n, Vector3.up);
+                    // Flush: the wall must be flat right behind the whole chamber (not a pipe, a corner or a
+                    // window), and the chamber is slid back so its hoses meet it exactly.
+                    if (!PlaceCheck.FlatWallBehind(floor, -n, rot * Vector3.right, 0.5f, BioChamberLook.WallBack + 0.6f, out float gap)
+                        || Mathf.Abs(gap - BioChamberLook.WallBack) > 0.3f)
+                    {
+                        continue;
+                    }
+                    floor -= n * (gap - BioChamberLook.WallBack);
+                    if (InTheWay(level, floor, rot))
+                    {
+                        continue;
+                    }
                     // The chamber, its back edge kept just off the wall, and a space to step out in front.
                     Vector3 body = floor + rot * new Vector3(0, 0.08f + bodyHalfY, 0.08f);
                     Vector3 step = floor + rot * new Vector3(0, 1.05f, 1.15f);
@@ -277,27 +322,10 @@ namespace Belay.Revive
             return Overlaps(floor + Vector3.up * (0.08f + half.y), half, Quaternion.identity);
         }
 
-        /// <summary>Solid, fixed things inside this box (loose props, players and teammates don't count).</summary>
+        /// <summary>Solid, fixed things inside this box (small loose props, players and teammates don't count).</summary>
         private static int Overlaps(Vector3 center, Vector3 half, Quaternion rotation)
         {
-            int hits = 0;
-            foreach (Collider c in Physics.OverlapBox(center, half, rotation, ~0, QueryTriggerInteraction.Ignore))
-            {
-                if (c == null || c.attachedRigidbody != null)
-                {
-                    continue; // loose props get pushed aside
-                }
-                if (ENT_Player.playerObject != null && c.transform.IsChildOf(ENT_Player.playerObject.transform))
-                {
-                    continue;
-                }
-                if (c.GetComponentInParent<RemoteBody>() != null || c.GetComponentInParent<RemotePlayer>() != null)
-                {
-                    continue;
-                }
-                hits++;
-            }
-            return hits;
+            return PlaceCheck.Overlaps(center, half, rotation);
         }
 
         private static BioChamberMarker Build(Vector3 position, Quaternion rotation, Transform parent)

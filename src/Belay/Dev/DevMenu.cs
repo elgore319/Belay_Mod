@@ -311,7 +311,7 @@ namespace Belay.Dev
         /// <summary>True while the dev window is open (BelayMenu frees the cursor for it).</summary>
         internal static bool Open { get; private set; }
 
-        private static readonly string[] Pages = { "Teleport", "Tilesets", "Bots" };
+        private static readonly string[] Pages = { "Teleport", "Tilesets", "Bots", "Photos" };
         private int page;
         private Rect window = new Rect(500, 40, 480, 560);
         private Vector2 botScroll;
@@ -394,6 +394,10 @@ namespace Belay.Dev
             else if (page == 1)
             {
                 TilesetPicker.Draw();
+            }
+            else if (page == 3)
+            {
+                PlacementPhotos.Instance?.Draw();
             }
             else
             {
