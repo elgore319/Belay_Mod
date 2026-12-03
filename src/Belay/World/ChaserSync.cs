@@ -33,7 +33,7 @@ namespace Belay.World
                 {
                     foreach (DEN_Hunter hunter in DEN_Hunter.activeHunters)
                     {
-                        if (hunter == null || hunter.dead) continue;
+                        if (hunter == null || hunter.dead || BindingHunter.Is(hunter)) continue; // the binding's Hunter keeps to its wearer
                         Transform pick = TeethSync.Nearest(hunter.transform.position, hunter.target);
                         if (pick != null && pick != hunter.target)
                         {
