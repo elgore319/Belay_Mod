@@ -85,6 +85,8 @@ namespace Belay.Net
         MotherEnraged = 163,
         MapState = 132,
         DeathwallState = 173,
+        BindingHunters = 174,
+        BindingHunterHit = 175,
         // 118 was TeamPause (removed); keep the number unused.
     }
 

@@ -132,7 +132,7 @@ namespace Belay.World
             {
                 foreach (DEN_Hunter hunter in DEN_Hunter.activeHunters)
                 {
-                    if (hunter != null && !hunter.dead && hunter.isActiveAndEnabled) yield return hunter;
+                    if (hunter != null && !hunter.dead && hunter.isActiveAndEnabled && !BindingHunter.Is(hunter)) yield return hunter;
                 }
             }
         }
@@ -359,7 +359,10 @@ namespace Belay.World
             }
             else if (DEN_Hunter.activeHunters != null)
             {
-                foreach (DEN_Hunter h in DEN_Hunter.activeHunters) yield return h;
+                foreach (DEN_Hunter h in DEN_Hunter.activeHunters)
+                {
+                    if (!BindingHunter.Is(h)) yield return h;
+                }
             }
         }
 

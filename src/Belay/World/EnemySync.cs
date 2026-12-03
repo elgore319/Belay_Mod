@@ -53,7 +53,7 @@ namespace Belay.World
             }
         }
 
-        internal static bool Tracked(GameEntity e) => e is AIGameEntity && !(e is DEN_Roach);
+        internal static bool Tracked(GameEntity e) => e is AIGameEntity && !(e is DEN_Roach) && !BindingHunter.Is(e);
 
         internal static string KindOf(GameEntity e) => e.name.Replace("(Clone)", "").Trim();
 
