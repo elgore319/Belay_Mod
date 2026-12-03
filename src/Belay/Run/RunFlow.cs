@@ -15,8 +15,11 @@ namespace Belay.Run
     {
         /// <summary>How far below the host (meters) a freshly spawned player has to be to get carried up.</summary>
         private const float CatchUpDistance = 60f;
-        /// <summary>Catch-up only happens this soon after spawning, so it can't be used as a teleport later.</summary>
-        private const float CatchUpWindow = 45f;
+        /// <summary>
+        /// Catch-up only happens this soon after spawning, so it can't be used as a teleport later. Long enough to
+        /// walk a deep run one level per step (45 s only covered about 30 levels).
+        /// </summary>
+        private const float CatchUpWindow = 180f;
         private const float CatchUpStepInterval = 1.5f;
 
         public static RunFlow Instance { get; private set; }
@@ -218,6 +221,8 @@ namespace Belay.Run
 
             if (below > CatchUpDistance)
             {
+                // A level that pauses building (an interlude, an elevator) would stop the walk at its top.
+                World.WorldCatchUp.Nudge(hostPos);
                 // Walking the tower one level at a time makes WorldLoader generate everything in between.
                 WorldLoader.instance.TeleportPlayerToNextLevel(new string[0]);
                 return;

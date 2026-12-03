@@ -111,6 +111,43 @@ namespace Belay.World
             return false;
         }
 
+        /// <summary>
+        /// The spawn point of the built level (current branch) nearest this spot, or null. For when the spot itself
+        /// has nothing built around it and never will on this PC.
+        /// </summary>
+        internal static Vector3? NearestBuiltSpot(Vector3 worldPos)
+        {
+            WorldLoader loader = WorldLoader.instance;
+            WorldLoader.BranchInfo branch = loader != null ? loader.GetCurrentBranch() : null;
+            if (branch == null || branch.levelTracker == null)
+            {
+                return null;
+            }
+            M_Level best = null;
+            float bestDist = float.MaxValue;
+            foreach (WorldLoader.LevelInfo info in branch.levelTracker)
+            {
+                M_Level level = info?.GetLevel();
+                if (level == null) continue;
+                Vector3 center = level.transform.localToWorldMatrix.MultiplyPoint(level.GetLocalBounds().center);
+                float d = (center - worldPos).sqrMagnitude;
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = level;
+                }
+            }
+            if (best == null)
+            {
+                return null;
+            }
+            if (!best.gameObject.activeSelf)
+            {
+                best.gameObject.SetActive(true);
+            }
+            return best.GetSpawnPosition();
+        }
+
         /// <summary>A safe spot at the top of the map: the top level's exit, or else its spawn point.</summary>
         internal static Vector3? TopSpot()
         {

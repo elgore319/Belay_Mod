@@ -55,14 +55,16 @@ namespace Belay.World
         /// <summary>Living teammates (not counting you) who aren't inside this level yet.</summary>
         internal static List<string> Missing(M_Level level)
         {
-            return Missing(p => Inside(level, p));
+            return Missing(p => Inside(level, p), level);
         }
 
         /// <summary>
         /// Living teammates (not you) who aren't where <paramref name="there"/> says. Bots never hold things up;
-        /// they're brought along.
+        /// they're brought along. With <paramref name="gate"/>, teammates who already went on past that level
+        /// don't count either: they came through before this PC's player got here, and waiting for them would
+        /// hold the way shut forever.
         /// </summary>
-        internal static List<string> Missing(System.Func<Vector3, bool> there)
+        internal static List<string> Missing(System.Func<Vector3, bool> there, M_Level gate = null)
         {
             var missing = new List<string>();
             foreach (RemotePlayer remote in PlayerSync.Instance.Remotes.Values)
@@ -79,7 +81,7 @@ namespace Belay.World
                     }
                     continue;
                 }
-                if (!there(remote.LocalPosition))
+                if (!there(remote.LocalPosition) && !LevelKeep.GoneOn(gate, remote, p => Inside(gate, p)))
                 {
                     missing.Add(remote.DisplayName);
                 }
@@ -270,8 +272,8 @@ namespace Belay.World
             float reach = kind == GateKind.Elevator ? ElevatorReach : GatherReach;
             // A teammate who went on further up isn't held up by the room, and doesn't hold it up either.
             List<string> missing = kind == GateKind.Room
-                ? Missing(p => Inside(level, p) || Above(level, p))
-                : Missing(p => (p - at).sqrMagnitude <= reach * reach);
+                ? Missing(p => Inside(level, p) || Above(level, p), level)
+                : Missing(p => (p - at).sqrMagnitude <= reach * reach, level);
             if (missing.Count == 0)
             {
                 return false;
