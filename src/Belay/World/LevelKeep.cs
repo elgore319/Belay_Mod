@@ -169,3 +169,44 @@ namespace Belay.World
         }
     }
 }
+
+namespace Belay.World
+{
+    /// <summary>
+    /// A segment end (e.g. Habitation's lab ending) resumes building the next stretch and unloads the old one from
+    /// the same trigger. In a lobby the unloading waits until everyone is through the door, so it could land while
+    /// the next stretch was still being built. The builder had counted the levels when it started and indexed
+    /// past the end of the shortened list: it threw, never finished, and the game sat on LOADING for good. Unloading
+    /// now waits until the build is done.
+    /// </summary>
+    [HarmonyPatch(typeof(WorldLoader), nameof(WorldLoader.UnloadPreviousLevels))]
+    internal static class UnloadAfterBuildPatch
+    {
+        private static readonly AccessTools.FieldRef<WorldLoader, bool> Loading = AccessTools.FieldRefAccess<WorldLoader, bool>("loading");
+
+        [HarmonyPrefix]
+        private static bool Prefix(WorldLoader __instance, int offset)
+        {
+            if (__instance == null || !Loading(__instance))
+            {
+                return true;
+            }
+            Plugin.Log.LogInfo("Unloading the old levels once the next stretch has finished building");
+            __instance.StartCoroutine(AfterBuild(__instance, offset));
+            return false;
+        }
+
+        private static System.Collections.IEnumerator AfterBuild(WorldLoader loader, int offset)
+        {
+            float giveUp = Time.unscaledTime + 120f;
+            while (loader != null && Loading(loader) && Time.unscaledTime < giveUp)
+            {
+                yield return null;
+            }
+            if (loader != null && !Loading(loader))
+            {
+                loader.UnloadPreviousLevels(offset);
+            }
+        }
+    }
+}
