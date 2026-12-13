@@ -128,8 +128,7 @@ namespace Belay.Revive
                 {
                     spectateIndex++;
                 }
-                string why = lastDeathType == LateJoinDeath ? "You joined mid-run." : "You died.";
-                Prompt = why + " A teammate can revive you at a terminal, or by using a totem.  [" + Plugin.SpectateNextKey.Value + "] next player";
+                Prompt = "You died. A teammate can revive you at a terminal, or by using a totem.  [" + Plugin.SpectateNextKey.Value + "] next player";
             }
 
             if (pendingRevive && Time.unscaledTime >= nextPendingTry)
