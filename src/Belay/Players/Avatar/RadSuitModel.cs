@@ -55,7 +55,7 @@ namespace Belay.Players.Avatar
         private static Vector2[] gUv;
         private static int[] gTris;
         private static bool gpuStarted, gpuFailed;
-        private static int gpuPending;
+        private static int gpuPending, gpuWaits;
 
         /// <summary>
         /// The game ships the suit's mesh without a CPU copy, so copy its vertex and index buffers back from the
@@ -71,16 +71,23 @@ namespace Belay.Players.Avatar
             {
                 return gpuPending == 0 && gPos != null && gTris != null;
             }
+            // Don't change the buffers' targets here: on a mesh without a CPU copy that makes Unity rebuild
+            // them from data it no longer has, and the index buffer comes back null. A readback copies any
+            // buffer as it is.
+            if (mesh.GetIndexBuffer() is GraphicsBuffer probe)
+            {
+                probe.Dispose();
+            }
+            else
+            {
+                // Not on the graphics card yet (the level's still loading): look again shortly.
+                if (++gpuWaits == 40)
+                {
+                    Fail("its buffers never reached the graphics card");
+                }
+                return false;
+            }
             gpuStarted = true;
-            try
-            {
-                mesh.vertexBufferTarget |= GraphicsBuffer.Target.Raw;
-                mesh.indexBufferTarget |= GraphicsBuffer.Target.Raw;
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogInfo("Radiation suit buffers stay as they are: " + e.Message);
-            }
             try
             {
                 int count = mesh.vertexCount;
