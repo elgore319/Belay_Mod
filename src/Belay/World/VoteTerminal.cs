@@ -40,6 +40,23 @@ namespace Belay.World
             return os != null && os.worldInterface != null && os.worldInterface.GetComponentInParent<VoteTerminalMarker>() != null;
         }
 
+        /// <summary>Dev menu: each placed vote terminal's level and where you sit to use it.</summary>
+        internal static List<(M_Level level, Vector3 seat)> AllPlaced()
+        {
+            var list = new List<(M_Level, Vector3)>();
+            foreach (KeyValuePair<M_Level, VoteTerminalMarker> pair in placed)
+            {
+                if (pair.Key == null || pair.Value == null)
+                {
+                    continue;
+                }
+                OS_Computer_Interface t = pair.Value.GetComponentInChildren<OS_Computer_Interface>(true);
+                Vector3 seat = t != null && t.playerPosition != null ? t.playerPosition.position : pair.Value.transform.position + Vector3.up;
+                list.Add((pair.Key, seat));
+            }
+            return list;
+        }
+
         internal static bool HasFor(M_Level level)
         {
             return level != null && placed.TryGetValue(level, out var m) && m != null;
@@ -235,7 +252,7 @@ namespace Belay.World
             int bestHits = int.MaxValue;
             foreach (Spot spot in spots)
             {
-                int hits = Blockers(bounds, spot.Shift, own);
+                int hits = Blockers(bounds, spot.Shift, own) + ViewBlockers(bounds, stand, spot.Shift, own);
                 if (hits < bestHits)
                 {
                     best = spot;
@@ -258,6 +275,45 @@ namespace Belay.World
             }
             placed[level] = marker;
             Plugin.Log.LogInfo($"Placed a vote terminal {best.What} {root.name} in {level.name} at {best.Position}" + (bestHits > 0 ? $" (touching {bestHits} things: no clear spot)" : ""));
+        }
+
+        /// <summary>
+        /// How many solid things would be in the way of using the copy: in the spot you sit or stand at, or between
+        /// your eyes there and its screen.
+        /// </summary>
+        private static int ViewBlockers(Bounds bounds, Transform stand, Vector3 shift, HashSet<Collider> own)
+        {
+            if (stand == null)
+            {
+                return 0;
+            }
+            var hit = new HashSet<Collider>();
+            Vector3 seat = stand.position + shift;
+            foreach (Collider c in Physics.OverlapCapsule(seat + Vector3.up * 0.4f, seat + Vector3.up * 1.4f, 0.3f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Counts(c, own)) hit.Add(c);
+            }
+            Vector3 eye = seat + Vector3.up * 1.5f;
+            Vector3 screen = bounds.center + shift + Vector3.up * 0.3f;
+            Vector3 dir = screen - eye;
+            foreach (RaycastHit h in Physics.SphereCastAll(eye, 0.15f, dir.normalized, dir.magnitude, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Counts(h.collider, own)) hit.Add(h.collider);
+            }
+            return hit.Count;
+        }
+
+        private static bool Counts(Collider c, HashSet<Collider> own)
+        {
+            if (c == null || own.Contains(c) || c.attachedRigidbody != null)
+            {
+                return false;
+            }
+            if (ENT_Player.playerObject != null && c.transform.IsChildOf(ENT_Player.playerObject.transform))
+            {
+                return false;
+            }
+            return c.GetComponentInParent<Players.RemoteBody>() == null && c.GetComponentInParent<Players.RemotePlayer>() == null;
         }
 
         /// <summary>How many solid things a copy of the prop moved by shift would overlap, plus one if it has no floor.</summary>
