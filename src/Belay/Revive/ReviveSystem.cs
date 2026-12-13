@@ -39,6 +39,9 @@ namespace Belay.Revive
         private CL_GameManager runManager;
 
         public bool Spectating { get; private set; }
+
+        /// <summary>Death type for a player who joined a run already underway: they spectate until revived.</summary>
+        public const string LateJoinDeath = "latejoin";
         public string Prompt { get; private set; }
 
         private string lastDeathType = "";
@@ -125,7 +128,8 @@ namespace Belay.Revive
                 {
                     spectateIndex++;
                 }
-                Prompt = "You died. A teammate can revive you at a terminal, or by using a totem.  [" + Plugin.SpectateNextKey.Value + "] next player";
+                string why = lastDeathType == LateJoinDeath ? "You joined mid-run." : "You died.";
+                Prompt = why + " A teammate can revive you at a terminal, or by using a totem.  [" + Plugin.SpectateNextKey.Value + "] next player";
             }
 
             if (pendingRevive && Time.unscaledTime >= nextPendingTry)
