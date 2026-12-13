@@ -35,6 +35,9 @@ namespace Belay.Run
         private bool wasInGame;
         private float spawnTime;
         private bool catchingUp;
+
+        /// <summary>This player just spawned into a run and is still being carried up to the host.</summary>
+        public bool CatchingUp => catchingUp;
         private float nextCatchUpStep;
 
         private void Awake()
@@ -146,7 +149,17 @@ namespace Belay.Run
             {
                 return;
             }
-            M_Gamemode mode = CL_AssetManager.GetGamemodeAsset(run.Gamemode);
+            M_Gamemode mode;
+            try
+            {
+                mode = CL_AssetManager.GetGamemodeAsset(run.Gamemode);
+            }
+            catch (System.NullReferenceException)
+            {
+                // The game's asset databases aren't loaded yet (a teammate who just started the game and joined
+                // straight into a run): try again next frame instead of throwing every frame.
+                return;
+            }
             if (mode == null)
             {
                 ShowNotice("Can't follow the host: gamemode '" + run.Gamemode + "' not found", 8f);

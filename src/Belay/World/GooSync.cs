@@ -234,6 +234,9 @@ namespace Belay.World
 
         private static bool Active => NetSession.InLobbyRun;
 
+        /// <summary>How far under a freshly spawned teammate the mass is held while they're carried up (meters).</summary>
+        private const float FreshSpawnClearance = 15f;
+
         private static void PinToHost(DEN_DeathFloor goo)
         {
             float? target = GooSync.Instance.ClientTargetHeight();
@@ -242,6 +245,13 @@ namespace Belay.World
                 Transform t = ((Component)goo).transform;
                 Vector3 pos = t.position;
                 pos.y = target.Value;
+                // A teammate who just joined mid-run spawns at the bottom, often under the host's mass, and
+                // used to die the moment it was pinned there. Keep it under them until they're carried up.
+                ENT_Player me = ENT_Player.playerObject;
+                if (me != null && Run.RunFlow.Instance != null && Run.RunFlow.Instance.CatchingUp)
+                {
+                    pos.y = Mathf.Min(pos.y, me.transform.position.y - FreshSpawnClearance);
+                }
                 t.position = pos;
             }
         }
