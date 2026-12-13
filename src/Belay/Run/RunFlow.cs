@@ -40,6 +40,22 @@ namespace Belay.Run
         /// <summary>This player just spawned into a run and it isn't known yet whether they joined late.</summary>
         public bool CatchingUp => catchingUp;
         private float nextCatchUpStep;
+        private bool sizeLogged;
+
+        /// <summary>The local player's real size, to check teammates' bodies against (they're drawn for a 1.5 m capsule).</summary>
+        private static void LogPlayerSize()
+        {
+            ENT_Player player = ENT_Player.playerObject;
+            CharacterController cc = player != null ? player.GetComponent<CharacterController>() : null;
+            if (player == null || cc == null)
+            {
+                return;
+            }
+            float scale = player.transform.lossyScale.y;
+            float feet = (cc.height * 0.5f - cc.center.y) * scale;
+            float eye = player.cam != null ? player.cam.transform.position.y - player.transform.position.y : float.NaN;
+            Plugin.Log.LogInfo($"[Size] player scale {scale:F2}, capsule {cc.height:F2} m (center {cc.center.y:F2}), feet {feet:F2} m below the transform, eye {eye:F2} m above it");
+        }
 
         private void Awake()
         {
@@ -88,6 +104,12 @@ namespace Belay.Run
             {
                 spawnTime = Time.unscaledTime;
                 catchingUp = !net.IsHost;
+                sizeLogged = false;
+            }
+            if (inGame && !sizeLogged && Time.unscaledTime - spawnTime > 3f)
+            {
+                sizeLogged = true;
+                LogPlayerSize();
             }
             wasInGame = inGame;
 
