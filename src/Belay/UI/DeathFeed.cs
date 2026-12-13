@@ -79,6 +79,10 @@ namespace Belay.UI
         /// <summary>The game's own death-screen line for this kind of death, said about someone else.</summary>
         private static string CauseText(string type)
         {
+            if (type == Revive.ReviveSystem.LateJoinDeath)
+            {
+                return "JOINED MID-RUN, WAITING FOR A REVIVE";
+            }
             string text = string.IsNullOrEmpty(type) ? "" : CL_LocalizationManager.GetLocalization("deathmessages", type);
             if (string.IsNullOrEmpty(text))
             {

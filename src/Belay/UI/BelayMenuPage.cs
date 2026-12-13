@@ -134,7 +134,10 @@ namespace Belay.UI
                 // Header: red marker, title, subtitle, version, and a rule underneath.
                 Fill(new Rect(Margin, Margin - 8f, 8f, 72f), BelayTheme.Red);
                 GUI.Label(new Rect(Margin + 26f, Margin - 20f, 600f, 80f), "NOT ALONE", pageTitle);
-                GUI.Label(new Rect(Margin + 380f, Margin + 4f, 400f, 40f), outfitPage ? "CLIMBER" : "MULTIPLAYER", pageSubtitle);
+                // After the title's real width: the fallback font runs wider than the game's and the subtitle
+                // ended up underneath it.
+                float titleWidth = pageTitle.CalcSize(new GUIContent("NOT ALONE")).x;
+                GUI.Label(new Rect(Margin + 26f + Mathf.Max(354f, titleWidth + 24f), Margin + 4f, 400f, 40f), outfitPage ? "CLIMBER" : "MULTIPLAYER", pageSubtitle);
                 var version = new GUIStyle(pageSubtitle) { alignment = TextAnchor.LowerRight, fontSize = 20 };
                 GUI.Label(new Rect(width - Margin - 300f, Margin + 4f, 300f, 40f), "v" + Plugin.Version, version);
                 Fill(new Rect(Margin, Margin + HeaderHeight - 60f, width - Margin * 2f, 2f), BelayTheme.Line);

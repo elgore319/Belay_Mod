@@ -39,6 +39,9 @@ namespace Belay.Revive
         private CL_GameManager runManager;
 
         public bool Spectating { get; private set; }
+
+        /// <summary>Death type for a player who joined a run already underway: they spectate until revived.</summary>
+        public const string LateJoinDeath = "latejoin";
         public string Prompt { get; private set; }
 
         private string lastDeathType = "";

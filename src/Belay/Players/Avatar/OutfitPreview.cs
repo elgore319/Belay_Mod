@@ -57,7 +57,25 @@ namespace Belay.Players.Avatar
             RenderSettings.fog = false;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.42f, 0.42f, 0.46f);
+            // The game's own shaders (creatures, the Soach) don't use Unity's fog: they read the game's fog and
+            // its "corruption below this height" globals, and the preview stands 4 km under the world, so those
+            // models came out as a flat dark-blue shape. Clear them for this camera only.
+            savedGameFog = Shader.GetGlobalVector(FogId);
+            savedGameFogMult = Shader.GetGlobalFloat(FogMultId);
+            savedNoFog = Shader.GetGlobalFloat(NoFogId);
+            savedCorrupt = Shader.GetGlobalFloat(CorruptHeightId);
+            Shader.SetGlobalVector(FogId, Vector4.zero);
+            Shader.SetGlobalFloat(FogMultId, 0f);
+            Shader.SetGlobalFloat(NoFogId, 1f);
+            Shader.SetGlobalFloat(CorruptHeightId, -100000f);
         }
+
+        private static readonly int FogId = Shader.PropertyToID("_FOG");
+        private static readonly int FogMultId = Shader.PropertyToID("_FOGMULT");
+        private static readonly int NoFogId = Shader.PropertyToID("_NOFOG");
+        private static readonly int CorruptHeightId = Shader.PropertyToID("_CORRUPTHEIGHT");
+        private Vector4 savedGameFog;
+        private float savedGameFogMult, savedNoFog, savedCorrupt;
 
         private void AfterRender(Camera c)
         {
@@ -68,6 +86,10 @@ namespace Belay.Players.Avatar
             RenderSettings.fog = savedFog;
             RenderSettings.ambientMode = savedAmbientMode;
             RenderSettings.ambientLight = savedAmbient;
+            Shader.SetGlobalVector(FogId, savedGameFog);
+            Shader.SetGlobalFloat(FogMultId, savedGameFogMult);
+            Shader.SetGlobalFloat(NoFogId, savedNoFog);
+            Shader.SetGlobalFloat(CorruptHeightId, savedCorrupt);
         }
 
         private void Update()
