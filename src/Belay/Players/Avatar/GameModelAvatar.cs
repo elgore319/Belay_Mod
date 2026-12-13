@@ -278,7 +278,7 @@ namespace Belay.Players.Avatar
             }
             if (spec.Height > 0f && high > low)
             {
-                float scale = spec.Height / (high - low);
+                float scale = spec.Height * PlayerSize.Scale / (high - low);
                 model.localScale = Vector3.one * scale;
                 low = root.position.y + (low - root.position.y) * scale;
             }

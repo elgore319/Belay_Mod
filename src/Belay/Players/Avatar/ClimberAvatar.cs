@@ -10,16 +10,16 @@ namespace Belay.Players.Avatar
     public partial class ClimberAvatar
     {
         /// <summary>
-        /// Player transform height above the soles. ENT_Player's position is the middle of its 1.5 m capsule; the
-        /// camera is 0.45 m above it.
+        /// Player transform height above the soles. ENT_Player's position is the middle of its 1.5 m capsule, scaled
+        /// by the game's player scale; the camera is 0.45 m (times that scale) above it.
         /// </summary>
-        public const float FeetDrop = 0.75f;
+        public static float FeetDrop => 0.75f * PlayerSize.Scale;
 
         /// <summary>
         /// Fits the 1.8 m design to the game's 1.5 m capsule, so the head sits near the camera and hands are in
         /// reach.
         /// </summary>
-        public const float Scale = 0.83f;
+        public static float Scale => 0.83f * PlayerSize.Scale;
 
         /// <summary>How much of its own texture the avatar shows with no light on it, like the game's world.</summary>
         public const float SelfLight = 0.55f;
@@ -453,7 +453,7 @@ namespace Belay.Players.Avatar
             bool rightHolds = Hold(1, inventoryOpen ? null : rightItem, rightFist);
             float flailArms = Mathf.Clamp01((Mathf.Abs(velocity.y) - 2.5f) / 6f);
             Quaternion look = Quaternion.Euler(Mathf.Clamp(signedPitch, -89f, 89f), yaw, 0);
-            Vector3 eye = position + Vector3.up * (0.45f - 0.75f * c);
+            Vector3 eye = position + Vector3.up * ((0.45f - 0.75f * c) * PlayerSize.Scale);
             bool holdingPack = packOut > 0.01f;
             PoseArm(0, leftArm, -1f, pelvis, leftHand, leftGrip, leftHolds, holdingPack, eye, look, dt, leftFist, leftOpen, flailArms);
             PoseArm(1, rightArm, 1f, pelvis, rightHand, rightGrip, rightHolds, holdingPack, eye, look, dt, rightFist, rightOpen, flailArms);

@@ -10,8 +10,9 @@ namespace Belay.Players
     /// </summary>
     public class RemoteBody : MonoBehaviour, Damageable
     {
-        public const float Radius = 0.32f;
-        public const float Height = 1.5f;
+        /// <summary>The player's capsule, at the game's player scale.</summary>
+        public static float Radius => 0.32f * PlayerSize.Scale;
+        public static float Height => 1.5f * PlayerSize.Scale;
 
         public RemotePlayer Owner { get; private set; }
         public CapsuleCollider Collider { get; private set; }

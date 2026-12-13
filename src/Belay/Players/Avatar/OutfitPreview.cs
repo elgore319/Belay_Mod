@@ -228,8 +228,10 @@ namespace Belay.Players.Avatar
             }
             var camObject = new GameObject("Camera");
             camObject.transform.SetParent(stage.transform, false);
-            camObject.transform.position = Spot + new Vector3(0f, 1.0f, 3.3f);
-            camObject.transform.LookAt(Spot + Vector3.up * 0.82f);
+            // Framed for the climber at the game's player scale.
+            float size = PlayerSize.Scale;
+            camObject.transform.position = Spot + new Vector3(0f, 1.0f, 3.3f) * size;
+            camObject.transform.LookAt(Spot + Vector3.up * (0.82f * size));
             cam = camObject.AddComponent<Camera>();
             cam.cullingMask = 1 << Layer;
             cam.clearFlags = CameraClearFlags.SolidColor;
