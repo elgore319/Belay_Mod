@@ -195,7 +195,8 @@ namespace Belay.Dev
                 GUILayout.Label(LevelName(level));
                 if (GUILayout.Button("Go", GUILayout.Width(50)))
                 {
-                    Teleport(player, seat + Vector3.up * 0.2f, "At the vote terminal in " + LevelName(level));
+                    // The seat is a spot on the floor; the player's position is the middle of its capsule.
+                    Teleport(player, seat + Vector3.up * (Players.Avatar.ClimberAvatar.FeetDrop + 0.1f), "At the vote terminal in " + LevelName(level));
                 }
                 GUILayout.EndHorizontal();
             }
