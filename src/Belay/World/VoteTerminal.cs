@@ -295,7 +295,7 @@ namespace Belay.World
             if (emptyDisk == null)
             {
                 emptyDisk = ScriptableObject.CreateInstance<OS_DiskData>();
-                emptyDisk.name = "Not Alone Vote";
+                emptyDisk.name = "Crew Vote";
                 emptyDisk.diskName = "VOTE";
                 emptyDisk.id = "belay-vote";
                 emptyDisk.type = OS_DiskData.DiskDataType.standard;

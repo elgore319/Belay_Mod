@@ -13,7 +13,7 @@ namespace Belay.UI
 {
     /// <summary>
     /// The mod menu. Drawn with its own IMGUI (no game UI is patched, so other mods are untouched), opened from
-    /// the NOT ALONE entry <see cref="GameMenuEntry"/> adds to the main and pause menus, and only captures input
+    /// the CREW entry <see cref="GameMenuEntry"/> adds to the main and pause menus, and only captures input
     /// while open.
     /// </summary>
     public partial class BelayMenu : MonoBehaviour
@@ -230,7 +230,7 @@ namespace Belay.UI
                 SetOpen(true);
                 return;
             }
-            if (!GameMenuEntry.Showing && GameMenuEntry.GaveUp && GUI.Button(new Rect(Screen.width - 150, Screen.height - 54, 140, 40), "NOT ALONE"))
+            if (!GameMenuEntry.Showing && GameMenuEntry.GaveUp && GUI.Button(new Rect(Screen.width - 150, Screen.height - 54, 140, 40), "CREW"))
             {
                 SetOpen(true);
             }
@@ -238,7 +238,7 @@ namespace Belay.UI
             {
                 GUI.color = new UnityEngine.Color(1f, 0.45f, 0.4f);
                 GUI.Label(new Rect(Screen.width - 520, Screen.height - 90, 510, 40),
-                    "Another multiplayer mod (MultiPlayer Mod) is on and conflicts with Not Alone. Turn it off in Not Alone > Mods, then restart.");
+                    "Another multiplayer mod (MultiPlayer Mod) is on and conflicts with Crew. Turn it off in Crew > Mods, then restart.");
                 GUI.color = UnityEngine.Color.white;
             }
         }
@@ -257,8 +257,8 @@ namespace Belay.UI
             var box = new Rect(Screen.width / 2f - 230f, 40f, 460f, 112f);
             GUI.Box(box, "");
             GUI.Label(new Rect(box.x + 16f, box.y + 12f, box.width - 32f, 50f), ready
-                ? "Not Alone " + up.LatestVersion + " is downloaded (you're on " + Plugin.Version + "). Restart the game to use it."
-                : "Not Alone " + up.LatestVersion + " is out (you're on " + Plugin.Version + ").");
+                ? "Crew " + up.LatestVersion + " is downloaded (you're on " + Plugin.Version + "). Restart the game to use it."
+                : "Crew " + up.LatestVersion + " is out (you're on " + Plugin.Version + ").");
             if (GUI.Button(new Rect(box.x + 16f, box.y + 64f, 200f, 36f), ready ? "Restart now" : "Update"))
             {
                 if (ready) Updater.RestartGame();
@@ -282,7 +282,7 @@ namespace Belay.UI
             {
                 return;
             }
-            string text = $"Not Alone: {net.MemberOrder().Count}/{NetSession.MaxPlayers} roped in";
+            string text = $"Crew: {net.MemberOrder().Count}/{NetSession.MaxPlayers} roped in";
             string revivePrompt = ReviveSystem.Instance != null ? ReviveSystem.Instance.Prompt : null;
             if (revivePrompt != null)
             {
@@ -321,7 +321,7 @@ namespace Belay.UI
                     GUILayout.Label("Status: " + net.Status);
                     if (net.IsTestClient)
                     {
-                        GUILayout.Label("This window is a Not Alone test client. It joins the game running on this PC by itself; close it to stop.");
+                        GUILayout.Label("This window is a Crew test client. It joins the game running on this PC by itself; close it to stop.");
                         if (net.InLobby)
                         {
                             GUILayout.Label($"Lobby: {net.GetLobbyData(NetSession.KeyName)}");
@@ -625,7 +625,7 @@ namespace Belay.UI
                 Players.Avatar.Outfits.Local = outfit;
             }
             GUILayout.Space(6);
-            GUILayout.Label("Teammates need Not Alone 0.7.21 or newer to see it.",
+            GUILayout.Label("Teammates need Crew 0.7.21 or newer to see it.",
                 BelayTheme.Hint ?? GUI.skin.label);
         }
 
@@ -681,7 +681,7 @@ namespace Belay.UI
         private void DrawUpdates()
         {
             var up = Updater.Instance;
-            GUILayout.Label("Updates (you have Not Alone " + Plugin.Version + ")");
+            GUILayout.Label("Updates (you have Crew " + Plugin.Version + ")");
             Plugin.AutoUpdate.Value = GUILayout.Toggle(Plugin.AutoUpdate.Value, "Update automatically when the game starts");
             if (up == null) return;
             if (!string.IsNullOrEmpty(up.Message)) GUILayout.Label(up.Message);

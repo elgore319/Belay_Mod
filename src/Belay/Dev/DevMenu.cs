@@ -369,7 +369,7 @@ namespace Belay.Dev
             }
             try
             {
-                window = GUILayout.Window(0x8E1D3, window, DrawWindow, "NOT ALONE DEV");
+                window = GUILayout.Window(0x8E1D3, window, DrawWindow, "CREW DEV");
             }
             finally
             {
