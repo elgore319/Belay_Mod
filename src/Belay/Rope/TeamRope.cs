@@ -377,7 +377,8 @@ namespace Belay.Rope
                 {
                     HoldUp(held, heldPivots);
                 }
-                if (it == Iterations / 2 || it == Iterations - 1)
+                // Only harpoon ropes rest on the world; the team rope passes through objects so it can't snag.
+                if (hanging && (it == Iterations / 2 || it == Iterations - 1))
                 {
                     Collide();
                 }
@@ -494,7 +495,8 @@ namespace Belay.Rope
         public int PivotIndex(int from, Vector3 fromPos, int endIndex)
         {
             int step = endIndex > from ? 1 : -1;
-            if (!WorldProbe.Blocked(fromPos, pos[endIndex]))
+            // The team rope passes through objects, so it never bends round a ledge: it pulls straight at the end.
+            if (!hanging || !WorldProbe.Blocked(fromPos, pos[endIndex]))
             {
                 return endIndex;
             }
