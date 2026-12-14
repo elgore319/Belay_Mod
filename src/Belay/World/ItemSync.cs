@@ -684,6 +684,38 @@ namespace Belay.World
             });
         }
 
+        /// <summary>
+        /// Our thrown item stuck in a teammate: shared like a drop (so pulling it out takes it for everyone), but it
+        /// doesn't settle where it is. Returns its id, or null if it couldn't be shared.
+        /// </summary>
+        internal string ShareStuck(Item item)
+        {
+            Item_Object obj = item?.GetDropObject();
+            if (!Live || obj == null)
+            {
+                return null;
+            }
+            OnLocalDrop(item);
+            settling.RemoveAll(s => s.Item2 == obj);
+            return idOf.TryGetValue(obj, out string id) ? id : null;
+        }
+
+        /// <summary>The shared item with this id, if it's here.</summary>
+        internal Item_Object Find(string id)
+        {
+            return id != null && byId.TryGetValue(id, out Item_Object obj) && obj != null ? obj : null;
+        }
+
+        /// <summary>One of our drops moved again (a stuck rebar fell out): send where it comes to rest.</summary>
+        internal void Resettle(Item_Object obj)
+        {
+            if (obj != null && idOf.TryGetValue(obj, out string id))
+            {
+                settling.RemoveAll(s => s.Item2 == obj);
+                settling.Add((id, obj, Time.time));
+            }
+        }
+
         private void HandleDrop(SteamId origin, System.IO.BinaryReader r)
         {
             string id = r.ReadString();
