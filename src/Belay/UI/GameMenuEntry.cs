@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace Belay.UI
 {
     /// <summary>
-    /// Adds a NOT ALONE entry to the game's main and pause menus: a copy of one of its buttons with the game
+    /// Adds a CREW entry to the game's main and pause menus: a copy of one of its buttons with the game
     /// behaviour stripped and the click wired to the mod menu. The originals are untouched. Without a button
     /// column the corner button in <see cref="BelayMenu"/> is drawn instead.
     /// </summary>
@@ -84,7 +84,7 @@ namespace Belay.UI
             }
             nextMainTry = Time.unscaledTime + 0.5f;
             Transform root = menuManager.menu != null ? menuManager.menu.transform : menuManager.transform;
-            mainEntry = TryAdd(root, "main menu", "NOT ALONE");
+            mainEntry = TryAdd(root, "main menu", "CREW");
             if (mainEntry == null && ++mainFails >= 6)
             {
                 GaveUp = true;
@@ -255,7 +255,7 @@ namespace Belay.UI
             }
         }
 
-        /// <summary>Names the copy ("NOT ALONE" on the main menu, "GAME LOBBY" in the pause menu), in the same letter case as the button it was copied from.</summary>
+        /// <summary>Names the copy ("CREW" on the main menu, "GAME LOBBY" in the pause menu), in the same letter case as the button it was copied from.</summary>
         private static void Relabel(GameObject entry, string templateLabel, string name)
         {
             bool upper = templateLabel == templateLabel.ToUpperInvariant();
