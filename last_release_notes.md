@@ -1,9 +1,14 @@
-## Not Alone 0.9.1
+## Crew 0.9.2
 
-Fixes for problems that could end a co-op run, mostly around the map loading and unloading as players spread out. Everyone should update.
+The mod has a new name: **Crew**, a co-op mod for White Knuckle (it was Not Alone). Your install, settings and updates carry over as they are. Everyone should update.
 
-- **Teammates further down no longer lose the map under them.** Each game used to clear away levels well below its own player, so for players up ahead, teammates lower down were standing over nothing. Reviving or watching them there dropped you into the void. Levels with a teammate in them now stay loaded until they climb on.
-- **Falling behind the team no longer locks you out.** Elevators, room triggers and the Core mass walls kept waiting for teammates who had already gone past them, so anyone behind (after a rejoin or a lag dropout) could never ride on.
-- **A revive where the map is missing on your end puts you at the nearest level** instead of the void.
-- **The run no longer ends early when a teammate goes quiet.** If everyone else was down, a long load or network hitch of about 18 seconds on the last living player ended the run. It now waits up to a minute.
-- **Joining a run in progress catches you up to the team even in deep runs**, including past elevators and interludes.
+- **New name in game.** The main menu, the lobby page and the update and version notices now say Crew.
+- **Joining a run in progress no longer kills you on arrival.** Late joiners used to spawn under the mass. You now start out spectating until a teammate revives you at a terminal or with a totem.
+- **No more endless LOADING at the end of a segment** (seen at the end of Habitation going into the interlude).
+- **Teammates are the right size.** They were drawn at two thirds of the player's size with every outfit.
+- **The team rope no longer snags on objects.** It passes through the world, so the tether and the pull-up pull straight at your teammate.
+- **The Hunted binding's Hunter is visible to everyone**, but it only catches or hurts players who wear that binding.
+- **The radiation suit outfit now shows up** on teammates instead of the standard climber.
+- **Outfit previews are lit properly.** The zombie, Soach and radiation suit looks no longer show as dark silhouettes.
+- **Shortcut vote terminals are placed where props don't block the screen.**
+- **Fixed the lobby page subtitle overlapping the title.**
