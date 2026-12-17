@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
+using Belay.Net;
 using HarmonyLib;
+using Steamworks;
 using UnityEngine;
 
 namespace Belay.Items
@@ -23,6 +25,7 @@ namespace Belay.Items
         private const string FuelKey = "belay_rebar_fuel=";
 
         private static Perk perk;
+        private static readonly AccessTools.FieldRef<Projectile, Item> HitItem = AccessTools.FieldRefAccess<Projectile, Item>("hitItem");
         private static readonly AccessTools.FieldRef<Perk, System.Guid> PerkGuid = AccessTools.FieldRefAccess<Perk, System.Guid>("guid");
 
         internal static RebarEnthusiast Instance { get; private set; }
@@ -35,6 +38,7 @@ namespace Belay.Items
         private void Start()
         {
             TryRegister();
+            NetSession.Instance.On(PacketType.RebarStuck, OnTeammateRebar);
         }
 
         internal static bool HasPerk()
@@ -148,20 +152,32 @@ namespace Belay.Items
             {
                 return;
             }
-            Transform anchor = player.camRoot != null ? player.camRoot.transform : cam.transform;
-            Vector3 flat = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
-            flat = flat.sqrMagnitude > 0.001f ? flat.normalized : player.transform.forward;
-            Vector3 chest = cam.transform.position + flat * 0.3f + Vector3.down * 0.45f;
+            if (!ChestSpot(player, out Transform anchor, out Vector3 chest, out Vector3 flat))
+            {
+                return;
+            }
 
             float fuel = ReadFuel(held);
             Item clone = held.GetClone();
             clone.hasBeenDestroyed = false;
             clone.PlaceInWorld(chest, false);
-            Item_Object obj = clone.GetDropObject();
-            if (obj == null)
+            if (!Place(clone.GetDropObject(), clone, player, anchor, chest, flat, fuel, false))
             {
                 return;
             }
+            StartCoroutine(UseUp(held));
+            Plugin.Log.LogInfo($"Stabbed a {held.prefabName} into your chest ({fuel:F1} s of flight left)");
+        }
+
+        /// <summary>Sets a rebar into the local player's chest: it moves with them and can be grabbed to fly.</summary>
+        private static bool Place(Item_Object obj, Item item, ENT_Player player, Transform anchor, Vector3 chest, Vector3 flat, float fuel, bool fromTeammate)
+        {
+            if (obj == null || item == null)
+            {
+                return false;
+            }
+            // Only ever ours: not a world item for the team to fight over.
+            World.ItemSync.Instance?.Personal.Add(obj);
             // Pointing into the chest, the same way a thrown rebar points into the wall it hit.
             obj.transform.SetPositionAndRotation(chest, Quaternion.LookRotation(-flat));
             foreach (Rigidbody rb in obj.GetComponentsInChildren<Rigidbody>(true))
@@ -176,9 +192,118 @@ namespace Belay.Items
                 }
             }
             obj.gameObject.AddComponent<UT_SoftParent>().Initialize(anchor);
-            obj.gameObject.AddComponent<ChestRebar>().Set(clone, fuel);
-            StartCoroutine(UseUp(held));
-            Plugin.Log.LogInfo($"Stabbed a {held.prefabName} into your chest ({fuel:F1} s of flight left)");
+            obj.gameObject.AddComponent<ChestRebar>().Set(item, fuel, fromTeammate);
+            return true;
+        }
+
+        /// <summary>Where a rebar goes in the local player's chest, and what it moves with.</summary>
+        private static bool ChestSpot(ENT_Player player, out Transform anchor, out Vector3 chest, out Vector3 flat)
+        {
+            anchor = null;
+            chest = flat = Vector3.zero;
+            Camera cam = Camera.main;
+            if (player == null || cam == null)
+            {
+                return false;
+            }
+            anchor = player.camRoot != null ? player.camRoot.transform : cam.transform;
+            flat = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
+            flat = flat.sqrMagnitude > 0.001f ? flat.normalized : player.transform.forward;
+            chest = cam.transform.position + flat * 0.3f + Vector3.down * 0.45f;
+            return true;
+        }
+
+        // ---------------------------------------------------------------- A teammate's rebar in you
+
+        /// <summary>
+        /// Without any perk: a rebar a teammate throws into you stays in your chest. Its flight never runs out, but
+        /// while it's in you you're as weighed down as a full bag makes you. Pull it out and it's gone.
+        /// </summary>
+        private void OnTeammateRebar(SteamId origin, System.IO.BinaryReader r)
+        {
+            ulong victim = r.ReadUInt64();
+            string prefabName = r.ReadString();
+            if (origin == NetSession.LocalId || victim != NetSession.LocalId.Value || !NetSession.InLobbyRun)
+            {
+                return;
+            }
+            ENT_Player player = ENT_Player.playerObject;
+            if (player == null || player.dead || !ChestSpot(player, out Transform anchor, out Vector3 chest, out Vector3 flat))
+            {
+                return;
+            }
+            try
+            {
+                Item_Object prefab = CL_AssetManager.GetItemObjectPrefab(prefabName);
+                if (prefab == null)
+                {
+                    GameObject asset = CL_AssetManager.GetAssetGameObject(prefabName);
+                    prefab = asset != null ? asset.GetComponent<Item_Object>() : null;
+                }
+                if (prefab == null)
+                {
+                    Plugin.Log.LogWarning("A teammate's rebar hit you, but this game has no " + prefabName);
+                    return;
+                }
+                Item_Object obj = Instantiate(prefab, chest, Quaternion.identity, WorldLoader.initialized ? WorldLoader.GetCurrentLevelParentRoot() : null);
+                obj.gameObject.SetActive(true);
+                if (Place(obj, obj.itemData, player, anchor, chest, flat, float.PositiveInfinity, true))
+                {
+                    Encumbered.Refresh();
+                    Plugin.Log.LogInfo($"{NetSession.NameOf(origin)} stuck a {prefabName} in you");
+                }
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't put a teammate's rebar in you: " + e.Message);
+            }
+        }
+
+        /// <summary>Our thrown rebar stuck in a teammate: tell them, so it's in their chest on their screen too.</summary>
+        internal static void OnLocalHitTeammate(Item item, Players.RemoteBody body)
+        {
+            if (item == null || body == null || body.Owner == null || !NetSession.InLobbyRun
+                || (item.prefabName ?? "").ToLowerInvariant().IndexOf("rebar", System.StringComparison.Ordinal) < 0)
+            {
+                return;
+            }
+            if (Bot.TestBot.Instance != null && Bot.TestBot.Instance.IsBot(body.Owner.SteamId))
+            {
+                return;
+            }
+            ulong victim = body.Owner.SteamId.Value;
+            string prefabName = item.prefabName;
+            NetSession.Instance.Send(PacketType.RebarStuck, w =>
+            {
+                w.Write(victim);
+                w.Write(prefabName);
+            });
+            Plugin.Log.LogInfo($"Your {prefabName} stuck in {NetSession.NameOf(body.Owner.SteamId)}");
+        }
+
+        /// <summary>Max encumbrance while a teammate's rebar is in you.</summary>
+        internal static class Encumbered
+        {
+            internal static int Count;
+
+            internal static void Refresh()
+            {
+                Count = 0;
+                foreach (ChestRebar c in FindObjectsByType<ChestRebar>(FindObjectsSortMode.None))
+                {
+                    if (c != null && c.FromTeammate && !c.Gone)
+                    {
+                        Count++;
+                    }
+                }
+                try
+                {
+                    Inventory.instance?.CalculateEncumberance(false);
+                }
+                catch (System.Exception)
+                {
+                }
+            }
         }
 
         /// <summary>After the throw code is done with it, the held rebar is gone (it's in your chest now).</summary>
@@ -348,15 +473,32 @@ namespace Belay.Items
         {
             private Item item;
             private float fuel;
+            internal bool FromTeammate;
+            internal bool Gone;
 
-            internal void Set(Item i, float f)
+            internal void Set(Item i, float f, bool fromTeammate)
             {
                 item = i;
                 fuel = f;
+                FromTeammate = fromTeammate;
+            }
+
+            private void OnDestroy()
+            {
+                Gone = true;
+                if (FromTeammate)
+                {
+                    Encumbered.Refresh();
+                }
             }
 
             private void FixedUpdate()
             {
+                if (item != null && !item.hasBeenDestroyed && item.inventory != null && FromTeammate)
+                {
+                    // A teammate's rebar pulled out of you is just gone.
+                    item.Destroy();
+                }
                 if (item == null || item.hasBeenDestroyed || item.inventory != null)
                 {
                     // Pulled out (it's an item again, with its counter in its data) or gone.
@@ -373,8 +515,11 @@ namespace Belay.Items
                 {
                     return;
                 }
-                fuel -= Time.fixedDeltaTime;
-                WriteFuel(item, fuel);
+                if (!FromTeammate)
+                {
+                    fuel -= Time.fixedDeltaTime;
+                    WriteFuel(item, fuel);
+                }
                 Camera cam = Camera.main;
                 if (cam != null && player.cCon != null && player.cCon.enabled)
                 {
@@ -457,6 +602,52 @@ namespace Belay.Items
             private static void BeforeCards()
             {
                 TryRegister();
+            }
+
+            [HarmonyPatch(typeof(Inventory), nameof(Inventory.CalculateEncumberance))]
+            [HarmonyPostfix]
+            private static void MaxEncumbrance(Inventory __instance)
+            {
+                if (Encumbered.Count <= 0 || __instance.bagHandler == null)
+                {
+                    return;
+                }
+                __instance.encumberance = 0.1f;
+                float free = Mathf.Max(1f, __instance.GetUnencumberanceAmount());
+                __instance.bagHandler.SetEncumberance((free + 0.9f * __instance.maxEncumberedItems) / free, 0.1f);
+            }
+
+            [HarmonyPatch(typeof(Projectile), "ParentHitItem")]
+            [HarmonyPrefix]
+            private static void HitPrefix(Projectile __instance, out Item __state)
+            {
+                // The game can run this twice for one hit; only the first counts.
+                __state = reported.Add(__instance.GetInstanceID()) ? HitItem(__instance) : null;
+                if (reported.Count > 256)
+                {
+                    reported.Clear();
+                }
+            }
+
+            private static readonly HashSet<int> reported = new HashSet<int>();
+
+            // The game turns the thrown rebar back into its item where it lands: landing in a teammate counts.
+            [HarmonyPatch(typeof(Projectile), "ParentHitItem")]
+            [HarmonyPostfix]
+            private static void HitPostfix(RaycastHit hit, Item __state)
+            {
+                if (__state == null || hit.collider == null)
+                {
+                    return;
+                }
+                try
+                {
+                    OnLocalHitTeammate(__state, hit.collider.GetComponent<Players.RemoteBody>());
+                }
+                catch (System.Exception e)
+                {
+                    Plugin.Log.LogWarning("Rebar hit on a teammate not shared: " + e.Message);
+                }
             }
 
             // Using a rebar with the perk: a stab into your own chest instead of the throw.
