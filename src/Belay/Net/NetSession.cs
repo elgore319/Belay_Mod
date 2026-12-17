@@ -22,7 +22,7 @@ namespace Belay.Net
     public class NetSession : MonoBehaviour
     {
         public const int MaxPlayers = 8;
-        public const string ProtocolVersion = "belay-45";
+        public const string ProtocolVersion = "belay-44";
 
         // Lobby data keys
         public const string KeyTag = "belay";

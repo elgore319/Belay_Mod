@@ -100,7 +100,6 @@ namespace Belay
             gameObject.AddComponent<FlagSync>();
             gameObject.AddComponent<MotherSync>();
             gameObject.AddComponent<ThrownSync>();
-            gameObject.AddComponent<RebarRide>();
             gameObject.AddComponent<GrabSync>();
             gameObject.AddComponent<ItemFx>();
             gameObject.AddComponent<Blasts>();
