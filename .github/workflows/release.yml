@@ -1,19 +1,33 @@
 name: Release
 
-# Publishes a GitHub release with the installer zip, a mod-only zip and Belay.dll
+# Publishes a GitHub release with the installer zip, a mod-only zip and Crew.dll
 # (which the in-game updater downloads).
+#
+# Public releases live in the team's repo, BrassWhuckle/Crew. This workflow first
+# copies the source (without .github/, release/ and the release notes file) to that
+# repo as one commit and publishes the release there, then publishes the same
+# release here. It signs in to the team repo as the team's GitHub App, so nothing
+# there shows a personal account. Secrets needed in this repo:
+#   ORG_APP_ID           the App ID of the team's GitHub App
+#   ORG_APP_PRIVATE_KEY  the contents of the App's private key (.pem)
+# Without them the team-repo part is skipped, unless the build updates from the
+# team repo, in which case the release stops before anything is published.
+#
+# The release here also carries a copy of Crew.dll under the mod's old file name,
+# because installs from before the move only download that name. Crew moves them
+# over on their next launch (src/Crew/Migration.cs).
 # Run it by hand from the Actions tab (Run workflow, tag = vX.Y.Z) or push a vX.Y.Z tag.
 #
-# Belay.dll can't be built on GitHub's runners because it compiles against the
+# Crew.dll can't be built on GitHub's runners because it compiles against the
 # game's own DLLs, which aren't in this repo. So the version-bump PR commits
-# the built release/Belay.dll and last_release_notes.md, and this workflow
+# the built release/Crew.dll and last_release_notes.md, and this workflow
 # checks that the versions match, then packages and publishes them.
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag, e.g. v0.5.0 (must match the version in Belay.csproj)"
+        description: "Release tag, e.g. v0.5.0 (must match the version in Crew.csproj)"
         required: true
       prerelease:
         description: "Mark as a pre-release (test build)"
@@ -24,6 +38,12 @@ on:
 
 permissions:
   contents: write
+
+env:
+  ORG_OWNER: BrassWhuckle
+  ORG_NAME: Crew
+  ORG_REPO: BrassWhuckle/Crew
+  HAS_ORG_APP: ${{ secrets.ORG_APP_ID != '' && secrets.ORG_APP_PRIVATE_KEY != '' }}
 
 jobs:
   release:
@@ -39,22 +59,96 @@ jobs:
           TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
         run: |
           set -euo pipefail
-          CSPROJ=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Belay/Belay.csproj | head -1)
-          PLUGIN=$(sed -n 's/.*const string Version = "\(.*\)";.*/\1/p' src/Belay/Plugin.cs | head -1)
+          CSPROJ=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/Crew/Crew.csproj | head -1)
+          PLUGIN=$(sed -n 's/.*const string Version = "\(.*\)";.*/\1/p' src/Crew/Plugin.cs | head -1)
           echo "tag=$TAG csproj=$CSPROJ plugin=$PLUGIN"
-          [ "$TAG" = "v$CSPROJ" ] || { echo "::error::Tag $TAG doesn't match Belay.csproj version $CSPROJ. Merge the version bump first."; exit 1; }
-          [ "$CSPROJ" = "$PLUGIN" ] || { echo "::error::Belay.csproj ($CSPROJ) and Plugin.cs ($PLUGIN) disagree."; exit 1; }
-          [ -f release/Belay.dll ] || { echo "::error::release/Belay.dll is missing."; exit 1; }
-          grep -qaF "$CSPROJ" release/Belay.dll || { echo "::error::release/Belay.dll isn't version $CSPROJ. Rebuild it and commit it."; exit 1; }
+          [ "$TAG" = "v$CSPROJ" ] || { echo "::error::Tag $TAG doesn't match Crew.csproj version $CSPROJ. Merge the version bump first."; exit 1; }
+          [ "$CSPROJ" = "$PLUGIN" ] || { echo "::error::Crew.csproj ($CSPROJ) and Plugin.cs ($PLUGIN) disagree."; exit 1; }
+          [ -f release/Crew.dll ] || { echo "::error::release/Crew.dll is missing."; exit 1; }
+          grep -qaF "$CSPROJ" release/Crew.dll || { echo "::error::release/Crew.dll isn't version $CSPROJ. Rebuild it and commit it."; exit 1; }
           [ -s last_release_notes.md ] || { echo "::error::last_release_notes.md is missing or empty."; exit 1; }
+          # If this build updates from the team repo, the release must reach it, or players are stranded.
+          UPDATE_REPO=$(sed -n 's/.*DefaultUpdateRepo = "\(.*\)";.*/\1/p' src/Crew/Plugin.cs | head -1)
+          echo "updates from: ${UPDATE_REPO:-unknown}"
+          if [ "$UPDATE_REPO" = "$ORG_REPO" ] && [ "$HAS_ORG_APP" != "true" ]; then
+            echo "::error::This build updates from $ORG_REPO, but the ORG_APP_ID / ORG_APP_PRIVATE_KEY secrets are missing, so the release can't be published there."
+            exit 1
+          fi
           echo "version=$CSPROJ" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Build zips
         run: |
-          installer/make-package.sh "${{ steps.ver.outputs.version }}" release/Belay.dll dist
-          # The in-game updater downloads this file, so the asset name must stay "Belay.dll".
-          cp release/Belay.dll dist/Belay.dll
+          installer/make-package.sh "${{ steps.ver.outputs.version }}" release/Crew.dll dist
+          # The in-game updater downloads this file, so the asset name must stay "Crew.dll".
+          cp release/Crew.dll dist/Crew.dll
+          # Same file under the old name, for installs from before the move (this repo only).
+          mkdir -p bridge && cp release/Crew.dll bridge/Belay.dll
+
+      - name: Check nothing personal or old goes public
+        run: |
+          set -euo pipefail
+          FILES=$(git ls-files | grep -vE '^(\.github/|release/|last_release_notes\.md$)' || true)
+          # Personal names: nowhere in the copied files, the notes or the DLL.
+          PERSONAL='\blee\b|\bgore\b|elgore|obamaprism|@gmail\.'
+          BAD=$( { echo "$FILES" | xargs -d '\n' grep -IliE "$PERSONAL" -- 2>/dev/null || true; grep -liE "$PERSONAL" last_release_notes.md || true; } )
+          if { strings -a release/Crew.dll; strings -el release/Crew.dll; } | grep -qiE "$PERSONAL"; then BAD="$BAD release/Crew.dll"; fi
+          # The mod's old names: only the migration code may know them.
+          OLD='belay|tethered|not ?alone|escape together'
+          OLDHITS=$( { echo "$FILES" | xargs -d '\n' grep -IniE "$OLD" -- 2>/dev/null || true; grep -niE "$OLD" last_release_notes.md | sed 's/^/last_release_notes.md:/' || true; } |
+            grep -vE '^src/Crew/Migration\.cs:|^installer/install\.ps1:[0-9]+:\s*\$oldName = "Belay"\s*$' || true)
+          if [ -n "$(echo $BAD)" ]; then echo "::error::Personal names found in: $BAD"; exit 1; fi
+          if [ -n "$OLDHITS" ]; then echo "$OLDHITS"; echo "::error::Old mod names found (see above)."; exit 1; fi
+
+      - name: Sign in to the team repo
+        id: app
+        if: env.HAS_ORG_APP == 'true'
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.ORG_APP_ID }}
+          private-key: ${{ secrets.ORG_APP_PRIVATE_KEY }}
+          owner: ${{ env.ORG_OWNER }}
+          repositories: ${{ env.ORG_NAME }}
+
+      - name: Publish to the team repo
+        if: env.HAS_ORG_APP == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          VER: ${{ steps.ver.outputs.version }}
+          PRE: ${{ github.event_name == 'push' || inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" -R "$ORG_REPO" >/dev/null 2>&1; then
+            echo "::notice::$ORG_REPO already has $TAG; leaving it as it is."
+            exit 0
+          fi
+          BOT_ID=$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)
+          ORG="$RUNNER_TEMP/org"
+          git clone -q "https://x-access-token:${GH_TOKEN}@github.com/${ORG_REPO}.git" "$ORG"
+          BRANCH=$(git -C "$ORG" symbolic-ref --short HEAD 2>/dev/null || echo main)
+          # Source only, no history. Files the team repo keeps itself (.github/) are left alone.
+          rsync -a --delete \
+            --exclude .git --exclude .github --exclude release --exclude bridge --exclude dist \
+            --exclude last_release_notes.md \
+            ./ "$ORG/"
+          cd "$ORG"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name="${APP_SLUG}[bot]" -c user.email="${BOT_ID}+${APP_SLUG}[bot]@users.noreply.github.com" \
+              commit -q -m "Crew $VER"
+            git push -q origin "HEAD:$BRANCH"
+          fi
+          SHA=$(git rev-parse HEAD)
+          cd "$GITHUB_WORKSPACE"
+          FLAGS=()
+          [ "$PRE" = "true" ] && FLAGS+=(--prerelease)
+          gh release create "$TAG" dist/*.zip dist/Crew.dll -R "$ORG_REPO" \
+            --target "$SHA" \
+            --title "Crew $VER" \
+            --notes-file last_release_notes.md \
+            "${FLAGS[@]}"
 
       - name: Publish release
         env:
@@ -69,7 +163,7 @@ jobs:
           fi
           FLAGS=()
           [ "$PRE" = "true" ] && FLAGS+=(--prerelease)
-          gh release create "$TAG" dist/*.zip dist/Belay.dll \
+          gh release create "$TAG" dist/*.zip dist/Crew.dll bridge/Belay.dll \
             --target "$(git rev-parse HEAD)" \
             --title "Crew ${{ steps.ver.outputs.version }}" \
             --notes-file last_release_notes.md \

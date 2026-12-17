@@ -9,6 +9,11 @@
   <Import Project="$(MSBuildThisFileDirectory)GameDir.props.user" Condition="'$(GameDir)' == '' And Exists('$(MSBuildThisFileDirectory)GameDir.props.user')" />
 
   <PropertyGroup>
+    <!-- Keep the local folder path out of the built DLLs. -->
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))=/_</PathMap>
+  </PropertyGroup>
+
+  <PropertyGroup>
     <GameDir Condition="'$(GameDir)' == '' And '$(WHITE_KNUCKLE_DIR)' != ''">$(WHITE_KNUCKLE_DIR)</GameDir>
     <_WkSub>steamapps\common\White Knuckle</_WkSub>
     <_WkProbe>White Knuckle_Data\Managed\Assembly-CSharp.dll</_WkProbe>

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using Belay.Players.Avatar;
+using Crew.Players.Avatar;
 using UnityEngine;
 
 /// Poses the climber in a few stances with the same proportions and IK idea the mod uses, and dumps the
@@ -119,12 +119,12 @@ internal static class Program
         if (totem)
         {
             totemTexBase = textures.Count;
-            foreach (PixelTextures.Recipe r in Belay.Items.TotemLook.Recipes())
+            foreach (PixelTextures.Recipe r in Crew.Items.TotemLook.Recipes())
             {
                 textures.Add(Tex(PixelTextures.Generate(r, 401 + (textures.Count - totemTexBase) * 7), PixelTextures.Size, PixelTextures.Size));
             }
             itemFigures.Add(TotemItem);
-            Color32[] sprite = Belay.Items.TotemLook.DrawSprite();
+            Color32[] sprite = Crew.Items.TotemLook.DrawSprite();
             var raw = new byte[sprite.Length * 4];
             for (int i = 0; i < sprite.Length; i++)
             {
@@ -133,21 +133,21 @@ internal static class Program
             File.WriteAllBytes("totem-sprite.raw", raw);
         }
 
-        // BIOCHAMBER=1: the terminal-room revive pod (src/Belay/Revive/BioChamberLook.cs), closed and open.
+        // BIOCHAMBER=1: the terminal-room revive pod (src/Crew/Revive/BioChamberLook.cs), closed and open.
         bool chamber = Environment.GetEnvironmentVariable("BIOCHAMBER") == "1";
         if (chamber)
         {
             chamberTexBase = textures.Count;
-            foreach (PixelTextures.Recipe r in Belay.Revive.BioChamberLook.Recipes())
+            foreach (PixelTextures.Recipe r in Crew.Revive.BioChamberLook.Recipes())
             {
                 textures.Add(Tex(PixelTextures.Generate(r, 701 + (textures.Count - chamberTexBase) * 7), PixelTextures.Size, PixelTextures.Size));
             }
         }
 
         boneTex = textures.Count;
-        textures.Add(Tex(PixelTextures.Generate(Belay.Items.TotemLook.Recipes()[Belay.Items.TotemLook.BoneSlot], 501), PixelTextures.Size, PixelTextures.Size));
+        textures.Add(Tex(PixelTextures.Generate(Crew.Items.TotemLook.Recipes()[Crew.Items.TotemLook.BoneSlot], 501), PixelTextures.Size, PixelTextures.Size));
         coreTex = textures.Count;
-        textures.Add(Tex(PixelTextures.Generate(Belay.Items.TotemLook.Recipes()[Belay.Items.TotemLook.GlowSlot], 502), PixelTextures.Size, PixelTextures.Size));
+        textures.Add(Tex(PixelTextures.Generate(Crew.Items.TotemLook.Recipes()[Crew.Items.TotemLook.GlowSlot], 502), PixelTextures.Size, PixelTextures.Size));
         // FLESH_RAW: the game's meat texture region (32x32 RGBA, rows bottom-up) cut from your own
         // install (never committed); otherwise the stand-in the game also falls back to.
         string fleshRaw = Environment.GetEnvironmentVariable("FLESH_RAW");
@@ -177,11 +177,11 @@ internal static class Program
         var sb = new StringBuilder("{\"size\":" + PixelTextures.Size + ",\"textures\":[");
         sb.Append(string.Join(",", textures)).Append("],\"skins\":[");
         sb.Append(string.Join(",", skinNames.ConvertAll(n => "\"" + n + "\""))).Append("],");
-        sb.Append("\"emissive\":[" + coreTex + (totem ? "," + (totemTexBase + Belay.Items.TotemLook.GlowSlot) : "") + "],");
+        sb.Append("\"emissive\":[" + coreTex + (totem ? "," + (totemTexBase + Crew.Items.TotemLook.GlowSlot) : "") + "],");
         if (chamber)
         {
-            sb.Append("\"emissive2\":[" + (chamberTexBase + Belay.Revive.BioChamberLook.GlowSlot) + "],");
-            sb.Append("\"glass\":[" + (chamberTexBase + Belay.Revive.BioChamberLook.GlassSlot) + "],");
+            sb.Append("\"emissive2\":[" + (chamberTexBase + Crew.Revive.BioChamberLook.GlowSlot) + "],");
+            sb.Append("\"glass\":[" + (chamberTexBase + Crew.Revive.BioChamberLook.GlassSlot) + "],");
         }
         sb.Append("\"figures\":{");
 
@@ -252,8 +252,8 @@ internal static class Program
         {
             // Standing on the floor at world size.
             tris = new StringBuilder();
-            var kit = new MeshKit(Belay.Items.TotemLook.SlotCount);
-            Belay.Items.TotemLook.Build(kit, Vector3.zero, new Vector3(0, 1, 0), new Vector3(0, 0, 1));
+            var kit = new MeshKit(Crew.Items.TotemLook.SlotCount);
+            Crew.Items.TotemLook.Build(kit, Vector3.zero, new Vector3(0, 1, 0), new Vector3(0, 0, 1));
             EmitKit(kit, totemTexBase);
             Figures.Add("\"totem\":[" + tris.ToString().TrimEnd(',') + "]");
         }
@@ -267,20 +267,20 @@ internal static class Program
                     new Vector3(-0.22f, 1.25f, 0.45f), new Vector3(0.22f, 1.25f, 0.45f));
                 string climber = Figures[Figures.Count - 1];
                 tris = new StringBuilder();
-                var kit = new MeshKit(Belay.Revive.BioChamberLook.SlotCount);
-                Belay.Revive.BioChamberLook.BuildBody(kit);
-                Belay.Revive.BioChamberLook.BuildDoor(kit, open);
-                for (int i = 0; i < kit.Vertices.Count; i++) kit.Vertices[i] -= new Vector3(0, Belay.Revive.BioChamberLook.FloorHeight, 0);
+                var kit = new MeshKit(Crew.Revive.BioChamberLook.SlotCount);
+                Crew.Revive.BioChamberLook.BuildBody(kit);
+                Crew.Revive.BioChamberLook.BuildDoor(kit, open);
+                for (int i = 0; i < kit.Vertices.Count; i++) kit.Vertices[i] -= new Vector3(0, Crew.Revive.BioChamberLook.FloorHeight, 0);
                 EmitKit(kit, chamberTexBase);
                 Figures[Figures.Count - 1] = climber.Substring(0, climber.Length - 1) + "," + tris.ToString().TrimEnd(',') + "]";
                 tris = new StringBuilder();
-                kit = new MeshKit(Belay.Revive.BioChamberLook.SlotCount);
-                Belay.Revive.BioChamberLook.BuildBody(kit);
-                Belay.Revive.BioChamberLook.BuildDoor(kit, open);
+                kit = new MeshKit(Crew.Revive.BioChamberLook.SlotCount);
+                Crew.Revive.BioChamberLook.BuildBody(kit);
+                Crew.Revive.BioChamberLook.BuildDoor(kit, open);
                 // The wall it stands against, for context.
-                kit.Use(Belay.Revive.BioChamberLook.DarkSlot);
-                kit.Box(new Vector3(0, 1.7f, -Belay.Revive.BioChamberLook.WallBack - 0.05f), new Vector3(2.6f, 3.4f, 0.1f));
-                for (int i = 0; i < kit.Vertices.Count; i++) kit.Vertices[i] -= new Vector3(0, Belay.Revive.BioChamberLook.FloorHeight, 0);
+                kit.Use(Crew.Revive.BioChamberLook.DarkSlot);
+                kit.Box(new Vector3(0, 1.7f, -Crew.Revive.BioChamberLook.WallBack - 0.05f), new Vector3(2.6f, 3.4f, 0.1f));
+                for (int i = 0; i < kit.Vertices.Count; i++) kit.Vertices[i] -= new Vector3(0, Crew.Revive.BioChamberLook.FloorHeight, 0);
                 EmitKit(kit, chamberTexBase);
                 Figures.Add("\"empty:" + open + "\":[" + tris.ToString().TrimEnd(',') + "]");
             }
@@ -559,7 +559,7 @@ internal static class Program
             textures.Add(Tex(Reform.RoachMeatFrom(meat), meatSize, meatSize));
             model.SkinTex = textures.Count;
             textures.Add(Tex(Reform.RoachShellFrom(meat), meatSize, meatSize));
-            Color32[] bone = PixelTextures.Generate(Belay.Items.TotemLook.Recipes()[Belay.Items.TotemLook.BoneSlot], 501);
+            Color32[] bone = PixelTextures.Generate(Crew.Items.TotemLook.Recipes()[Crew.Items.TotemLook.BoneSlot], 501);
             Color tint = Reform.RoachBoneTint;
             for (int i = 0; i < bone.Length; i++)
             {
@@ -888,7 +888,7 @@ internal static class Program
         return m;
     }
 
-    private const string TotemItem = "Belay_Totem";
+    private const string TotemItem = "Crew_Totem";
     private static int totemTexBase;
     private static int chamberTexBase;
 
@@ -922,7 +922,7 @@ internal static class Program
         if (ItemModels.HasModel(name) && !OldGrip)
         {
             bool isTotem = ItemModels.IsTotem(name);
-            var kit = new MeshKit(isTotem ? Belay.Items.TotemLook.SlotCount : ItemModels.SlotCount);
+            var kit = new MeshKit(isTotem ? Crew.Items.TotemLook.SlotCount : ItemModels.SlotCount);
             if (isTotem) ItemModels.BuildTotem(kit); else ItemModels.BuildRapier(kit);
             int texBase = isTotem ? totemTexBase : modelTexBase;
             mesh = new ItemMesh { Fit = Matrix4x4.identity, Length = isTotem ? ItemModels.HeldTotemLength : 1.05f };

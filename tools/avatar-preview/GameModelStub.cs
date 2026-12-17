@@ -1,8 +1,8 @@
-namespace Belay.Players.Avatar
+namespace Crew.Players.Avatar
 {
     /// <summary>
     /// The preview can't load the game's own models, but LoreLooks names them. These ids must match
-    /// src/Belay/Players/Avatar/GameModelAvatar.cs.
+    /// src/Crew/Players/Avatar/GameModelAvatar.cs.
     /// </summary>
     public sealed class GameModelAvatar
     {
