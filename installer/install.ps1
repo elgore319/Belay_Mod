@@ -1,5 +1,5 @@
-# Crew (formerly Not Alone, Tethered, and before that Belay) installer for White Knuckle.
-# The plugin keeps its old file and folder names (plugins\Belay\Belay.dll) so updates keep working.
+# Crew installer for White Knuckle.
+# The plugin keeps its original internal file and folder names (plugins\Belay\Belay.dll) so updates keep working.
 # Started by "Install Crew.bat" / "Uninstall Crew.bat". Works with Windows PowerShell 5.1.
 param(
     [switch]$Uninstall,

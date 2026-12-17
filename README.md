@@ -1,6 +1,6 @@
 # Crew, a co-op mod for White Knuckle
 
-_**Crew** is a co-op mod for White Knuckle, formerly called Not Alone, then Tethered (and before that Belay). It is unofficial and not made or endorsed by Dark Machine Games or DreadXP. The plugin keeps its old internal name (`Belay.dll`, `BepInEx\plugins\Belay\`, `elgore319.belay.cfg`, GUID `elgore319.belay`) so existing installs, settings and the auto-updater keep working._
+_**Crew** is a co-op mod for White Knuckle. It is unofficial and not made or endorsed by Dark Machine Games or DreadXP. The plugin keeps its original internal name, Belay, (`Belay.dll`, `BepInEx\plugins\Belay\`, `elgore319.belay.cfg`, GUID `elgore319.belay`) so existing installs, settings and the auto-updater keep working._
 
 Seamless co-op for **White Knuckle**: up to 8 climbers in one superstructure, roped together.
 

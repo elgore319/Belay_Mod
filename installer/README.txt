@@ -16,7 +16,7 @@ PLAY
 UPDATES
 Crew updates itself: new releases download when the game starts and apply after a restart.
 You can switch this off in the Crew menu > Settings.
-Crew used to be called Not Alone, Tethered, and before that Belay. Its files keep the old name (BepInEx\plugins\Belay\Belay.dll)
+Crew's files keep its original internal name, Belay, (BepInEx\plugins\Belay\Belay.dll)
 so existing installs, settings and updates keep working.
 
 UNINSTALL

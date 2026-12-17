@@ -1,6 +1,6 @@
 # Avatar preview
 
-Renders the Belay climber (teammate model) without launching the game, so changes to
+Renders the Crew climber (teammate model) without launching the game, so changes to
 `src/Belay/Players/Avatar/AvatarDesign.cs` can be reviewed as a picture.
 
 ```
