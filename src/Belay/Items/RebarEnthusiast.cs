@@ -219,6 +219,128 @@ namespace Belay.Items
         }
 
         /// <summary>
+        /// The stab, like using the syringe: the rebar is drawn back and turned to point at your chest, then driven
+        /// in with a jolt. Moves the held rebar in camera space after its own animation each frame.
+        /// </summary>
+        internal class StabAnimation : MonoBehaviour
+        {
+            private const float WindUp = 0.28f;
+            private const float Pause = 0.06f;
+            private const float Plunge = 0.1f;
+
+            private HandItem_Shoot shoot;
+            private Item item;
+            private float t;
+            private bool done;
+            private Vector3 fromPos;
+            private Quaternion fromRot;
+
+            /// <summary>Where the rebar is driven to, in camera space: low in the middle of the chest.</summary>
+            private static readonly Vector3 Chest = new Vector3(0f, -0.45f, 0.25f);
+            private static readonly Vector3 Raised = new Vector3(0.12f, 0.05f, 0.45f);
+
+            internal void Begin(HandItem_Shoot s)
+            {
+                shoot = s;
+                item = s.item;
+                Transform cam = Camera.main != null ? Camera.main.transform : null;
+                if (cam != null)
+                {
+                    fromPos = cam.InverseTransformPoint(transform.position);
+                    fromRot = Quaternion.Inverse(cam.rotation) * transform.rotation;
+                }
+                PlayClip("item:prime");
+            }
+
+            private void LateUpdate()
+            {
+                if (done)
+                {
+                    return;
+                }
+                Transform cam = Camera.main != null ? Camera.main.transform : null;
+                if (cam == null || item == null || item.hasBeenDestroyed)
+                {
+                    Destroy(this);
+                    return;
+                }
+                t += Time.deltaTime;
+                // Point the tip from the raised spot at the chest.
+                Quaternion aim = Quaternion.LookRotation(Chest - Raised, Vector3.up);
+                Vector3 pos;
+                Quaternion rot;
+                if (t < WindUp)
+                {
+                    float k = Ease(t / WindUp);
+                    pos = Vector3.Lerp(fromPos, Raised, k);
+                    rot = Quaternion.Slerp(fromRot, aim, k);
+                }
+                else if (t < WindUp + Pause)
+                {
+                    pos = Raised;
+                    rot = aim;
+                }
+                else
+                {
+                    float k = Mathf.Clamp01((t - WindUp - Pause) / Plunge);
+                    k *= k; // speeds up into the hit
+                    pos = Vector3.Lerp(Raised, Chest, k);
+                    rot = aim;
+                    if (k >= 1f)
+                    {
+                        Hit();
+                        return;
+                    }
+                }
+                transform.SetPositionAndRotation(cam.TransformPoint(pos), cam.rotation * rot);
+            }
+
+            private static float Ease(float x)
+            {
+                x = Mathf.Clamp01(x);
+                return 1f - (1f - x) * (1f - x);
+            }
+
+            private void Hit()
+            {
+                done = true;
+                // The same jolt the syringe gives when it goes in.
+                CL_CameraControl.Shake(0.115f);
+                ENT_Player.playerObject?.FOVShock(shoot != null ? Mathf.Max(shoot.shootPunchFOV, 6f) : 6f);
+                PlayHitSound();
+                Instance?.Stab(item);
+                Destroy(this);
+            }
+
+            private void PlayClip(string id)
+            {
+                try
+                {
+                    shoot?.clipHandler?.PlaySound(id);
+                }
+                catch (System.Exception)
+                {
+                }
+            }
+
+            private void PlayHitSound()
+            {
+                try
+                {
+                    Projectile p = shoot != null && shoot.projectile != null ? shoot.projectile.GetComponent<Projectile>() : null;
+                    if (p != null && p.hitSound != null && p.hitSound.Count > 0)
+                    {
+                        AudioManager.PlaySound(p.hitSound[Random.Range(0, p.hitSound.Count)], transform.position);
+                    }
+                }
+                catch (System.Exception e)
+                {
+                    Plugin.Log.LogWarning("Rebar stab sound failed: " + e.Message);
+                }
+            }
+        }
+
+        /// <summary>
         /// The rebar in your chest. Holding onto it flies you where you look and runs its hidden counter down;
         /// letting go stops the counter. At zero it crumbles. It also goes if you die.
         /// </summary>
@@ -337,10 +459,10 @@ namespace Belay.Items
                 TryRegister();
             }
 
-            // Using a rebar with the perk: into your chest, not through the air.
-            [HarmonyPatch(typeof(HandItem_Shoot), "CreateProjectile")]
+            // Using a rebar with the perk: a stab into your own chest instead of the throw.
+            [HarmonyPatch(typeof(HandItem_Shoot), nameof(HandItem_Shoot.StartShoot))]
             [HarmonyPrefix]
-            private static bool CreateProjectile(HandItem_Shoot __instance, ref Projectile __result)
+            private static bool StartShoot(HandItem_Shoot __instance)
             {
                 if (Instance == null || !IsRebar(__instance) || !HasPerk()
                     || __instance.hand == null || __instance.hand.GetPlayer() != ENT_Player.playerObject)
@@ -349,8 +471,12 @@ namespace Belay.Items
                 }
                 try
                 {
-                    Instance.Stab(__instance.item);
-                    __result = null;
+                    if (__instance.GetComponent<StabAnimation>() == null)
+                    {
+                        __instance.used = true;
+                        __instance.gameObject.AddComponent<StabAnimation>().Begin(__instance);
+                        Players.ActionSync.Send(__instance.hand.id, Belay.Players.Avatar.PlayerAction.Eat);
+                    }
                     return false;
                 }
                 catch (System.Exception e)
