@@ -141,6 +141,11 @@ namespace Belay.Run
                     }
                 }
             }
+            string daily = Patches.DailySync.HostCode(mode);
+            if (daily != null)
+            {
+                settings.Add(daily);
+            }
             string profile = HostProfile.CaptureTeam(mode);
             RunInfo run = NetSession.Instance.StartRun(mode.gamemodeName, settings);
             NetSession.Instance.SetLobbyData(HostProfile.LobbyKey, profile);

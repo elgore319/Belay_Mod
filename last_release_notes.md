@@ -1,6 +1,6 @@
-## Crew 0.9.3
+## Crew 0.9.4
 
-Works with White Knuckle's winter update. No protocol change: 0.9.3 plays with 0.9.2.
+No protocol change: 0.9.4 plays with 0.9.3, but everyone should update so these fixes work for the whole team.
 
-- **Checked against the winter update.** The mod builds and every patch still applies on the new game version.
-- **The lost-and-found is yours.** The winter update's lost-and-found gives back items from your own earlier run for your own roaches. What it puts out is now yours alone, so a teammate picking up theirs doesn't take yours away.
+- **The thief hopper is one creature for the team.** When it jumps on someone and ends up in their inventory, it's gone for everyone. Before, everyone else kept their own copy, which could grab them too.
+- **Daily mode matches for everyone.** The Daily's gamemode and starting loadout come from the host's start time, so players who start a few seconds apart around midnight UTC can't end up with different ones. Starting loadouts already go straight into each player's own inventory.
