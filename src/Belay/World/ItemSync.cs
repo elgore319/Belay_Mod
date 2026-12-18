@@ -864,6 +864,16 @@ namespace Belay.World
             }
         }
 
+        // The winter update's lost-and-found gives back items from your own earlier run, paid with your own
+        // roaches: what it puts out is yours alone, like the printer's.
+        [HarmonyPatch(typeof(ENV_ItemRecoverer), nameof(ENV_ItemRecoverer.SpawnRecoveryItems))]
+        [HarmonyPrefix]
+        private static void RecovererBefore(out HashSet<Item_Object> __state) => PrinterBefore(out __state);
+
+        [HarmonyPatch(typeof(ENV_ItemRecoverer), nameof(ENV_ItemRecoverer.SpawnRecoveryItems))]
+        [HarmonyPostfix]
+        private static void RecovererAfter(HashSet<Item_Object> __state) => PrinterAfter(__state);
+
         // Artifact pedestals roll each player's own choice of artifacts on their PC: whatever is on yours is
         // yours, even when a teammate rolled the same artifact on theirs.
         [HarmonyPatch(typeof(ENV_ArtifactDevice), "Start")]
