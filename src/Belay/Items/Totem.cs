@@ -113,7 +113,7 @@ namespace Belay.Items
                 return false;
             }
             if (obj.GetComponentInParent<M_Level>() == null || World.ItemSync.Instance == null
-                || World.ItemSync.Instance.RemoteCopies.Contains(obj))
+                || World.ItemSync.Instance.RemoteCopies.Contains(obj) || World.ItemSync.Instance.Personal.Contains(obj))
             {
                 return false;
             }
