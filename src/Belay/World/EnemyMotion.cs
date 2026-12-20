@@ -41,6 +41,12 @@ namespace Belay.World
             public Quaternion TargetRot;
             public float LastHeard;
             public float NextFind;
+            /// <summary>Where this PC last put its copy. Smoothing starts here, not from wherever the game's own
+            /// AI moved the copy this frame, so a copy that chases this PC's player can't creep off the host's
+            /// spot (and shove climbers with a body nobody sees).</summary>
+            public bool HasShown;
+            public Vector3 ShownShared;
+            public Quaternion ShownRot;
         }
 
         private readonly Dictionary<long, Follow> follows = new Dictionary<long, Follow>();
@@ -438,9 +444,14 @@ namespace Belay.World
                 }
                 Transform t = f.Enemy.transform;
                 Vector3 target = WorldSpace.ToLocal(f.TargetShared);
-                Vector3 pos = (t.position - target).sqrMagnitude > 64f ? target : Vector3.Lerp(t.position, target, 1f - Mathf.Exp(-15f * dt));
-                Quaternion rot = Quaternion.Slerp(t.rotation, f.TargetRot, 1f - Mathf.Exp(-15f * dt));
+                Vector3 from = f.HasShown ? WorldSpace.ToLocal(f.ShownShared) : t.position;
+                Quaternion fromRot = f.HasShown ? f.ShownRot : t.rotation;
+                Vector3 pos = (from - target).sqrMagnitude > 64f ? target : Vector3.Lerp(from, target, 1f - Mathf.Exp(-15f * dt));
+                Quaternion rot = Quaternion.Slerp(fromRot, f.TargetRot, 1f - Mathf.Exp(-15f * dt));
                 t.SetPositionAndRotation(pos, rot);
+                f.HasShown = true;
+                f.ShownShared = WorldSpace.ToShared(pos);
+                f.ShownRot = rot;
                 if (f.Body != null)
                 {
                     f.Body.position = pos;
