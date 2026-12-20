@@ -643,6 +643,16 @@ namespace Belay.Rope
             if (player != null && holdsIgnoreFor != player && player.cCon != null)
             {
                 holdsIgnoreFor = player;
+                // Built before there was a player (a teammate's harpoon while loading)? The grab layer was a
+                // guess then; use the player's now so the rope can be grabbed.
+                int layer = HoldLayer;
+                foreach (RopeHold hold in holds)
+                {
+                    if (hold != null && hold.gameObject.layer != layer)
+                    {
+                        hold.gameObject.layer = layer;
+                    }
+                }
                 foreach (RopeHold hold in holds)
                 {
                     Physics.IgnoreCollision(player.cCon, hold.Collider, true);
