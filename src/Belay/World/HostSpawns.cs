@@ -241,6 +241,15 @@ namespace Belay.World
                 return false;
             }
             string id = ButtonSync.ObjectId(s);
+            if (spawnerFired.TryGetValue(id, out bool firedBefore))
+            {
+                // Already rolled before this PC took over as host (the old host left): run that roll, don't
+                // roll it a second time.
+                spawnerFired.Remove(id);
+                hostFired.Add(id);
+                RunSpawner(s, firedBefore);
+                return false;
+            }
             if (!hostFired.Add(id))
             {
                 return false; // a teammate already ran this one
