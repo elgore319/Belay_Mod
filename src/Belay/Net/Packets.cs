@@ -87,6 +87,8 @@ namespace Belay.Net
         DeathwallState = 173,
         BindingHunters = 174,
         BindingHunterHit = 175,
+        LevelClaim = 177,
+        LevelGrant = 178,
         // 118 was TeamPause (removed); keep the number unused.
     }
 
