@@ -343,7 +343,7 @@ namespace Belay.World
                 return;
             }
             AIGameEntity e = EnemySync.Instance.Find(kind, spawn, now);
-            if (e != null)
+            if (e != null && !e.dead)
             {
                 SetOwner(e, owner);
             }
@@ -385,7 +385,7 @@ namespace Belay.World
                     }
                     f.NextFind = Time.unscaledTime + 2f;
                     AIGameEntity found = EnemySync.Instance.Find(kind, spawn, now);
-                    if (found == null || IsFollowed(found) || CreatureSync.Handles(found))
+                    if (found == null || found.dead || IsFollowed(found) || CreatureSync.Handles(found))
                     {
                         continue;
                     }
