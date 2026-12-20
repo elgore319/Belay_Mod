@@ -16,10 +16,13 @@ namespace Belay.Players.Avatar
         public static float FeetDrop => 0.75f * PlayerSize.Scale;
 
         /// <summary>
-        /// Fits the 1.8 m design to the game's 1.5 m capsule, so the head sits near the camera and hands are in
-        /// reach.
+        /// Fits the design to the game's capsule so the eyes sit at the player's camera (1.2 m above the soles
+        /// before the player scale, 1.8 m after it) and hands are in reach.
         /// </summary>
-        public static float Scale => 0.83f * PlayerSize.Scale;
+        public static float Scale => ShrinkToCamera * PlayerSize.Scale;
+
+        /// <summary>Design-to-capsule size before the player scale. Was 0.83, which put the camera at the chest.</summary>
+        public const float ShrinkToCamera = 0.725f;
 
         /// <summary>How much of its own texture the avatar shows with no light on it, like the game's world.</summary>
         public const float SelfLight = 0.55f;
@@ -434,7 +437,7 @@ namespace Belay.Players.Avatar
             float headYaw = bodyYaw + Mathf.Clamp(Mathf.DeltaAngle(bodyYaw, yaw), -80f, 80f);
             Quaternion headRotation = Quaternion.Euler(Mathf.Clamp(signedPitch, -75f, 75f) * 0.85f, headYaw, 0);
             head.SetPositionAndRotation(neck, headRotation);
-            HeadTop = neck + Vector3.up * (0.3f * Scale);
+            HeadTop = neck + Vector3.up * (0.3f * AvatarDesign.HeadScale * Scale);
             // No one starts with a headlamp: it shows (and lights) while the player carries the game's lamp.
             if (lampGear.gameObject.activeSelf != headlamp)
             {
