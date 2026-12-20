@@ -58,6 +58,28 @@ namespace Belay.Revive
             }
         }
 
+        /// <summary>
+        /// The save page redraws its list after lives are moved or recycled (and makes an empty save for this
+        /// terminal when it opens): send the team whatever changed.
+        /// </summary>
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(App_SavePage.InitializeMigrationWindow))]
+        private static void MigrationWindowPostfix()
+        {
+            if (!CoOp)
+            {
+                return;
+            }
+            try
+            {
+                TeamDiskSave.ShareChanges();
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't share disk save changes with the team: " + e.Message);
+            }
+        }
+
         [HarmonyPrefix]
         [HarmonyPatch(nameof(App_SavePage.LoadSave))]
         private static bool LoadSavePrefix(App_SavePage __instance)

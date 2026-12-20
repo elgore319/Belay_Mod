@@ -104,6 +104,7 @@ namespace Belay.Revive
                 // runOver set, so the next time the whole team died nothing happened.
                 runManager = CL_GameManager.gMan;
                 ResetRun();
+                TeamDiskSave.NewRun();
             }
             if (!Active && runOver && gameOverCheckAt >= 0f && NetSession.Instance.InLobby)
             {

@@ -297,7 +297,15 @@ namespace Belay.Rope
             float offset = WorldSpace.Offset;
             if (initialized && !Mathf.Approximately(offset, lastOffset))
             {
-                Shift(Vector3.up * (offset - lastOffset));
+                Vector3 delta = Vector3.up * (offset - lastOffset);
+                Shift(delta);
+                // The ends moved with the world: that isn't a teleport, so the rope keeps its swing.
+                lastA += delta;
+                lastB += delta;
+                if (freeEnd)
+                {
+                    b += delta;
+                }
             }
             lastOffset = offset;
             if (!initialized || (a - lastA).sqrMagnitude > 64f || !freeEnd && (b - lastB).sqrMagnitude > 64f)
@@ -597,11 +605,14 @@ namespace Belay.Rope
         {
         }
 
+        private int boostFrame = -1;
+
         internal void OnRelease(ENT_Player player, bool jumped)
         {
-            if (jumped && player != null && HeldNode >= 0)
+            if (jumped && player != null && HeldNode >= 0 && boostFrame != Time.frameCount)
             {
-                // Let go with a jump: keep the swing's momentum.
+                // Let go with a jump: keep the swing's momentum. Once per jump, though both hands let go.
+                boostFrame = Time.frameCount;
                 player.AddForce(heldVelocity / VelToMetersPerSecond / ForceToVel);
             }
             Swinging = false;
