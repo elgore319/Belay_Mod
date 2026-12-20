@@ -162,7 +162,10 @@ namespace Belay.World
             kinds[key] = kind;
             // Only controls that carry the team on wait for the area vote. A lockdown sealing the hatch behind
             // (Silo to Pipeworks) just waits for everyone in the room.
-            if (kind == GateKind.Elevator || kind == GateKind.Gathered)
+            // The Abyss interlude's tram (Interior to Exterior, same level) and the Hadal diver lever (decided by its
+            // shortcut vote) aren't moving on to a new area: holding them for the area vote left the tram button dead.
+            bool inArea = all.Contains("tram") || all.Contains("hadal");
+            if ((kind == GateKind.Elevator || kind == GateKind.Gathered) && !inArea)
             {
                 wayOn.Add(key);
             }

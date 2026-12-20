@@ -855,6 +855,12 @@ namespace Belay.World
             {
                 return true;
             }
+            if (IsDiverLoader(g) && Riding(player))
+            {
+                // Still on this PC's own diver ride: building now would teleport them out of the slipway before
+                // the portal at the top, skipping its exit (the world stayed hidden). Their own exit builds it.
+                return false;
+            }
             M_Level level = g.currentLevel != null ? g.currentLevel : g.GetComponentInParent<M_Level>();
             WorldLoader loader = WorldLoader.instance;
             M_Level current = loader != null ? loader.GetCurrentLevel()?.GetLevel() : null;
