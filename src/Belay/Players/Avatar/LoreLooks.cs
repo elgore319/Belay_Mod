@@ -122,7 +122,7 @@ namespace Belay.Players.Avatar
 
         /// <summary>Looks taken out of the picker. Their index stays reserved so saved outfits and older
         /// clients keep lining up; anyone still set to one is shown as the standard climber.</summary>
-        public static bool Retired(int look) => look == Denizen;
+        public static bool Retired(int look) => look == Denizen || look == Infested;
 
         /// <summary>Looks the picker offers, in order.</summary>
         public static readonly int[] Selectable = System.Linq.Enumerable.ToArray(
