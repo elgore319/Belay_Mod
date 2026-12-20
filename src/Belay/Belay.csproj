@@ -48,6 +48,11 @@
     <Reference Include="netstandard" HintPath="$(ManagedDir)\netstandard.dll" Private="false" />
   </ItemGroup>
 
+  <!-- The dev pack (src/CrewDevTools, never shipped in releases) builds against Crew's internals. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="CrewDevTools" />
+  </ItemGroup>
+
   <!-- The launch updater (BepInEx preloader patcher) is built first and carried inside Belay.dll. -->
   <ItemGroup>
     <ProjectReference Include="..\BelayUpdater\BelayUpdater.csproj" ReferenceOutputAssembly="false" Private="false" />
