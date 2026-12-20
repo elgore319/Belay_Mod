@@ -181,16 +181,19 @@ namespace Belay.World
             NetSession net = NetSession.Instance;
             if (net == null || !net.InLobby)
             {
+                ReleaseAllDriven();
                 return;
             }
             if (runId != net.CurrentRun.RunId)
             {
                 runId = net.CurrentRun.RunId;
+                ReleaseAllDriven();
                 byId.Clear();
                 byProp.Clear();
             }
             if (!Live)
             {
+                ReleaseAllDriven();
                 return;
             }
 
@@ -211,6 +214,35 @@ namespace Belay.World
                     {
                         SendState(entry, false);
                     }
+                }
+            }
+        }
+
+        private bool anyDriven;
+
+        /// <summary>
+        /// Leaving the lobby or the run (or prop sync turned off): hand every prop a teammate was driving back to
+        /// our own physics and let the player touch it again, or it would hang frozen and walk-through for good.
+        /// </summary>
+        private void ReleaseAllDriven()
+        {
+            if (!anyDriven)
+            {
+                return;
+            }
+            anyDriven = false;
+            foreach (Entry e in byId.Values)
+            {
+                if (e.Prop == null)
+                {
+                    continue;
+                }
+                ReleaseRemote(e, false);
+                e.LocalOwner = false;
+                if (e.IgnoredPlayer != null)
+                {
+                    SetPlayerContact(e, e.IgnoredPlayer, true);
+                    e.IgnoredPlayer = null;
                 }
             }
         }
@@ -242,6 +274,11 @@ namespace Belay.World
                     TryRestorePlayer(e);
                 }
 
+                if (e.Remote && e.LocalHeld && !e.RemoteHeld)
+                {
+                    // We grabbed what a teammate only knocked: the holder wins, so it's ours now.
+                    ReleaseRemote(e, true);
+                }
                 if (e.Remote)
                 {
                     if (Time.unscaledTime - e.LastReceived > RemoteTimeout)
@@ -449,6 +486,16 @@ namespace Belay.World
                 return;
             }
 
+            if (myHand >= 0 && !resting && !theirsHeld)
+            {
+                // They only pushed it and we're holding it: the holder wins. Keep our grab and drive it.
+                ReleaseRemote(e, true);
+                e.LocalOwner = true;
+                e.LocalHeld = true;
+                e.RestTime = 0f;
+                SendState(e, false);
+                return;
+            }
             if (myHand >= 0 && !resting)
             {
                 Plugin.Log.LogInfo($"{NetSession.NameOf(origin)} has hold of {e.Prop.name}; letting go");
@@ -463,6 +510,7 @@ namespace Belay.World
                 }
                 e.WasKinematic = e.Body.isKinematic;
                 e.Remote = true;
+                anyDriven = true;
                 IgnorePlayer(e);
                 e.Body.isKinematic = true;
             }
@@ -506,6 +554,9 @@ namespace Belay.World
             }
         }
 
+        private Vector3 lastZero;
+        private bool hasLastZero;
+
         private void FixedUpdate()
         {
             if (!Live)
@@ -514,11 +565,21 @@ namespace Belay.World
             }
             float dt = Time.fixedDeltaTime;
             float t = 1f - Mathf.Exp(-18f * dt);
+            // The world shifted (far up the superstructure): targets were stored in local space, so move them with it.
+            Vector3 zero = WorldSpace.ToLocal(Vector3.zero);
+            Vector3 shift = hasLastZero ? zero - lastZero : Vector3.zero;
+            lastZero = zero;
+            hasLastZero = true;
+            bool shifted = shift.sqrMagnitude > 1e-6f;
             foreach (Entry e in byId.Values)
             {
                 if (!e.Remote || !Alive(e))
                 {
                     continue;
+                }
+                if (shifted)
+                {
+                    e.TargetPos += shift;
                 }
                 // Carry on along the last known velocity between updates, then ease toward it.
                 e.TargetPos += e.TargetVel * dt;

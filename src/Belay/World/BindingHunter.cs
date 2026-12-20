@@ -264,7 +264,7 @@ namespace Belay.World
 
         private static readonly AccessTools.FieldRef<DEN_Hunter, bool> FrozenField = AccessTools.FieldRefAccess<DEN_Hunter, bool>("frozen");
 
-        private static bool Frozen(DEN_Hunter h)
+        internal static bool Frozen(DEN_Hunter h)
         {
             try { return FrozenField(h); } catch { return false; }
         }
@@ -277,7 +277,7 @@ namespace Belay.World
         /// would hold a Hunter at this spot). A copy isn't one of this PC's Hunters, so the level can't push it
         /// away: it just mustn't catch anyone there.
         /// </summary>
-        private static bool SafeHere(Vector3 player, Vector3 hunter)
+        internal static bool SafeHere(Vector3 player, Vector3 hunter)
         {
             if (Time.unscaledTime >= nextControllerScan)
             {
