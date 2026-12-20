@@ -1,6 +1,6 @@
-## Crew 0.9.5
+## Crew 0.9.6
 
-Protocol change: everyone needs 0.9.5 to play together.
+Protocol change: everyone needs 0.9.6 to play together.
 
 - **The Hadal diver lever works for the whole team.** Pulling it now summons the diver on every teammate's game, even for players whose own save hasn't unlocked it. Before, it only moved for the person pulling it. The lever also waits until every living teammate is close by, so nobody is left behind.
 - **Everyone boards the Hadal diver themselves.** Each player is pulled onto the diver by their own game again. Before, the first player to board used up the boarding zone on everyone else's game without pulling them on, so they missed the ride.
