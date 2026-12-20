@@ -99,6 +99,10 @@ namespace Belay.Run
                 pendingRunId = 0;
                 catchingUp = false;
                 inLobbySince = -1f;
+                // Run ids start over in every lobby: the next lobby's run 1 isn't this one.
+                seenRunId = 0;
+                pendingFresh = false;
+                followedFresh = false;
                 return;
             }
             if (inLobbySince < 0f)

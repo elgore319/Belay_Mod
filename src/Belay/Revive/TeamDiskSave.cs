@@ -56,7 +56,10 @@ namespace Belay.Revive
                 return;
             }
             SendAllTo(peer);
+            // Again later: the game replaces its save list when the joiner's run scene starts, which can take a
+            // while on a slow PC.
             ReviveSystem.Instance.StartCoroutine(SendLater(peer, 20f));
+            ReviveSystem.Instance.StartCoroutine(SendLater(peer, 60f));
         }
 
         private static System.Collections.IEnumerator SendLater(SteamId peer, float seconds)

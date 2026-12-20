@@ -87,7 +87,7 @@ namespace Belay.World
         }
 
         /// <summary>The same enemy here: same kind, spawned at (nearly) the same spot, or else nearest to where it was.</summary>
-        internal AIGameEntity Find(string kind, Vector3 spawnShared, Vector3 nowShared)
+        internal AIGameEntity Find(string kind, Vector3 spawnShared, Vector3 nowShared, bool allowDead = false)
         {
             AIGameEntity bySpawn = null, byNow = null;
             float bestSpawn = 2.5f, bestNow = 5f, bySpawnNow = float.MaxValue;
@@ -100,9 +100,9 @@ namespace Belay.World
                     stale.Add(pair.Key);
                     continue;
                 }
-                // A dead one still matches (the teammate's late hit or kill is for it, not a live neighbour); an
-                // alive one wins a tie. A thief that grabbed someone is hidden for good.
-                if (e.Kind != kind || !pair.Key.dead && !pair.Key.gameObject.activeSelf && pair.Key is DEN_Hopper_Thief)
+                // For a kill, a dead one still matches (the teammate's late kill is for it, not a live
+                // neighbour); an alive one wins a tie. A thief that grabbed someone is hidden for good.
+                if (e.Kind != kind || pair.Key.dead && !allowDead || !pair.Key.dead && !pair.Key.gameObject.activeSelf && pair.Key is DEN_Hopper_Thief)
                 {
                     continue;
                 }
@@ -305,7 +305,7 @@ namespace Belay.World
             {
                 return;
             }
-            AIGameEntity enemy = Find(kind, spawn, now);
+            AIGameEntity enemy = Find(kind, spawn, now, allowDead: true);
             if (enemy == null)
             {
                 Plugin.Log.LogInfo($"Teammate killed a {kind} that isn't here");

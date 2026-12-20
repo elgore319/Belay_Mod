@@ -57,6 +57,7 @@ namespace Belay.World
             if (!CarBounds(car, out bounds))
             {
                 missing = new List<string>();
+                anyoneAboard = true; // can't tell who's aboard: don't keep it held on that
                 return false;
             }
             System.Func<Vector3, bool> aboard = p => bounds.Contains(p);

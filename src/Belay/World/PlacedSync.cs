@@ -371,6 +371,14 @@ namespace Belay.World
 
         private void ApplyHammer(string id, float amount)
         {
+            if (waiting.TryGetValue(id, out var w))
+            {
+                // Not placed here yet: place it with the hit already in.
+                bool securing = amount >= SecuringHit;
+                float total = w.amount + (securing ? amount - SecuringHit : amount);
+                waiting[id] = (w.source, w.prefab, w.shared, w.rot, w.secure || securing || total >= 1f, securing ? Mathf.Max(total, 1f) : total);
+                return;
+            }
             if (!byId.TryGetValue(id, out GameObject obj) || obj == null)
             {
                 return;
@@ -408,6 +416,10 @@ namespace Belay.World
 
         private void ApplyBreak(string id)
         {
+            if (waiting.Remove(id))
+            {
+                return; // broke before it was ever placed here
+            }
             if (!byId.TryGetValue(id, out GameObject obj))
             {
                 return;

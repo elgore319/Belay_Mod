@@ -142,6 +142,15 @@ namespace Belay.Revive
             {
                 PruneRecentRevives();
             }
+            if (landingSince.Count > 0)
+            {
+                // Up again: a later death is a new one, open to totems.
+                List<SteamId> down = DeadMembers();
+                foreach (SteamId id in new List<SteamId>(landingSince.Keys))
+                {
+                    if (!down.Contains(id)) landingSince.Remove(id);
+                }
+            }
 
             if (pendingRevive && Time.unscaledTime >= nextPendingTry)
             {
@@ -690,6 +699,12 @@ namespace Belay.Revive
         {
             List<SteamId> dead = DeadMembers();
             dead.Remove(NetSession.LocalId);
+            // Not someone already revived who's still waiting for their ground: the host would refuse it and the
+            // totem would be used up for nothing.
+            if (Instance != null)
+            {
+                dead.RemoveAll(id => Instance.landingSince.TryGetValue(id, out float at) && Time.unscaledTime - at < RecentReviveWindow);
+            }
             target = dead.Count > 0 ? dead[0] : default;
             return dead.Count > 0;
         }
@@ -828,8 +843,12 @@ namespace Belay.Revive
         /// <summary>Raised on every machine when someone is revived (target, reviver, spawn in shared space).</summary>
         public static event System.Action<SteamId, SteamId, Vector3> Revived;
 
+        // Every PC: when each teammate was last revived (they can stay down a while until their ground builds).
+        private readonly Dictionary<SteamId, float> landingSince = new Dictionary<SteamId, float>();
+
         private void ApplyRevive(SteamId target, SteamId reviver, Vector3 sharedSpawn, bool free)
         {
+            landingSince[target] = Time.unscaledTime;
             Revived?.Invoke(target, reviver, sharedSpawn);
             // Free revives come from a held totem, or from a climbing bot.
             bool totem = free && !NetSession.Instance.IsLocalBot(reviver);

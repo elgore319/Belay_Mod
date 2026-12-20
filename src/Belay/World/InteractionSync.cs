@@ -102,6 +102,7 @@ namespace Belay.World
                 return;
             }
             Plugin.Log.LogInfo($"Lever snap {index}: {id}");
+            waitingSnaps.Remove(id); // our pull is newer than a teammate's that was waiting
             NetSession.Instance.Send(PacketType.LeverSnap, w =>
             {
                 w.Write(id);
