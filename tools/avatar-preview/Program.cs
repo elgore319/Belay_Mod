@@ -200,6 +200,9 @@ internal static class Program
         }
         headStyle = 0;
         Figure("inventory", standing: true, leftGrip: true, rightGrip: true, Vector3.zero, Vector3.zero, inventory: true);
+        // Arms out and down, feet apart: the pose 3D tools (rigging, image-to-3D) expect.
+        Figure("apose", standing: true, leftGrip: true, rightGrip: true,
+            new Vector3(-0.78f, 0.98f, 0.05f), new Vector3(0.78f, 0.98f, 0.05f));
 
         foreach (string item in itemFigures)
         {

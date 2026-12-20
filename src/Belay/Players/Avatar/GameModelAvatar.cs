@@ -17,6 +17,9 @@ namespace Belay.Players.Avatar
         public const string GiantRoach = "roach", ZombieScientist = "zombie-scientist", ZombieSecurity = "zombie-security",
             Soach = "soach", RadSuit = "radsuit";
 
+        /// <summary>Kinds starting with this wear a packed model shipped with the mod (<see cref="PackedModel"/>).</summary>
+        public const string PackedPrefix = "packed:";
+
         /// <summary>How one game model is found, cleaned up and rigged.</summary>
         private sealed class Spec
         {
@@ -77,6 +80,44 @@ namespace Belay.Players.Avatar
                 ArmL = RadSuitRig.ArmL, ArmR = RadSuitRig.ArmR, LegL = RadSuitRig.LegL, LegR = RadSuitRig.LegR,
             },
         };
+
+        /// <summary>
+        /// A packed model's rig: the packer renames the bones to these, and its height is set so the whole model
+        /// stands as tall as our climber (the bones only span part of it).
+        /// </summary>
+        private static Spec PackedSpec(string name)
+        {
+            var spec = new Spec
+            {
+                Left = "UpperLeg.L", Right = "UpperLeg.R", Hips = "Hips", Head = "Neck",
+                ArmL = new[] { "UpperArm.L", "ForeArm.L", "Hand.L" }, ArmR = new[] { "UpperArm.R", "ForeArm.R", "Hand.R" },
+                LegL = new[] { "UpperLeg.L", "LowerLeg.L", "Foot.L" }, LegR = new[] { "UpperLeg.R", "LowerLeg.R", "Foot.R" },
+            };
+            spec.Source = () =>
+            {
+                GameObject model = PackedModel.Load(name);
+                // The climber's design is 1.8 m at its old 0.83 scale; GameModelAvatar applies the rest.
+                spec.Height = 1.8f * 0.83f * PackedModel.BoneHeightRatio[name];
+                if (model.transform.Find("Neck") == null && FindDeep(model.transform, "Neck") == null)
+                {
+                    spec.Head = "Head";
+                }
+                return model;
+            };
+            return spec;
+        }
+
+        private static Transform FindDeep(Transform t, string name)
+        {
+            foreach (Transform c in t.GetComponentsInChildren<Transform>(true))
+            {
+                if (c.name == name)
+                {
+                    return c;
+                }
+            }
+            return null;
+        }
 
         private static readonly Dictionary<string, float> retryAt = new Dictionary<string, float>();
 
@@ -182,6 +223,10 @@ namespace Belay.Players.Avatar
         /// <summary>Builds the model, or returns null while the game hasn't loaded it (tried again later).</summary>
         public static GameModelAvatar Create(string kind, Transform parent)
         {
+            if (kind != null && kind.StartsWith(PackedPrefix, StringComparison.Ordinal) && !Specs.ContainsKey(kind))
+            {
+                Specs[kind] = PackedSpec(kind.Substring(PackedPrefix.Length));
+            }
             if (kind == null || !Specs.TryGetValue(kind, out Spec spec))
             {
                 return null;

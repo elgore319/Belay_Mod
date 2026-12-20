@@ -52,6 +52,8 @@
   <ItemGroup>
     <ProjectReference Include="..\BelayUpdater\BelayUpdater.csproj" ReferenceOutputAssembly="false" Private="false" />
     <EmbeddedResource Include="..\BelayUpdater\bin\$(Configuration)\BelayUpdater.dll" LogicalName="Belay.BelayUpdater.dll" />
+    <!-- Detailed teammate models packed by tools/model-pack (Players/Avatar/PackedModel.cs). -->
+    <EmbeddedResource Include="Models\*.crewmodel" LogicalName="Belay.Models.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(DeployToGame)' == 'true'">

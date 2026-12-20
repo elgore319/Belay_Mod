@@ -26,7 +26,9 @@ const page = `<html><body style="margin:0;background:#16171a"><canvas id="c"></c
   await tab.setContent(page);
   await tab.addScriptTag({ path: threePath });
   const cam = (process.env.CAM || '4.3,1.35,1.02').split(',').map(Number);
-  await tab.evaluate(({ data, views, W, H, cam }) => {
+  // FLAT=1: even, bright light on a plain grey backdrop (reference images for 3D tools).
+  const flat = process.env.FLAT === '1';
+  await tab.evaluate(({ data, views, W, H, cam, flat }) => {
     const model = JSON.parse(data);
     const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
     renderer.setPixelRatio(2);
@@ -43,8 +45,9 @@ const page = `<html><body style="margin:0;background:#16171a"><canvas id="c"></c
     const scenes = {};
     for (const name of Object.keys(model.figures)) {
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x16171a);
+      scene.background = new THREE.Color(flat ? 0x8a8a8a : 0x16171a);
       scene.add(new THREE.HemisphereLight(0xc8ccd6, 0x2a2420, 1.6));
+      if (flat) scene.add(new THREE.AmbientLight(0xffffff, 2.2));
       const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(-2, 3, 3); scene.add(key);
       const rim = new THREE.DirectionalLight(0x99aaff, 0.6); rim.position.set(2, 2, -3); scene.add(rim);
       const bySlot = {};
@@ -66,7 +69,7 @@ const page = `<html><body style="margin:0;background:#16171a"><canvas id="c"></c
       }
       const floor = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32), new THREE.MeshStandardMaterial({ color: 0x24262b }));
       floor.rotation.x = -Math.PI / 2;
-      if (name !== 'hanging' && name !== 'skins' && !name.startsWith('grip:')) scene.add(floor);
+      if (!flat && name !== 'hanging' && name !== 'skins' && !name.startsWith('grip:')) scene.add(floor);
       scenes[name] = scene;
     }
     views.forEach(([name, angle, label], i) => {
@@ -89,7 +92,7 @@ const page = `<html><body style="margin:0;background:#16171a"><canvas id="c"></c
     });
     const labels = document.createElement('div');
     labels.style.cssText = 'position:absolute;top:14px;left:0;display:flex;font:15px sans-serif;color:#ccd';
-    labels.innerHTML = views.map(v => `<div style="width:${W}px;text-align:center">${v[2]}</div>`).join('');
+    labels.innerHTML = flat ? '' : views.map(v => `<div style="width:${W}px;text-align:center">${v[2]}</div>`).join('');
     if (views.length === 1 && views[0][0] === 'skins') {
       // Put each skin's name under its hands by projecting its spot through the camera.
       const [, angle] = views[0];
@@ -110,7 +113,7 @@ const page = `<html><body style="margin:0;background:#16171a"><canvas id="c"></c
       });
     }
     document.body.appendChild(labels);
-  }, { data, views, W, H, cam });
+  }, { data, views, W, H, cam, flat });
   await tab.screenshot({ path: out });
   await browser.close();
   console.log('wrote ' + out);

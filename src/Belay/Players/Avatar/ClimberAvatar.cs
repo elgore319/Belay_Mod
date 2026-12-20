@@ -238,7 +238,30 @@ namespace Belay.Players.Avatar
             {
                 return GameModelAvatar.GiantRoach;
             }
-            return LoreLooks.Valid(o.Look) ? LoreLooks.All[o.Look].Model : null;
+            string game = LoreLooks.Valid(o.Look) ? LoreLooks.All[o.Look].Model : null;
+            if (game != null || !NewModelsEnabled)
+            {
+                return game;
+            }
+            // A newer, detailed model for this look, when one ships with the mod; else our built-in climber.
+            string packed = LoreLooks.PackedName(LoreLooks.Valid(o.Look) ? o.Look : LoreLooks.Climber);
+            return packed != null && PackedModel.Has(packed) ? GameModelAvatar.PackedPrefix + packed : null;
+        }
+
+        private static ConfigEntry<bool> newModels;
+
+        /// <summary>Teammates wear the newer detailed models where a look has one (off: the original built-in models).</summary>
+        public static bool NewModelsEnabled
+        {
+            get
+            {
+                if (newModels == null && Plugin.Instance != null)
+                {
+                    newModels = Plugin.Instance.Config.Bind("Avatars", "NewModels", true,
+                        "Draw teammates with the newer detailed models where a look has one. Off: the original built-in models.");
+                }
+                return newModels == null || newModels.Value;
+            }
         }
 
         private void UpdateModel(Vector3 position, Vector3 velocity, bool hanging, float dt)
@@ -912,7 +935,29 @@ namespace Belay.Players.Avatar
             return materials;
         }
 
-        /// <summary>Gives every material slot a fresh texture from its recipe (the old one is freed).</summary>
+        /// <summary>A matte, self-lit material for a model with its own texture (packed models), lit like the avatar.</summary>
+        internal static Material MakeTexturedMaterial(Texture2D texture, string name)
+        {
+            if (litShader == null)
+            {
+                GameObject probe = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                litShader = probe.GetComponent<Renderer>().sharedMaterial.shader;
+                Object.Destroy(probe);
+            }
+            var material = new Material(litShader) { name = name, color = Color.white, mainTexture = texture };
+            if (material.HasProperty("_Glossiness"))
+            {
+                material.SetFloat("_Glossiness", 0f);
+            }
+            if (material.HasProperty("_EmissionColor"))
+            {
+                SelfLit.Enable(material);
+                material.SetTexture("_EmissionMap", texture);
+                material.SetColor("_EmissionColor", Color.white * SelfLight);
+            }
+            return material;
+        }
+
         /// <summary>Materials for our own item models, lit like the avatar (matte, with some self light).</summary>
         internal static Material[] MakeItemMaterials(PixelTextures.Recipe[] recipes, int glossySlot = ItemModels.MetalSlot)
         {

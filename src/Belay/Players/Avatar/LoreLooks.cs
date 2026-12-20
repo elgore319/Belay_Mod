@@ -118,6 +118,22 @@ namespace Belay.Players.Avatar
             },
         };
 
+        /// <summary>Name of the packed (detailed) model for a look, see <see cref="PackedModel"/>; null if it has none.</summary>
+        public static string PackedName(int look)
+        {
+            switch (look)
+            {
+                case Climber: return "climber";
+                case Researcher: return "researcher";
+                case Maintenance: return "maintenance";
+                case PierWorker: return "pier-worker";
+                case Scavenger: return "scavenger";
+                case Expedition: return "expedition";
+                case Infested: return "infested";
+                default: return null;
+            }
+        }
+
         public static bool Valid(int look) => look > 0 && look < Count && !Retired(look);
 
         /// <summary>Looks taken out of the picker. Their index stays reserved so saved outfits and older
