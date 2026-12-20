@@ -117,7 +117,7 @@ namespace Belay.Revive
                 return;
             }
             ENT_Player player = ENT_Player.playerObject;
-            if (Spectating && !player.dead)
+            if (Spectating && player != null && !player.dead)
             {
                 Spectating = false;
             }
@@ -131,6 +131,17 @@ namespace Belay.Revive
                 Prompt = "You died. A teammate can revive you at a terminal, or by using a totem.  [" + Plugin.SpectateNextKey.Value + "] next player";
             }
 
+            if (player != null && player.dead && !Spectating && !runOver && teamReloadAt < 0f && !pendingRevive)
+            {
+                // Dead but not spectating (a revive that never landed, or a death the patch missed): show the
+                // spectator again instead of leaving the player stuck on their body.
+                Spectating = true;
+            }
+            if (NetSession.Instance.IsHost && recentRevives.Count > 0)
+            {
+                PruneRecentRevives();
+            }
+
             if (pendingRevive && Time.unscaledTime >= nextPendingTry)
             {
                 nextPendingTry = Time.unscaledTime + 0.5f;
@@ -139,6 +150,26 @@ namespace Belay.Revive
 
             CheckRunOver();
             CheckGameOverStarted();
+        }
+
+        private void PruneRecentRevives()
+        {
+            List<SteamId> dead = DeadMembers();
+            List<SteamId> done = null;
+            foreach (KeyValuePair<SteamId, float> pair in recentRevives)
+            {
+                if (!dead.Contains(pair.Key) || Time.unscaledTime - pair.Value >= RecentReviveWindow)
+                {
+                    (done ??= new List<SteamId>()).Add(pair.Key);
+                }
+            }
+            if (done != null)
+            {
+                foreach (SteamId id in done)
+                {
+                    recentRevives.Remove(id);
+                }
+            }
         }
 
         private void ResetRun()
@@ -371,7 +402,7 @@ namespace Belay.Revive
             {
                 if (id == NetSession.LocalId)
                 {
-                    if (ENT_Player.playerObject.dead)
+                    if (ENT_Player.playerObject != null && ENT_Player.playerObject.dead)
                     {
                         dead.Add(id);
                     }
@@ -690,7 +721,7 @@ namespace Belay.Revive
             {
                 return false;
             }
-            if (Instance.recentRevives.TryGetValue(target, out float at) && Time.unscaledTime - at < 5f)
+            if (Instance.recentRevives.TryGetValue(target, out float at) && Time.unscaledTime - at < RecentReviveWindow)
             {
                 return false;
             }
@@ -757,11 +788,16 @@ namespace Belay.Revive
 
         private void HostApproveRevive(SteamId target, SteamId reviver, Vector3 sharedSpawn, bool free)
         {
-            if (!DeadMembers().Contains(target) || target == reviver)
+            if (!Active || target == reviver)
             {
                 return;
             }
-            if (recentRevives.TryGetValue(target, out float at) && Time.unscaledTime - at < 5f)
+            if (!DeadMembers().Contains(target))
+            {
+                recentRevives.Remove(target);
+                return;
+            }
+            if (recentRevives.TryGetValue(target, out float at) && Time.unscaledTime - at < RecentReviveWindow)
             {
                 return;
             }
@@ -811,7 +847,7 @@ namespace Belay.Revive
                 if (!free)
                 {
                     // Paid from the reviver's own wallet only.
-                    CL_GameManager.AddRoaches(-Cost);
+                    CL_GameManager.AddRoaches(-Mathf.Min(Cost, CL_GameManager.GetRoaches()));
                 }
                 RunFlowNotice("Revived " + NetSession.NameOf(target) + (free ? " with a totem" : ""));
             }
@@ -838,6 +874,10 @@ namespace Belay.Revive
 
         /// <summary>How long a revive waits for the ground at its spot before it goes ahead anyway.</summary>
         private const float ReviveWaitLimit = 45f;
+
+        // A revived teammate can stay down for up to ReviveWaitLimit while their ground builds; a second
+        // revive in that time would charge another reviver for nothing. Cleared once they're seen alive.
+        private const float RecentReviveWindow = ReviveWaitLimit + 5f;
 
         private void TryFinishRevive()
         {
@@ -1031,6 +1071,10 @@ namespace Belay.Revive
             if (ReviveSystem.AllowGameOver || ReviveSystem.AllowTeamReload || NetSession.Instance == null || !NetSession.Instance.InLobby)
             {
                 return true;
+            }
+            if (ReviveSystem.Instance.Spectating)
+            {
+                return false; // already down: don't replay the death or reset who you're watching
             }
             __instance.localPlayer.KillEffects(type);
             ReviveSystem.Instance.OnLocalDeath(type);
