@@ -58,6 +58,30 @@ namespace Belay.World
         /// <summary>Times the whole map was rebuilt this run (disk reloads); part of every build key.</summary>
         internal static int Epoch;
 
+        /// <summary>Lobby key: "runId:epoch", the host's rebuild count for the current run.</summary>
+        internal const string KeyEpoch = "belay_epoch";
+
+        /// <summary>
+        /// The rebuild count a fresh map starts at: 0 at the start of a run, or the team's count for a teammate
+        /// joining (or rejoining) a run that was already rebuilt by a disk reload.
+        /// </summary>
+        internal static int TeamEpoch()
+        {
+            NetSession net = NetSession.Instance;
+            if (net == null || !net.InLobby || net.IsHost)
+            {
+                return 0;
+            }
+            string raw = net.GetLobbyData(KeyEpoch);
+            int colon = raw != null ? raw.IndexOf(':') : -1;
+            if (colon > 0 && int.TryParse(raw.Substring(0, colon), out int run) && run == net.CurrentRun.RunId
+                && int.TryParse(raw.Substring(colon + 1), out int epoch) && epoch > 0)
+            {
+                return epoch;
+            }
+            return 0;
+        }
+
         private void Awake()
         {
             Instance = this;
@@ -261,7 +285,9 @@ namespace Belay.World
                 {
                     net.SendTo(net.HostId, PacketType.LevelClaim, w => w.Write(key));
                 }
-                float giveUp = Time.unscaledTime + AskTimeout;
+                // The host holds a stretch for the teammate it let pick it for the whole grant, so it doesn't build
+                // its own pick while that teammate's is on the way.
+                float giveUp = Time.unscaledTime + (net.IsHost ? GrantTimeout : AskTimeout);
                 while (MustWait(key) && Time.unscaledTime < giveUp && loader != null)
                 {
                     yield return null;
@@ -494,6 +520,12 @@ namespace Belay.World
             if (LevelLists.Active)
             {
                 LevelLists.Epoch++;
+                NetSession net = NetSession.Instance;
+                if (net.IsHost)
+                {
+                    // Someone joining later starts a fresh map: they need the rebuild count to match the team's keys.
+                    net.SetLobbyData(LevelLists.KeyEpoch, net.CurrentRun.RunId + ":" + LevelLists.Epoch);
+                }
             }
         }
 
@@ -501,7 +533,7 @@ namespace Belay.World
         [HarmonyPrefix]
         private static void NewWorld()
         {
-            LevelLists.Epoch = 0;
+            LevelLists.Epoch = LevelLists.TeamEpoch();
         }
 
         private static readonly System.Reflection.FieldInfo PausedField = AccessTools.Field(typeof(WorldLoader.BranchInfo), "pausedLevelIDs");
