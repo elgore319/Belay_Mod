@@ -87,6 +87,7 @@ namespace Belay.Net
         DeathwallState = 173,
         BindingHunters = 174,
         BindingHunterHit = 175,
+        LeverSnap = 181,
         // 118 was TeamPause (removed); keep the number unused.
     }
 

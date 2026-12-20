@@ -221,6 +221,16 @@ namespace Belay.World
         private static UnityEngine.Events.UnityEventBase[] EventsOf(Component control)
         {
             if (control is CL_Button b) return new UnityEngine.Events.UnityEventBase[] { b.activeEvent };
+            if (control is CL_HoldLever lever && lever.snapPoints != null)
+            {
+                // A lever's real work is in its snap points (the Hadal diver's summon lever has none elsewhere).
+                var list = new List<UnityEngine.Events.UnityEventBase> { lever.activeEvent, lever.stopEvent, lever.finishEvent, lever.failEvent };
+                foreach (CL_HoldLever.SnapPoint sp in lever.snapPoints)
+                {
+                    if (sp != null) { list.Add(sp.onEntered); list.Add(sp.onExited); }
+                }
+                return list.ToArray();
+            }
             if (control is CL_HoldButton h) return new UnityEngine.Events.UnityEventBase[] { h.activeEvent, h.stopEvent, h.finishEvent, h.failEvent };
             return new UnityEngine.Events.UnityEventBase[0];
         }
@@ -254,7 +264,7 @@ namespace Belay.World
             {
                 return false;
             }
-            M_Level level = control.GetComponentInParent<M_Level>();
+            M_Level level = DiverLink.LevelOf(control);
             if (!IsGatedRoom(level) && !(control is CL_Button || control is CL_HoldButton ? IsGatheringControl(control, level) : false))
             {
                 return false;
