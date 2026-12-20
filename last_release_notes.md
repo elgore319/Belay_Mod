@@ -1,6 +1,6 @@
-## Crew 0.9.4
+## Crew 0.9.5
 
-No protocol change: 0.9.4 plays with 0.9.3, but everyone should update so these fixes work for the whole team.
+Protocol change: everyone in a lobby needs 0.9.5.
 
-- **The thief hopper is one creature for the team.** When it jumps on someone and ends up in their inventory, it's gone for everyone. Before, everyone else kept their own copy, which could grab them too.
-- **Daily mode matches for everyone.** The Daily's gamemode and starting loadout come from the host's start time, so players who start a few seconds apart around midnight UTC can't end up with different ones. Starting loadouts already go straight into each player's own inventory.
+- **Terrain matches for everyone.** Whoever builds a stretch of levels first now decides it for the whole team. Before, two players reaching the same spot at about the same time (always the case at the start of a run) could each get their own levels.
+- **Disk save respawns build the same levels for everyone.** When the whole team comes back from a disk save, the levels after the save point are shared too, and later stretches no longer repeat picks from before the respawn.
