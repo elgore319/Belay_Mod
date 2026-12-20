@@ -280,10 +280,7 @@ namespace Belay.World
                     nearest = l;
                 }
             }
-            if (nearest != null)
-            {
-                loaderCache[id] = nearest;
-            }
+            // A nearest guess isn't cached: once the real one is built, it must win.
             return nearest;
         }
 
