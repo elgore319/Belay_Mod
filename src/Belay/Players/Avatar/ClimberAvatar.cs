@@ -941,8 +941,7 @@ namespace Belay.Players.Avatar
                 materials[i].mainTexture = texture;
                 if (materials[i].HasProperty("_EmissionColor"))
                 {
-                    materials[i].EnableKeyword("_EMISSION");
-                    materials[i].globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                    SelfLit.Enable(materials[i]);
                     materials[i].SetTexture("_EmissionMap", texture);
                     materials[i].SetColor("_EmissionColor", Color.white * SelfLight);
                 }
@@ -969,8 +968,7 @@ namespace Belay.Players.Avatar
                 // avatar near black. Give every surface a share of its own texture as glow.
                 if (material.HasProperty("_EmissionColor"))
                 {
-                    material.EnableKeyword("_EMISSION");
-                    material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                    SelfLit.Enable(material);
                     material.SetTexture("_EmissionMap", texture);
                     material.SetColor("_EmissionColor", i == Slot.Lamp ? recipes[i].Base * 2.5f : Color.white * SelfLight);
                 }
