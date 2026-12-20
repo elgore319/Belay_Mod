@@ -58,7 +58,7 @@ namespace Belay.World
             {
                 bool open;
                 try { open = DoorIsOpen(d); } catch { continue; }
-                if (!open || !d.isActiveAndEnabled || SomeoneNear(d.transform.position))
+                if (!open || !d.isActiveAndEnabled || SomeoneNear(DoorPoint(d.transform)))
                 {
                     continue;
                 }
@@ -119,6 +119,13 @@ namespace Belay.World
             Transform t = g.transform;
             while (t.parent != null && t.parent != levelRoot)
             {
+                // Don't climb into a shared container ("Scripting", "Subregion Generators"): everything in the
+                // level's scripting would count as the shortcut's.
+                string up = t.parent.name.ToLowerInvariant();
+                if (up.Contains("scripting") || up.Contains("generators"))
+                {
+                    return t;
+                }
                 t = t.parent;
             }
             return t.parent == levelRoot ? t : g.transform;
@@ -165,7 +172,9 @@ namespace Belay.World
             onShortcut.UnionWith(sides.ShortcutMovers);
             var rest = all.Where(d => !onShortcut.Contains(d)).ToList();
             // The main way on: elevator or lift doors first, else the doors at the level's exit.
-            sides.MainDoors.AddRange(rest.Where(d => NameHas(d.transform, levelRoot, "elevator", "lift")));
+            // Only those near the exit: an arrival elevator at the level's start isn't the way on.
+            sides.MainDoors.AddRange(rest.Where(d => NameHas(d.transform, levelRoot, "elevator", "lift")
+                && (exit == null || Vector3.Distance(DoorPoint(d.transform), exit.position) < ExitRadius * 2f)));
             if (sides.MainDoors.Count == 0 && exit != null)
             {
                 sides.MainDoors.AddRange(rest.Where(d => Vector3.Distance(d.transform.position, exit.position) < ExitRadius));
