@@ -30,6 +30,8 @@ namespace Belay.World
         internal static readonly HashSet<string> Opened = new HashSet<string>();
         /// <summary>Shortcuts the team voted to take at a terminal, not opened yet.</summary>
         internal static readonly HashSet<string> Approved = new HashSet<string>();
+        /// <summary>Shortcuts the team voted against: shut for the run, never built (also in Opened).</summary>
+        internal static readonly HashSet<string> VotedDown = new HashSet<string>();
 
         private const int TerminalLookAhead = 12;
 
@@ -128,7 +130,8 @@ namespace Belay.World
 
         internal static bool IsDecided(string id, out bool shortcut)
         {
-            shortcut = Approved.Contains(id);
+            // Approved, or opened by the team (not voted down) both mean the team takes the shortcut.
+            shortcut = Approved.Contains(id) || Opened.Contains(id) && !VotedDown.Contains(id);
             return shortcut || Opened.Contains(id);
         }
 
@@ -414,10 +417,6 @@ namespace Belay.World
 
         private void HostSend(string id, Outcome outcome, string starter)
         {
-            if (outcome != Outcome.NoVotes)
-            {
-                decided.Add((id, outcome, starter));
-            }
             NetSession.Instance.Send(PacketType.ShortcutResult, w =>
             {
                 w.Write(id);
@@ -563,6 +562,11 @@ namespace Belay.World
             {
                 return;
             }
+            // Every PC keeps the list, so whoever is host later can tell teammates who join.
+            if (!decided.Exists(d => d.id == id && d.outcome == outcome))
+            {
+                decided.Add((id, outcome, starter));
+            }
             if (outcome == Outcome.Approved)
             {
                 Approved.Add(id);
@@ -574,6 +578,7 @@ namespace Belay.World
             if (outcome == Outcome.Normal)
             {
                 Opened.Add(id); // the vote is over: this shortcut stays shut for the run
+                VotedDown.Add(id);
                 UT_BranchGenerator g = FindGenerator(id);
                 if (g != null) BlockShortcut(g);
                 else lockLater[id] = true;
@@ -848,6 +853,22 @@ namespace Belay.World
             return found;
         }
 
+        /// <summary>
+        /// A fresh map has none of the locks the team's votes put on the old one: lock voted-down shortcuts and
+        /// approved shortcuts' normal paths again as their levels load.
+        /// </summary>
+        private static void ReLockDecided()
+        {
+            foreach (string id in VotedDown)
+            {
+                lockLater[id] = true;
+            }
+            foreach (string id in Approved)
+            {
+                lockLater[id] = false;
+            }
+        }
+
         /// <summary>Opened branches this PC has actually built.</summary>
         internal static readonly HashSet<string> BuiltHere = new HashSet<string>();
         /// <summary>Opened by the team, but this PC's player isn't there yet.</summary>
@@ -1003,7 +1024,7 @@ namespace Belay.World
             notLoadedYet[id] = starter;
         }
 
-        private static bool IsDiver(UT_BranchGenerator g) => IsDiverLoader(g);
+        internal static bool IsDiver(UT_BranchGenerator g) => IsDiverLoader(g);
 
         /// <summary>The Hadal diver's shortcut loader, on the diver or kept after it left.</summary>
         private static bool IsDiverLoader(UT_BranchGenerator g)
@@ -1089,6 +1110,10 @@ namespace Belay.World
             {
                 yield break;
             }
+            if (Riding(player))
+            {
+                yield break; // their own diver built it and is still taking them up: the portal brings them in
+            }
             WorldLoader.LevelInfo here = WorldLoader.GetClosestLevelToPosition(player.transform.position);
             if (here != null && here.branch == branch)
             {
@@ -1134,6 +1159,9 @@ namespace Belay.World
         {
             if (BuiltHere.Count == 0)
             {
+                ReLockDecided();
+                normalBlocked.Clear();
+                generatorCache.Clear();
                 return;
             }
             foreach (string id in BuiltHere)
@@ -1145,6 +1173,7 @@ namespace Belay.World
             }
             Plugin.Log.LogInfo($"New map here: rebuilding {BuiltHere.Count} branch(es) the team opened when they load");
             BuiltHere.Clear();
+            ReLockDecided();
             normalBlocked.Clear();
             generatorCache.Clear();
         }
@@ -1221,6 +1250,7 @@ namespace Belay.World
             {
                 runId = net.CurrentRun.RunId;
                 Opened.Clear();
+                VotedDown.Clear();
                 BuiltHere.Clear();
                 decided.Clear();
                 exclusiveTaken.Clear();
@@ -1238,6 +1268,16 @@ namespace Belay.World
                 earlyVotes.Clear();
                 showVote = false;
                 voteId = null;
+            }
+            if (!net.IsHost && (voteId != null || queue.Count > 0 || earlyVotes.Count > 0))
+            {
+                // No longer host: the new host runs the votes. Leftovers here would be replayed with old counts
+                // if this PC became host again.
+                voteId = null;
+                queue.Clear();
+                earlyVotes.Clear();
+                yes.Clear();
+                no.Clear();
             }
             if (net.IsHost && lastHost.Value != 0 && lastHost != net.HostId)
             {
@@ -1323,6 +1363,12 @@ namespace Belay.World
             if (ShortcutSync.BuiltHere.Contains(id))
             {
                 // Already built here: don't build a second branch.
+                return false;
+            }
+            if (ShortcutSync.VotedDown.Contains(id) && !ShortcutSync.IsDiver(__instance))
+            {
+                // The team voted for the normal path: this shortcut stays shut, even if someone gets into it.
+                // (Not the Hadal diver: someone already riding it must still come out somewhere.)
                 return false;
             }
             if (ShortcutSync.Opened.Contains(id))
