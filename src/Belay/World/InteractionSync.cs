@@ -122,6 +122,15 @@ namespace Belay.World
             {
                 return; // already there
             }
+            if (heldLevers.Contains(lever))
+            {
+                return; // this player has it in hand: their own pull decides, as with streamed angles
+            }
+            if (lever.locked)
+            {
+                Plugin.Log.LogInfo($"Teammate pulled a lever that's jammed here ({index}): {id}");
+                return;
+            }
             ApplyingSnap = true;
             ButtonSync.Applying = true;
             try

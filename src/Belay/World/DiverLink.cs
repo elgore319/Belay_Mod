@@ -37,9 +37,25 @@ namespace Belay.World
         /// Ids of things on a diver that left its level, built the same way as while it was in it, so a vote cast
         /// before the diver came and the shortcut it opens later name the same shortcut.
         /// </summary>
+        /// <summary>Ids kept for things taken off a diver (its shortcut loader), which otherwise lose their diver path.</summary>
+        private static readonly Dictionary<Component, string> pinned = new Dictionary<Component, string>();
+
+        /// <summary>Keeps <paramref name="c"/>'s current id after it's moved off its diver.</summary>
+        internal static void Pin(Component c, string id)
+        {
+            if (c != null && !string.IsNullOrEmpty(id))
+            {
+                pinned[c] = id;
+            }
+        }
+
         internal static bool StableId(Component c, out string id)
         {
             id = null;
+            if (c != null && pinned.Count > 0 && pinned.TryGetValue(c, out id))
+            {
+                return true;
+            }
             if (ids.Count == 0 || c == null)
             {
                 return false;

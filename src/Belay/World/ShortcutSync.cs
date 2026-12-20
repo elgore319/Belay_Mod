@@ -606,6 +606,15 @@ namespace Belay.World
                 }
                 kept[id] = g;
                 generatorCache[id] = g;
+                DiverLink.Pin(g, id);
+                if (g.startTransform != null && !g.startTransform.IsChildOf(g.transform))
+                {
+                    // Where the branch is built from goes with the diver otherwise: keep a copy of the spot.
+                    var spot = new GameObject("Belay_DiverBranchStart").transform;
+                    spot.SetPositionAndRotation(g.startTransform.position, g.startTransform.rotation);
+                    spot.SetParent(g.transform, true);
+                    g.startTransform = spot;
+                }
                 g.transform.SetParent(null, true);
                 g.gameObject.SetActive(false);
                 Plugin.Log.LogInfo("Kept the Hadal diver's shortcut loader after the diver left: " + id);
@@ -655,7 +664,7 @@ namespace Belay.World
             {
                 // The team chose the normal path: the lever that calls the Hadal diver jams, like it does in
                 // Iron Knuckle mode. Nothing else here belongs to the diver (the tram doors are the way in).
-                LockDiverLevers(g.currentLevel);
+                LockDiverLevers(g.currentLevel != null ? g.currentLevel : DiverLink.LevelOf(g));
                 return;
             }
             if (!ShortcutDoors.LockSide(g, shortcutSide: true) && g.startTransform != null)
@@ -758,6 +767,10 @@ namespace Belay.World
                 if (from == null || from.GetLevelExit() == null)
                 {
                     continue;
+                }
+                if (IsDiverLoader(g) && Riding(player))
+                {
+                    continue; // the ride itself passes the levels above; it isn't the normal path
                 }
                 WorldLoader.BranchInfo branch = WorldLoader.instance.GetBranchOfLevel(from);
                 if (branch == null || branch.levelTracker == null || here.branch != branch)
@@ -960,6 +973,7 @@ namespace Belay.World
                 if (!g.gameObject.activeInHierarchy && IsDiverLoader(g))
                 {
                     // Switched off by its diver: Generate's branch switch runs as a coroutine, which needs it on.
+                    DiverLink.Pin(g, id);
                     g.transform.SetParent(null, true);
                     g.gameObject.SetActive(true);
                 }
@@ -1014,15 +1028,31 @@ namespace Belay.World
         private System.Collections.IEnumerator PullAlong(string id, string starter)
         {
             float start = Time.unscaledTime;
+            int run = NetSession.Instance.CurrentRun.RunId;
             yield return new WaitForSecondsRealtime(4f);
+            bool stillRiding = false;
             while (!BuiltHere.Contains(id) && Time.unscaledTime - start < RideGrace)
             {
                 ENT_Player p = ENT_Player.playerObject;
-                if (p != null && !p.dead && !Riding(p))
+                stillRiding = p != null && !p.dead && Riding(p);
+                if (p != null && !p.dead && !stillRiding)
                 {
                     break; // not on a diver: nothing will bring them there
                 }
                 yield return new WaitForSecondsRealtime(1f);
+            }
+            if (!NetSession.InLobbyRun || NetSession.Instance.CurrentRun.RunId != run)
+            {
+                pulling.Remove(id);
+                yield break; // a new run started meanwhile: this ride belongs to the old one
+            }
+            if (!BuiltHere.Contains(id) && stillRiding)
+            {
+                // Still on their own ride after the grace: their own exit builds it. Pulling them out now would
+                // skip the portal at the top (the world stayed hidden).
+                pulling.Remove(id);
+                Plugin.Log.LogWarning("Long Hadal diver ride; leaving the branch to this PC's own exit: " + id);
+                yield break;
             }
             if (!BuiltHere.Contains(id))
             {
@@ -1036,6 +1066,7 @@ namespace Belay.World
                 if (!g.gameObject.activeInHierarchy)
                 {
                     // The diver switched its branch loader off when nobody boarded here ('noboard').
+                    DiverLink.Pin(g, id);
                     g.transform.SetParent(null, true);
                     g.gameObject.SetActive(true);
                 }
