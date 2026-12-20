@@ -151,6 +151,18 @@ namespace Belay.World
         /// <summary>This teammate is inside a chamber, as far as we know.</summary>
         internal static bool InChamber(SteamId id) => others.TryGetValue(id, out Where w) && w.InChamber;
 
+        /// <summary>Where a teammate in a chamber comes back out (local space), if they're in one.</summary>
+        internal static bool ChamberExit(SteamId id, out Vector3 local)
+        {
+            local = default;
+            if (!others.TryGetValue(id, out Where w) || !w.InChamber)
+            {
+                return false;
+            }
+            local = WorldSpace.ToLocal(w.Exit);
+            return true;
+        }
+
         /// <summary>
         /// Puts the local player in the same map as this teammate: into their chamber (the same one of the
         /// loader's list), or back out to the main map. False while their chamber can't be made here yet (its

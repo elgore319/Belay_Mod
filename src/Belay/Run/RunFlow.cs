@@ -20,6 +20,8 @@ namespace Belay.Run
         /// walk a deep run one level per step (45 s only covered about 30 levels).
         /// </summary>
         private const float CatchUpWindow = 180f;
+        /// <summary>A player this far (meters) from where they spawned has been playing: not judged as a late join.</summary>
+        private const float PlayedOn = 15f;
         /// <summary>A player spawning more than this far (meters) below the highest living teammate joined late.</summary>
         private const float LateJoinHeight = 20f;
 
@@ -35,6 +37,9 @@ namespace Belay.Run
         private int pendingRunId;
         private bool wasInGame;
         private float spawnTime;
+        /// <summary>Where this player's run started on this PC (shared space).</summary>
+        private Vector3 spawnShared;
+        private bool spawnKnown;
         private bool catchingUp;
 
         /// <summary>This player just spawned into a run and it isn't known yet whether they joined late.</summary>
@@ -103,6 +108,7 @@ namespace Belay.Run
             if (inGame && !wasInGame)
             {
                 spawnTime = Time.unscaledTime;
+                spawnKnown = false;
                 catchingUp = !net.IsHost;
                 sizeLogged = false;
             }
@@ -250,6 +256,11 @@ namespace Belay.Run
             {
                 return;
             }
+            if (!spawnKnown)
+            {
+                spawnShared = WorldSpace.ToShared(player.transform.position);
+                spawnKnown = true;
+            }
 
             // Anyone alive on the main climb tells us where the run is. Wait for their state to arrive.
             RemotePlayer ahead = null;
@@ -270,6 +281,12 @@ namespace Belay.Run
                 return;
             }
             catchingUp = false;
+            if ((WorldSpace.ToShared(player.transform.position) - spawnShared).sqrMagnitude > PlayedOn * PlayedOn)
+            {
+                // Nobody was heard for a while after this player spawned, and they've climbed on since: where
+                // they are now is their own doing, not a late join. No teleport, no spectating.
+                return;
+            }
 
             Vector3 theirs = ahead.LocalPosition;
             float above = theirs.y - player.transform.position.y;

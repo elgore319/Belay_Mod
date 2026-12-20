@@ -21,7 +21,13 @@ namespace Belay.World
         /// <summary>At most this many levels kept past what the game would have destroyed.</summary>
         private const int MaxExtraLevels = 30;
 
-        /// <summary>The lowest living teammate in this map, local space, or null.</summary>
+        /// <summary>
+        /// A teammate silent this long (a load or network hitch) still has their levels kept: a destroyed level
+        /// can't come back. Same as the wait before the run is called over.
+        /// </summary>
+        private const float SilenceKept = 60f;
+
+        /// <summary>The lowest living teammate, local space, or null. One in a chamber counts where they'll come back out.</summary>
         internal static float? LowestTeammateY()
         {
             if (PlayerSync.Instance == null)
@@ -31,11 +37,19 @@ namespace Belay.World
             float? lowest = null;
             foreach (RemotePlayer remote in PlayerSync.Instance.Remotes.Values)
             {
-                if (remote == null || remote.Latest.Dead || !remote.Present || MapSync.InChamber(remote.SteamId))
+                if (remote == null || remote.Latest.Dead || Time.unscaledTime - remote.LastReceived > SilenceKept)
                 {
                     continue;
                 }
                 float y = remote.LocalPosition.y;
+                if (MapSync.InChamber(remote.SteamId))
+                {
+                    if (!MapSync.ChamberExit(remote.SteamId, out Vector3 exit))
+                    {
+                        continue;
+                    }
+                    y = exit.y;
+                }
                 if (!lowest.HasValue || y < lowest.Value)
                 {
                     lowest = y;
