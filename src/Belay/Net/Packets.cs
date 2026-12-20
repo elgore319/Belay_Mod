@@ -89,6 +89,7 @@ namespace Belay.Net
         BindingHunterHit = 175,
         LevelClaim = 177,
         LevelGrant = 178,
+        LeverSnap = 181,
         // 118 was TeamPause (removed); keep the number unused.
     }
 
