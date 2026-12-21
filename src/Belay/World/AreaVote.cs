@@ -56,7 +56,15 @@ namespace Belay.World
         /// <summary>This room holds the team until it votes to move on.</summary>
         internal static bool Holds(M_Level level)
         {
-            return level != null && InterludeGate.IsGatedRoom(level) && VoteTerminal.HasFor(level) && !HasPassed(level);
+            return level != null && InterludeGate.IsGatedRoom(level) && VoteTerminal.HasAreaVoteFor(level) && !HasPassed(level);
+        }
+
+        /// <summary>How this PC's player voted on leaving this room.</summary>
+        internal bool MyVote(M_Level level, out bool moveOn)
+        {
+            moveOn = false;
+            string id = RoomId(level);
+            return id != null && mine.TryGetValue(id, out moveOn);
         }
 
         internal void Cast(M_Level level, bool moveOn)
