@@ -9,6 +9,8 @@ namespace Belay.World
     public class VoteTerminalMarker : MonoBehaviour
     {
         public M_Level Level;
+        /// <summary>Placed by a shortcut in a level with no game terminal: only for shortcut votes.</summary>
+        public bool ByShortcut;
     }
 
     /// <summary>
@@ -17,7 +19,9 @@ namespace Belay.World
     /// the first pick starts the team vote and anyone can vote at their own copy (results and branch seeding in
     /// ShortcutSync). In an interlude or breakroom with a way on it's also placed for the area vote (AreaVote),
     /// asked first. The game's own terminals never start votes. With no clear spot it goes in the least blocked
-    /// one.
+    /// one. A level with a shortcut still to vote on and no game terminal of its own (the Habitation labs' ladders,
+    /// the Nest's lever skips) gets a vote terminal by the shortcut, copied from one seen earlier in the run, so
+    /// every shortcut can be voted on.
     /// </summary>
     public class VoteTerminal : MonoBehaviour
     {
@@ -60,6 +64,12 @@ namespace Belay.World
         internal static bool HasFor(M_Level level)
         {
             return level != null && placed.TryGetValue(level, out var m) && m != null;
+        }
+
+        /// <summary>This level's vote terminal can hold the area vote (it sits by the room's own terminal).</summary>
+        internal static bool HasAreaVoteFor(M_Level level)
+        {
+            return level != null && placed.TryGetValue(level, out var m) && m != null && !m.ByShortcut;
         }
 
         /// <summary>The level's own game terminal (never one of Belay's copies), or null.</summary>
@@ -132,6 +142,7 @@ namespace Belay.World
             {
                 runId = net.CurrentRun.RunId;
                 placed.Clear();
+                DropTemplate();
             }
             if (!ShortcutSync.Live || Time.unscaledTime < nextScan || WorldLoader.instance == null)
             {
@@ -163,7 +174,20 @@ namespace Belay.World
                     continue; // placing needs the level's colliders, so only levels that are loaded
                 }
                 OS_Computer_Interface anchor = GameTerminalIn(level);
-                if (anchor == null || !Wants(level))
+                if (anchor == null)
+                {
+                    List<UT_BranchGenerator> undecided = ShortcutGate.UndecidedIn(level);
+                    if (undecided.Count > 0)
+                    {
+                        PlaceStandalone(level, undecided);
+                    }
+                    continue;
+                }
+                if (template == null)
+                {
+                    CaptureTemplate(PropRoot(anchor, level), anchor);
+                }
+                if (!Wants(level))
                 {
                     continue;
                 }
@@ -214,6 +238,176 @@ namespace Belay.World
             public Quaternion Rotation;
             public Vector3 Shift; // how far the prop's footprint moves (rotation about the stand spot aside)
             public string What;
+        }
+
+        // ---------------------------------------------------------------- Vote terminals by a shortcut
+
+        /// <summary>An unused copy of a game terminal prop, kept switched off, to place where a level has none.</summary>
+        private static GameObject template;
+        private static GameObject templateHolder;
+        /// <summary>The prop's footprint and seat, relative to its root's position and rotation (scale left out).</summary>
+        private static Vector3 templateMin, templateMax, templateSeat;
+        /// <summary>Levels where no spot was found, so it isn't tried every scan.</summary>
+        private static readonly HashSet<M_Level> noSpot = new HashSet<M_Level>();
+
+        private static void DropTemplate()
+        {
+            if (templateHolder != null)
+            {
+                Destroy(templateHolder);
+            }
+            templateHolder = null;
+            template = null;
+            noSpot.Clear();
+        }
+
+        private static void CaptureTemplate(Transform root, OS_Computer_Interface anchor)
+        {
+            try
+            {
+                Bounds b = BoundsOf(root);
+                Quaternion inv = Quaternion.Inverse(root.rotation);
+                Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z);
+                    Vector3 local = inv * (corner - root.position);
+                    min = Vector3.Min(min, local);
+                    max = Vector3.Max(max, local);
+                }
+                Vector3 seat = anchor.playerPosition != null ? anchor.playerPosition.position : b.center + root.forward * 1f;
+                templateSeat = inv * (seat - root.position);
+                templateMin = min;
+                templateMax = max;
+                templateHolder = new GameObject("Crew_VoteTerminalTemplate");
+                templateHolder.SetActive(false);
+                DontDestroyOnLoad(templateHolder);
+                template = Instantiate(root.gameObject, templateHolder.transform);
+                template.name = root.name;
+                Plugin.Log.LogInfo($"Kept a copy of {root.name} to place vote terminals in levels without a terminal");
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't keep a terminal copy for vote terminals: " + e.Message);
+                DropTemplate();
+            }
+        }
+
+        private void PlaceStandalone(M_Level level, List<UT_BranchGenerator> shortcuts)
+        {
+            if (template == null || noSpot.Contains(level))
+            {
+                return;
+            }
+            // Next to where the shortcut is entered, else where players come into the level.
+            var centers = new List<Vector3>();
+            foreach (UT_BranchGenerator g in shortcuts)
+            {
+                if (g != null && g.GetComponentInParent<M_Level>() == level) centers.Add(g.transform.position);
+            }
+            try
+            {
+                centers.Add(level.spawnPosition != null ? level.GetSpawnPosition()
+                    : level.GetLevelEntrance() != null ? level.GetLevelEntrance().position + Vector3.up : level.transform.position);
+            }
+            catch
+            {
+                // no entrance: the shortcut spots will do
+            }
+            Vector3 seatFlat = Vector3.ProjectOnPlane(templateSeat, Vector3.up);
+            float seatYaw = seatFlat.sqrMagnitude > 0.001f ? Mathf.Atan2(seatFlat.x, seatFlat.z) * Mathf.Rad2Deg : 0f;
+            bool found = false;
+            Vector3 bestPos = Vector3.zero;
+            Quaternion bestRot = Quaternion.identity;
+            int bestHits = int.MaxValue;
+            foreach (Vector3 center in centers)
+            {
+                foreach (float r in new[] { 2f, 3f, 4.5f })
+                {
+                    for (int a = 0; a < 8; a++)
+                    {
+                        float ang = a * 45f;
+                        Vector3 dir = Quaternion.Euler(0f, ang, 0f) * Vector3.forward;
+                        Vector3 probe = center + dir * r;
+                        if (!Physics.Raycast(probe + Vector3.up * 1.5f, Vector3.down, out RaycastHit floor, 4f, ~0, QueryTriggerInteraction.Ignore))
+                        {
+                            continue;
+                        }
+                        if (Vector3.Angle(floor.normal, Vector3.up) > 20f || Counts(floor.collider, new HashSet<Collider>()) == false)
+                        {
+                            continue;
+                        }
+                        // Turn it so its seat faces back toward the center (players walk up to it from there).
+                        float face = Mathf.Atan2(-dir.x, -dir.z) * Mathf.Rad2Deg;
+                        Quaternion rot = Quaternion.Euler(0f, face - seatYaw, 0f);
+                        Vector3 pos = floor.point - Vector3.up * templateMin.y;
+                        int hits = StandaloneBlockers(pos, rot);
+                        if (hits < bestHits)
+                        {
+                            bestHits = hits;
+                            bestPos = pos;
+                            bestRot = rot;
+                            found = true;
+                        }
+                        if (hits == 0) break;
+                    }
+                    if (bestHits == 0) break;
+                }
+                if (bestHits == 0) break;
+            }
+            if (!found || bestHits > 2)
+            {
+                noSpot.Add(level);
+                Plugin.Log.LogWarning($"No spot for a vote terminal in {level.name} ({(found ? bestHits + " things in the way" : "no floor")}); its shortcut can be voted on at an earlier terminal");
+                return;
+            }
+            GameObject copy = Instantiate(template, bestPos, bestRot, level.transform);
+            copy.name = "Belay_VoteTerminal";
+            Vector3 mid = bestPos + bestRot * ((templateMin + templateMax) * 0.5f);
+            Vector3 size = templateMax - templateMin;
+            MakeStandOut(copy, new Bounds(mid, size), Vector3.zero);
+            var marker = copy.AddComponent<VoteTerminalMarker>();
+            marker.Level = level;
+            marker.ByShortcut = true;
+            foreach (OS_Computer_Interface t in copy.GetComponentsInChildren<OS_Computer_Interface>(true))
+            {
+                t.computerID = "";
+                t.desktopData = EmptyDisk();
+            }
+            placed[level] = marker;
+            Plugin.Log.LogInfo($"Placed a vote terminal by the shortcut in {level.name} at {bestPos}" + (bestHits > 0 ? $" (touching {bestHits} things: no clear spot)" : ""));
+        }
+
+        /// <summary>Solid things in the way of a copy at this spot: in its footprint, in its seat, or between seat and screen.</summary>
+        private static int StandaloneBlockers(Vector3 pos, Quaternion rot)
+        {
+            var hit = new HashSet<Collider>();
+            var none = new HashSet<Collider>();
+            Vector3 mid = pos + rot * ((templateMin + templateMax) * 0.5f);
+            Vector3 half = (templateMax - templateMin) * 0.5f;
+            half = new Vector3(half.x * 0.8f, Mathf.Max(0.1f, half.y - 0.25f), half.z * 0.8f);
+            foreach (Collider c in Physics.OverlapBox(mid + Vector3.up * 0.15f, half, rot, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Counts(c, none)) hit.Add(c);
+            }
+            Vector3 seat = pos + rot * templateSeat;
+            seat.y = pos.y + templateMin.y;
+            foreach (Collider c in Physics.OverlapCapsule(seat + Vector3.up * 0.4f, seat + Vector3.up * 1.4f, 0.3f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Counts(c, none)) hit.Add(c);
+            }
+            Vector3 eye = seat + Vector3.up * 1.5f;
+            Vector3 dir = mid + Vector3.up * 0.3f - eye;
+            foreach (RaycastHit h in Physics.SphereCastAll(eye, 0.15f, dir.normalized, Mathf.Max(0.01f, dir.magnitude - 0.3f), ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Counts(h.collider, none)) hit.Add(h.collider);
+            }
+            int n = hit.Count;
+            if (!Physics.Raycast(seat + Vector3.up * 0.5f, Vector3.down, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                n++; // nowhere to stand
+            }
+            return n;
         }
 
         private void Place(M_Level level, OS_Computer_Interface anchor)
@@ -380,7 +574,10 @@ namespace Belay.World
             M_Level room = marker != null ? marker.Level : ShortcutSync.LevelOf(os);
             if (AreaVote.Holds(room))
             {
-                Show(os, "TEAM VOTE\n\nMove on to the next area?",
+                string mine = AreaVote.Instance != null && AreaVote.Instance.MyVote(room, out bool moveOn)
+                    ? $"\nYour vote: {(moveOn ? "MOVE ON" : "NOT YET")}. Pick again to change it."
+                    : "";
+                Show(os, "TEAM VOTE\n\nMove on to the next area?" + mine,
                     "Move on", () => { AreaVote.Instance?.Cast(room, true); AskShortcuts(os, room); },
                     "Not yet", () => { AreaVote.Instance?.Cast(room, false); AskShortcuts(os, room); });
                 yield break;
@@ -430,12 +627,28 @@ namespace Belay.World
             }
             if (index >= ids.Count)
             {
-                Show(os, "SHORTCUT VOTE\n\nVote sent.", "OK", null, null, null);
+                var sb = new System.Text.StringBuilder("SHORTCUT VOTE\n\nVote sent. Your votes:\n");
+                foreach (string voted in ids)
+                {
+                    if (ShortcutSync.IsDecided(voted, out bool taken))
+                    {
+                        sb.Append($"{ShortcutSync.DisplayName(voted).ToUpperInvariant()}: team takes the {(taken ? "shortcut" : "normal path")}\n");
+                    }
+                    else if (ShortcutSync.MyVote(voted, out bool myPick))
+                    {
+                        sb.Append($"{ShortcutSync.DisplayName(voted).ToUpperInvariant()}: {(myPick ? "shortcut" : "normal path")}\n");
+                    }
+                }
+                sb.Append("Sit down again to change a vote.");
+                Show(os, sb.ToString(), "OK", null, null, null);
                 return;
             }
             string id = ids[index];
             string which = ids.Count > 1 ? $"Shortcut {index + 1} of {ids.Count} ahead." : "There's a shortcut ahead.";
-            Show(os, $"SHORTCUT VOTE\n\n{which}\nShortcut: {ShortcutSync.DisplayName(id).ToUpperInvariant()}\nWhich way should the team go?",
+            string mine = ShortcutSync.MyVote(id, out bool shortcut)
+                ? $"Your vote: {(shortcut ? "SHORTCUT" : "NORMAL PATH")}. Pick again to change it."
+                : "You haven't voted on this one yet.";
+            Show(os, $"SHORTCUT VOTE\n\n{which}\nShortcut: {ShortcutSync.DisplayName(id).ToUpperInvariant()}\n{mine}\nWhich way should the team go?",
                 "Shortcut", () => { ShortcutSync.Instance?.CastVote(id, true); Ask(os, ids, index + 1); },
                 "Normal path", () => { ShortcutSync.Instance?.CastVote(id, false); Ask(os, ids, index + 1); });
         }
