@@ -1,7 +1,7 @@
-## Crew 0.9.7
+## Crew 0.9.8
 
-No protocol change: 0.9.6 and 0.9.7 can play together, but update to see teammates properly.
+**Protocol change (belay-48):** everyone in a lobby needs 0.9.8.
 
-- **Teammates are no longer pitch black.** Since the game's winter update, every outfit we draw ourselves (the climber, coats and lore looks), the hand skins, the team rope and item models showed up completely black in the game's dark levels. They glow with their own colors again. The radiation suit, zombie and Soach looks use the game's own shaders and weren't affected.
-- **Bigger heads.** Teammates' heads are drawn larger on a slightly shorter neck, so necks no longer look stretched.
-- **Teammates' eyes line up with their camera.** Teammates were drawn a little too tall, so their view seemed to come from their chest. They're about 13% shorter now, with their eyes where the camera is. Game-model looks shrink to match.
+- **Teammates hold items the right way round.** Hammers (every kind) were often held head down, because the mod guessed which end was heavy from a box around the model. It now reads each item's real shape. Also fixed: spears point up, the flashlight's lamp faces forward, the crossbow and cryogun are full size and held like guns, the entity scanner is carried by its handle, scissors are held by the loops, the pill bottle and milk stand upright, and the EVA glove is worn over the hand.
+- **Shortcuts stay shut until the team votes for them.** Before, a shortcut nobody had voted on could be opened by one player walking in, pulling a lever or using a fissure. Now every undecided shortcut is held shut on every PC until the team picks it. Levels with a shortcut but no terminal get a vote terminal next to it, and terminals show your vote and let you change it.
+- **Less lag in the Nest.** Flying enemies copied from the host (myzonts, bloodbugs, drones) no longer fight the sync every physics step on other players' PCs, which caused stutter and thousands of log warnings.
