@@ -234,6 +234,9 @@ namespace Belay.World
 
         private static bool Active => NetSession.InLobbyRun;
 
+        /// <summary>How far under a freshly spawned teammate the mass is held until it's known whether they joined late (meters).</summary>
+        private const float FreshSpawnClearance = 15f;
+
         private static void PinToHost(DEN_DeathFloor goo)
         {
             float? target = GooSync.Instance.ClientTargetHeight();
@@ -242,6 +245,14 @@ namespace Belay.World
                 Transform t = ((Component)goo).transform;
                 Vector3 pos = t.position;
                 pos.y = target.Value;
+                // A teammate who just joined mid-run spawns at the bottom, under the mass. For the moment until their
+                // teammates' positions arrive, keep it under them so the late join is handled as one (spectate until
+                // revived) and not as a death in the mass. Their own mass copy only; the real one is the host's.
+                ENT_Player me = ENT_Player.playerObject;
+                if (me != null && Run.RunFlow.Instance != null && Run.RunFlow.Instance.CatchingUp)
+                {
+                    pos.y = Mathf.Min(pos.y, me.transform.position.y - FreshSpawnClearance);
+                }
                 t.position = pos;
             }
         }

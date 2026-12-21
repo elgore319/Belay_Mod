@@ -149,6 +149,7 @@ namespace Belay.Dev
             GUILayout.EndHorizontal();
 
             DrawTeammates(player);
+            DrawVoteTerminals(player);
 
             GUILayout.Space(4);
             GUILayout.Label("Levels on this path (top is highest)");
@@ -176,6 +177,28 @@ namespace Belay.Dev
             if (lastAction.Length > 0)
             {
                 GUILayout.Label(lastAction);
+            }
+        }
+
+        private static void DrawVoteTerminals(ENT_Player player)
+        {
+            List<(M_Level level, Vector3 seat)> terminals = World.VoteTerminal.AllPlaced();
+            if (terminals.Count == 0)
+            {
+                return;
+            }
+            GUILayout.Space(4);
+            GUILayout.Label("Vote terminals (placed in loaded levels)");
+            foreach ((M_Level level, Vector3 seat) in terminals)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(LevelName(level));
+                if (GUILayout.Button("Go", GUILayout.Width(50)))
+                {
+                    // The seat is a spot on the floor; the player's position is the middle of its capsule.
+                    Teleport(player, seat + Vector3.up * (Players.Avatar.ClimberAvatar.FeetDrop + 0.1f), "At the vote terminal in " + LevelName(level));
+                }
+                GUILayout.EndHorizontal();
             }
         }
 
@@ -369,7 +392,7 @@ namespace Belay.Dev
             }
             try
             {
-                window = GUILayout.Window(0x8E1D3, window, DrawWindow, "NOT ALONE DEV");
+                window = GUILayout.Window(0x8E1D3, window, DrawWindow, "CREW DEV");
             }
             finally
             {

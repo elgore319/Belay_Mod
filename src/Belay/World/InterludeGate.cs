@@ -55,14 +55,16 @@ namespace Belay.World
         /// <summary>Living teammates (not counting you) who aren't inside this level yet.</summary>
         internal static List<string> Missing(M_Level level)
         {
-            return Missing(p => Inside(level, p));
+            return Missing(p => Inside(level, p), level);
         }
 
         /// <summary>
         /// Living teammates (not you) who aren't where <paramref name="there"/> says. Bots never hold things up;
-        /// they're brought along.
+        /// they're brought along. With <paramref name="gate"/>, teammates who already went on past that level
+        /// don't count either: they came through before this PC's player got here, and waiting for them would
+        /// hold the way shut forever.
         /// </summary>
-        internal static List<string> Missing(System.Func<Vector3, bool> there)
+        internal static List<string> Missing(System.Func<Vector3, bool> there, M_Level gate = null)
         {
             var missing = new List<string>();
             foreach (RemotePlayer remote in PlayerSync.Instance.Remotes.Values)
@@ -79,7 +81,7 @@ namespace Belay.World
                     }
                     continue;
                 }
-                if (!there(remote.LocalPosition))
+                if (!there(remote.LocalPosition) && !LevelKeep.GoneOn(gate, remote, p => Inside(gate, p)))
                 {
                     missing.Add(remote.DisplayName);
                 }
@@ -160,7 +162,10 @@ namespace Belay.World
             kinds[key] = kind;
             // Only controls that carry the team on wait for the area vote. A lockdown sealing the hatch behind
             // (Silo to Pipeworks) just waits for everyone in the room.
-            if (kind == GateKind.Elevator || kind == GateKind.Gathered)
+            // The Abyss interlude's tram (Interior to Exterior, same level) and the Hadal diver lever (decided by its
+            // shortcut vote) aren't moving on to a new area: holding them for the area vote left the tram button dead.
+            bool inArea = all.Contains("tram") || all.Contains("hadal");
+            if ((kind == GateKind.Elevator || kind == GateKind.Gathered) && !inArea)
             {
                 wayOn.Add(key);
             }
@@ -219,6 +224,16 @@ namespace Belay.World
         private static UnityEngine.Events.UnityEventBase[] EventsOf(Component control)
         {
             if (control is CL_Button b) return new UnityEngine.Events.UnityEventBase[] { b.activeEvent };
+            if (control is CL_HoldLever lever && lever.snapPoints != null)
+            {
+                // A lever's real work is in its snap points (the Hadal diver's summon lever has none elsewhere).
+                var list = new List<UnityEngine.Events.UnityEventBase> { lever.activeEvent, lever.stopEvent, lever.finishEvent, lever.failEvent };
+                foreach (CL_HoldLever.SnapPoint sp in lever.snapPoints)
+                {
+                    if (sp != null) { list.Add(sp.onEntered); list.Add(sp.onExited); }
+                }
+                return list.ToArray();
+            }
             if (control is CL_HoldButton h) return new UnityEngine.Events.UnityEventBase[] { h.activeEvent, h.stopEvent, h.finishEvent, h.failEvent };
             return new UnityEngine.Events.UnityEventBase[0];
         }
@@ -252,7 +267,7 @@ namespace Belay.World
             {
                 return false;
             }
-            M_Level level = control.GetComponentInParent<M_Level>();
+            M_Level level = DiverLink.LevelOf(control);
             if (!IsGatedRoom(level) && !(control is CL_Button || control is CL_HoldButton ? IsGatheringControl(control, level) : false))
             {
                 return false;
@@ -270,8 +285,8 @@ namespace Belay.World
             float reach = kind == GateKind.Elevator ? ElevatorReach : GatherReach;
             // A teammate who went on further up isn't held up by the room, and doesn't hold it up either.
             List<string> missing = kind == GateKind.Room
-                ? Missing(p => Inside(level, p) || Above(level, p))
-                : Missing(p => (p - at).sqrMagnitude <= reach * reach);
+                ? Missing(p => Inside(level, p) || Above(level, p), level)
+                : Missing(p => (p - at).sqrMagnitude <= reach * reach, level);
             if (missing.Count == 0)
             {
                 return false;

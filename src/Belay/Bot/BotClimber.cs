@@ -22,7 +22,7 @@ namespace Belay.Bot
     /// </summary>
     public class BotClimber
     {
-        private const float Radius = RemoteBody.Radius;
+        private static float Radius => RemoteBody.Radius;
         private static float HalfHeight => RemoteBody.Height * 0.5f;
         private const float Skin = 0.03f;
         private const float Gravity = 16f;

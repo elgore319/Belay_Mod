@@ -22,7 +22,7 @@ namespace Belay.Net
     public class NetSession : MonoBehaviour
     {
         public const int MaxPlayers = 8;
-        public const string ProtocolVersion = "belay-43";
+        public const string ProtocolVersion = "belay-47";
 
         // Lobby data keys
         public const string KeyTag = "belay";
@@ -442,7 +442,7 @@ namespace Belay.Net
             string hostVersion = lobby.GetData(KeyModVersion);
             if (lobby.GetData(KeyVersion) != ProtocolVersion)
             {
-                Status = "Version mismatch: host runs " + (string.IsNullOrEmpty(hostVersion) ? lobby.GetData(KeyVersion) : "Not Alone " + hostVersion);
+                Status = "Version mismatch: host runs " + (string.IsNullOrEmpty(hostVersion) ? lobby.GetData(KeyVersion) : "Crew " + hostVersion);
                 lobby.Leave();
                 WarnVersion(hostVersion, "the host", joined: false);
                 return;
@@ -471,12 +471,12 @@ namespace Belay.Net
         private void WarnVersion(string theirs, string who, bool joined)
         {
             bool theyAreNewer = !string.IsNullOrEmpty(theirs) && UI.Updater.Compare(theirs, Plugin.Version) > 0;
-            string them = string.IsNullOrEmpty(theirs) ? "an older version of Not Alone" : "Not Alone " + theirs;
+            string them = string.IsNullOrEmpty(theirs) ? "an older version of Crew" : "Crew " + theirs;
             string head = joined ? "Version mismatch: " : "Can't join: ";
             string fix = theyAreNewer
                 ? "Updating, then restart."
                 : char.ToUpperInvariant(who[0]) + who.Substring(1) + " needs to restart to update.";
-            Plugin.Log.LogWarning($"Not Alone version mismatch: {who} has {them}, you have {Plugin.Version}");
+            Plugin.Log.LogWarning($"Crew version mismatch: {who} has {them}, you have {Plugin.Version}");
             Run.RunFlow.Instance?.ShowNotice($"{head}{who} has {them}, you have {Plugin.Version}. {fix}", 12f);
             if (theyAreNewer && Plugin.AutoUpdate.Value)
             {
@@ -547,9 +547,9 @@ namespace Belay.Net
         }
 
         /// <summary>Packets a client sends that the host passes on to every other client.</summary>
-        private static readonly HashSet<PacketType> RelayedByHost = new HashSet<PacketType> { PacketType.DoorOpen, PacketType.ButtonPress, PacketType.HoldInteract, PacketType.LeverAngle, PacketType.HandTouch, PacketType.ItemDrop, PacketType.DoorRequestClose, PacketType.RopePull, PacketType.ZoneEntered, PacketType.Knockback, PacketType.PropKill, PacketType.EnemyHurt, PacketType.EnemyKilled, PacketType.EnemyHit, PacketType.HandholdBroke, PacketType.PropShattered, PacketType.ItemInserted, PacketType.ProjectileFired, PacketType.PlayerGrabbed, PacketType.SpawnerFired, PacketType.PlayerAction, PacketType.PlayerDied, PacketType.RunWon, PacketType.ObjectPlaced, PacketType.ObjectHammered, PacketType.ObjectBroken, PacketType.ItemSettled, PacketType.HarpoonRope, PacketType.WaveSpawned, PacketType.TickSackBurst, PacketType.Blast, PacketType.LevelPulse, PacketType.GantryDrones, PacketType.SeatTaken, PacketType.TeamDiskSave, PacketType.LevelDamaged, PacketType.LevelList, PacketType.RunFlagSet, PacketType.MotherEnraged };
+        private static readonly HashSet<PacketType> RelayedByHost = new HashSet<PacketType> { PacketType.DoorOpen, PacketType.ButtonPress, PacketType.HoldInteract, PacketType.LeverAngle, PacketType.HandTouch, PacketType.ItemDrop, PacketType.DoorRequestClose, PacketType.RopePull, PacketType.ZoneEntered, PacketType.Knockback, PacketType.PropKill, PacketType.EnemyHurt, PacketType.EnemyKilled, PacketType.EnemyHit, PacketType.HandholdBroke, PacketType.PropShattered, PacketType.ItemInserted, PacketType.ProjectileFired, PacketType.PlayerGrabbed, PacketType.SpawnerFired, PacketType.PlayerAction, PacketType.PlayerDied, PacketType.RunWon, PacketType.ObjectPlaced, PacketType.ObjectHammered, PacketType.ObjectBroken, PacketType.ItemSettled, PacketType.HarpoonRope, PacketType.WaveSpawned, PacketType.TickSackBurst, PacketType.Blast, PacketType.LevelPulse, PacketType.GantryDrones, PacketType.SeatTaken, PacketType.TeamDiskSave, PacketType.LevelDamaged, PacketType.RunFlagSet, PacketType.MotherEnraged, PacketType.BindingHunterHit };
         /// <summary>Frequent state the host passes on without delivery guarantees (a newer copy follows soon).</summary>
-        private static readonly HashSet<PacketType> RelayedUnreliable = new HashSet<PacketType> { PacketType.PropState, PacketType.EnemyStates, PacketType.EnemyShot, PacketType.ItemSound, PacketType.HeldLight, PacketType.LadderNightmare, PacketType.ItemEffect, PacketType.HeldEffects };
+        private static readonly HashSet<PacketType> RelayedUnreliable = new HashSet<PacketType> { PacketType.PropState, PacketType.EnemyStates, PacketType.EnemyShot, PacketType.ItemSound, PacketType.HeldLight, PacketType.LadderNightmare, PacketType.ItemEffect, PacketType.HeldEffects, PacketType.BindingHunters };
 
         private readonly Dictionary<PacketType, Action<SteamId, BinaryReader>> handlers =
             new Dictionary<PacketType, Action<SteamId, BinaryReader>>();

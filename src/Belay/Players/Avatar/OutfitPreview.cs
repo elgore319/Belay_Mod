@@ -57,7 +57,38 @@ namespace Belay.Players.Avatar
             RenderSettings.fog = false;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.42f, 0.42f, 0.46f);
+            // The game's own shaders (creatures, the Soach) don't use Unity's fog: they read the game's fog and
+            // its "corruption below this height" globals, and the preview stands 4 km under the world, so those
+            // models came out as a flat dark-blue shape. Clear them for this camera only.
+            savedGameFog = Shader.GetGlobalVector(FogId);
+            savedGameFogMult = Shader.GetGlobalFloat(FogMultId);
+            savedNoFog = Shader.GetGlobalFloat(NoFogId);
+            savedCorrupt = Shader.GetGlobalFloat(CorruptHeightId);
+            Shader.SetGlobalVector(FogId, Vector4.zero);
+            Shader.SetGlobalFloat(FogMultId, 0f);
+            Shader.SetGlobalFloat(NoFogId, 1f);
+            Shader.SetGlobalFloat(CorruptHeightId, -100000f);
+            // They're also lit only by the game's own light list, and there are no lights 4 km under the world:
+            // draw them the way the game's fullbright mode does.
+            savedWorldBright = Shader.GetGlobalFloat(WorldBrightId);
+            savedEntityBright = Shader.GetGlobalFloat(EntityBrightId);
+            savedFullBright = Shader.GetGlobalFloat(FullBrightId);
+            Shader.SetGlobalFloat(WorldBrightId, 2f);
+            Shader.SetGlobalFloat(EntityBrightId, 1f);
+            Shader.SetGlobalFloat(FullBrightId, 1f);
         }
+
+        private static readonly int WorldBrightId = Shader.PropertyToID("_WORLDBRIGHT");
+        private static readonly int EntityBrightId = Shader.PropertyToID("_ENTITYBRIGHT");
+        private static readonly int FullBrightId = Shader.PropertyToID("_FULLBRIGHT");
+        private float savedWorldBright, savedEntityBright, savedFullBright;
+
+        private static readonly int FogId = Shader.PropertyToID("_FOG");
+        private static readonly int FogMultId = Shader.PropertyToID("_FOGMULT");
+        private static readonly int NoFogId = Shader.PropertyToID("_NOFOG");
+        private static readonly int CorruptHeightId = Shader.PropertyToID("_CORRUPTHEIGHT");
+        private Vector4 savedGameFog;
+        private float savedGameFogMult, savedNoFog, savedCorrupt;
 
         private void AfterRender(Camera c)
         {
@@ -68,6 +99,13 @@ namespace Belay.Players.Avatar
             RenderSettings.fog = savedFog;
             RenderSettings.ambientMode = savedAmbientMode;
             RenderSettings.ambientLight = savedAmbient;
+            Shader.SetGlobalVector(FogId, savedGameFog);
+            Shader.SetGlobalFloat(FogMultId, savedGameFogMult);
+            Shader.SetGlobalFloat(NoFogId, savedNoFog);
+            Shader.SetGlobalFloat(CorruptHeightId, savedCorrupt);
+            Shader.SetGlobalFloat(WorldBrightId, savedWorldBright);
+            Shader.SetGlobalFloat(EntityBrightId, savedEntityBright);
+            Shader.SetGlobalFloat(FullBrightId, savedFullBright);
         }
 
         private void Update()
@@ -190,8 +228,10 @@ namespace Belay.Players.Avatar
             }
             var camObject = new GameObject("Camera");
             camObject.transform.SetParent(stage.transform, false);
-            camObject.transform.position = Spot + new Vector3(0f, 1.0f, 3.3f);
-            camObject.transform.LookAt(Spot + Vector3.up * 0.82f);
+            // Framed for the climber at the game's player scale.
+            float size = PlayerSize.Scale;
+            camObject.transform.position = Spot + new Vector3(0f, 1.0f, 3.3f) * size;
+            camObject.transform.LookAt(Spot + Vector3.up * (0.82f * size));
             cam = camObject.AddComponent<Camera>();
             cam.cullingMask = 1 << Layer;
             cam.clearFlags = CameraClearFlags.SolidColor;

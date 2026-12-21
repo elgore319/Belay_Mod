@@ -1399,6 +1399,22 @@ namespace Belay.Bot
                     UseShellExecute = false,
                     WorkingDirectory = System.IO.Path.GetDirectoryName(exe),
                 };
+                // Doorstop marks this game with DOORSTOP_* variables so it doesn't load BepInEx twice, and a
+                // child process inherits them, so the copy would start without BepInEx (and without Belay) and
+                // sit on the main menu. Clear them so the copy loads mods like a normal launch.
+                var inherited = new List<string>();
+                foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())
+                {
+                    string key = entry.Key as string;
+                    if (key != null && key.StartsWith("DOORSTOP_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        inherited.Add(key);
+                    }
+                }
+                foreach (string key in inherited)
+                {
+                    start.EnvironmentVariables.Remove(key);
+                }
                 System.Diagnostics.Process.Start(start);
                 testClientLaunched = Time.unscaledTime;
                 Plugin.Log.LogInfo("Started a Belay test client: " + exe);
@@ -1448,7 +1464,7 @@ namespace Belay.Bot
             }
 
             GUILayout.BeginVertical(GUI.skin.box);
-            GUILayout.Label("<b>Test client (real second player)</b>");
+            GUILayout.Label("TEST CLIENT (REAL SECOND PLAYER)");
             GUILayout.Label("Opens a second copy of the game in a window. It joins this lobby as a real player with its "
                 + "own world, so anything that looks different in that window is a desync. It flies along your path "
                 + "by itself (" + Plugin.TestClientAutopilotKey.Value + " in that window to play it yourself) and never "
@@ -1471,7 +1487,7 @@ namespace Belay.Bot
             }
             GUILayout.EndVertical();
             GUILayout.Space(6);
-            GUILayout.Label("<b>Simple bots (inside this game)</b>");
+            GUILayout.Label("SIMPLE BOTS (INSIDE THIS GAME)");
             int real = 0;
             foreach (Friend _ in net.Members)
             {

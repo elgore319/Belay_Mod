@@ -1,5 +1,7 @@
-## Not Alone 0.8.47
+## Crew 0.9.7
 
-No protocol change: 0.8.47 plays with 0.8.46. Everyone who isn't hosting should update to get the fix.
+No protocol change: 0.9.6 and 0.9.7 can play together, but update to see teammates properly.
 
-- **No more invisible wall on the stress test gantry drone.** If you weren't the host, your game still flew its own copy of the big drone in the middle of the Core stress test rooms, then snapped it back to where the host's drone was. The drone you could see wasn't where its body really was, so climbing its side (to get at the power cells) got you shoved down by something invisible. Now the drone only moves where the host's drone is.
+- **Teammates are no longer pitch black.** Since the game's winter update, every outfit we draw ourselves (the climber, coats and lore looks), the hand skins, the team rope and item models showed up completely black in the game's dark levels. They glow with their own colors again. The radiation suit, zombie and Soach looks use the game's own shaders and weren't affected.
+- **Bigger heads.** Teammates' heads are drawn larger on a slightly shorter neck, so necks no longer look stretched.
+- **Teammates' eyes line up with their camera.** Teammates were drawn a little too tall, so their view seemed to come from their chest. They're about 13% shorter now, with their eyes where the camera is. Game-model looks shrink to match.

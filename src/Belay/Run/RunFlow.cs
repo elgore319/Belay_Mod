@@ -9,15 +9,19 @@ namespace Belay.Run
 {
     /// <summary>
     /// Keeps the lobby in one run: the host's gamemode, settings and a fresh seed go into lobby data, clients load
-    /// in on their own (late joiners too) and are carried up to the host.
+    /// in on their own; late joiners spectate until a teammate revives them.
     /// </summary>
     public class RunFlow : MonoBehaviour
     {
-        /// <summary>How far below the host (meters) a freshly spawned player has to be to get carried up.</summary>
+        /// <summary>A freshly spawned player further than this (meters) from the team joined late.</summary>
         private const float CatchUpDistance = 60f;
-        /// <summary>Catch-up only happens this soon after spawning, so it can't be used as a teleport later.</summary>
-        private const float CatchUpWindow = 45f;
-        private const float CatchUpStepInterval = 1.5f;
+        /// <summary>
+        /// Catch-up only happens this soon after spawning, so it can't be used as a teleport later. Long enough to
+        /// walk a deep run one level per step (45 s only covered about 30 levels).
+        /// </summary>
+        private const float CatchUpWindow = 180f;
+        /// <summary>A player spawning more than this far (meters) below the highest living teammate joined late.</summary>
+        private const float LateJoinHeight = 20f;
 
         public static RunFlow Instance { get; private set; }
 
@@ -32,7 +36,26 @@ namespace Belay.Run
         private bool wasInGame;
         private float spawnTime;
         private bool catchingUp;
+
+        /// <summary>This player just spawned into a run and it isn't known yet whether they joined late.</summary>
+        public bool CatchingUp => catchingUp;
         private float nextCatchUpStep;
+        private bool sizeLogged;
+
+        /// <summary>The local player's real size, to check teammates' bodies against (they're drawn for a 1.5 m capsule).</summary>
+        private static void LogPlayerSize()
+        {
+            ENT_Player player = ENT_Player.playerObject;
+            CharacterController cc = player != null ? player.GetComponent<CharacterController>() : null;
+            if (player == null || cc == null)
+            {
+                return;
+            }
+            float scale = player.transform.lossyScale.y;
+            float feet = (cc.height * 0.5f - cc.center.y) * scale;
+            float eye = player.cam != null ? player.cam.transform.position.y - player.transform.position.y : float.NaN;
+            Plugin.Log.LogInfo($"[Size] player scale {scale:F2}, capsule {cc.height:F2} m (center {cc.center.y:F2}), feet {feet:F2} m below the transform, eye {eye:F2} m above it");
+        }
 
         private void Awake()
         {
@@ -81,6 +104,12 @@ namespace Belay.Run
             {
                 spawnTime = Time.unscaledTime;
                 catchingUp = !net.IsHost;
+                sizeLogged = false;
+            }
+            if (inGame && !sizeLogged && Time.unscaledTime - spawnTime > 3f)
+            {
+                sizeLogged = true;
+                LogPlayerSize();
             }
             wasInGame = inGame;
 
@@ -111,6 +140,11 @@ namespace Belay.Run
                         settings.Add(setting.id);
                     }
                 }
+            }
+            string daily = Patches.DailySync.HostCode(mode);
+            if (daily != null)
+            {
+                settings.Add(daily);
             }
             string profile = HostProfile.CaptureTeam(mode);
             RunInfo run = NetSession.Instance.StartRun(mode.gamemodeName, settings);
@@ -143,7 +177,17 @@ namespace Belay.Run
             {
                 return;
             }
-            M_Gamemode mode = CL_AssetManager.GetGamemodeAsset(run.Gamemode);
+            M_Gamemode mode;
+            try
+            {
+                mode = CL_AssetManager.GetGamemodeAsset(run.Gamemode);
+            }
+            catch (System.NullReferenceException)
+            {
+                // The game's asset databases aren't loaded yet (a teammate who just started the game and joined
+                // straight into a run): try again next frame instead of throwing every frame.
+                return;
+            }
             if (mode == null)
             {
                 ShowNotice("Can't follow the host: gamemode '" + run.Gamemode + "' not found", 8f);
@@ -184,8 +228,10 @@ namespace Belay.Run
         }
 
         /// <summary>
-        /// A player spawning far below the host is moved up level by level (generating on the way), then placed
-        /// next to the host.
+        /// Decides, once per spawn, whether this player joined a run already underway. A late joiner would spawn at
+        /// the bottom of the tower, under the mass, so they go straight to spectating and wait for a teammate to
+        /// revive them, like anyone who died. Someone spawning with the team (a fresh run) is only nudged next to
+        /// the host if they ended up a little apart.
         /// </summary>
         private void CatchUpToHost()
         {
@@ -198,37 +244,48 @@ namespace Belay.Run
             {
                 return;
             }
-            NetSession net = NetSession.Instance;
-            if (!PlayerSync.Instance.Remotes.TryGetValue(net.HostId, out RemotePlayer host) || host == null
-                || Time.unscaledTime - host.LastReceived > 2f || host.Latest.Dead)
-            {
-                return;
-            }
-
-            if (World.MapSync.LocalInChamber || !World.MapSync.SameMap(net.HostId))
-            {
-                // One of us is in a separate room (the shop, an artifact room): its spot means nothing in the other map.
-                return;
-            }
+            nextCatchUpStep = Time.unscaledTime + 0.25f;
             ENT_Player player = ENT_Player.playerObject;
-            Vector3 hostPos = host.LocalPosition;
-            float below = hostPos.y - player.transform.position.y;
-            nextCatchUpStep = Time.unscaledTime + CatchUpStepInterval;
-            player.AddIgnoreFallDamageTime(CatchUpStepInterval + 1f);
-
-            if (below > CatchUpDistance)
+            if (player == null || World.MapSync.LocalInChamber)
             {
-                // Walking the tower one level at a time makes WorldLoader generate everything in between.
-                WorldLoader.instance.TeleportPlayerToNextLevel(new string[0]);
                 return;
             }
-            if (below > 8f || Vector3.Distance(hostPos, player.transform.position) > CatchUpDistance)
+
+            // Anyone alive on the main climb tells us where the run is. Wait for their state to arrive.
+            RemotePlayer ahead = null;
+            foreach (RemotePlayer remote in PlayerSync.Instance.Remotes.Values)
             {
-                player.Teleport(hostPos + Vector3.up * 0.5f);
-                player.ResetFallingHeight();
-                ShowNotice("Caught up to " + host.DisplayName);
+                if (remote == null || remote.Latest.Dead || Time.unscaledTime - remote.LastReceived > 2f
+                    || !World.MapSync.SameMap(remote.SteamId))
+                {
+                    continue;
+                }
+                if (ahead == null || remote.LocalPosition.y > ahead.LocalPosition.y)
+                {
+                    ahead = remote;
+                }
+            }
+            if (ahead == null)
+            {
+                return;
             }
             catchingUp = false;
+
+            Vector3 theirs = ahead.LocalPosition;
+            float above = theirs.y - player.transform.position.y;
+            if (above > LateJoinHeight || Vector3.Distance(theirs, player.transform.position) > CatchUpDistance)
+            {
+                Plugin.Log.LogInfo($"Joined mid-run ({above:F0} m below {ahead.DisplayName}); spectating until revived");
+                player.Kill(Revive.ReviveSystem.LateJoinDeath);
+                return;
+            }
+            if (above > 8f)
+            {
+                player.AddIgnoreFallDamageTime(2f);
+                player.Teleport(theirs + Vector3.up * 0.5f);
+                player.ResetFallingHeight();
+                ShowNotice("Caught up to " + ahead.DisplayName);
+            }
         }
     }
 

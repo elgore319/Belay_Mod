@@ -53,7 +53,7 @@ namespace Belay.World
             }
         }
 
-        internal static bool Tracked(GameEntity e) => e is AIGameEntity && !(e is DEN_Roach);
+        internal static bool Tracked(GameEntity e) => e is AIGameEntity && !(e is DEN_Roach) && !BindingHunter.Is(e);
 
         internal static string KindOf(GameEntity e) => e.name.Replace("(Clone)", "").Trim();
 
@@ -294,8 +294,16 @@ namespace Belay.World
             }
         }
 
+        /// <summary>Kill type sent when a thief hopper grabbed a teammate: it's in their inventory now, so it just goes.</summary>
+        internal const string ThiefTook = "belay-thief";
+
         private static void KillHere(AIGameEntity enemy, string type)
         {
+            if (type == ThiefTook)
+            {
+                enemy.gameObject.SetActive(false);
+                return;
+            }
             Applying = true;
             try
             {
@@ -451,6 +459,32 @@ namespace Belay.World
                 {
                     Plugin.Log.LogWarning($"Enemy death not shared ({__instance.name}): {e.Message}");
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The winter update's thief hopper jumps on a player and turns into an item in their inventory. Every PC has
+    /// its own copy, so the others kept a live thief that could grab them too. When it grabs you, it's gone for
+    /// everyone else.
+    /// </summary>
+    [HarmonyPatch(typeof(DEN_Hopper_Thief), nameof(DEN_Hopper_Thief.Attach))]
+    internal static class ThiefHopperPatch
+    {
+        [HarmonyPostfix]
+        private static void Postfix(DEN_Hopper_Thief __instance, GameEntity gameEntity)
+        {
+            if (!EnemySync.Live || gameEntity == null || gameEntity != ENT_Player.playerObject)
+            {
+                return;
+            }
+            try
+            {
+                EnemySync.Instance.OnLocalKill(__instance, EnemySync.ThiefTook);
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Thief hopper grab not shared: " + e.Message);
             }
         }
     }

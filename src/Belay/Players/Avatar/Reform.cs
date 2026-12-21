@@ -483,8 +483,8 @@ namespace Belay.Players.Avatar
                         k.Torus(new Vector3(0, y, 0.0f), new Vector3(0, 1f, -0.25f), r, 0.011f, 10, 4);
                     }
                     // Collarbones out to the shoulders.
-                    k.Tube(new Vector3(-AvatarDesign.ShoulderWidth, AvatarDesign.ShoulderHeight, 0), new Vector3(0, 0.52f, 0.02f), 0.015f, 0.013f, 5);
-                    k.Tube(new Vector3(AvatarDesign.ShoulderWidth, AvatarDesign.ShoulderHeight, 0), new Vector3(0, 0.52f, 0.02f), 0.015f, 0.013f, 5);
+                    k.Tube(new Vector3(-AvatarDesign.ShoulderWidth, AvatarDesign.ShoulderHeight, 0), new Vector3(0, 0.52f * AvatarDesign.TorsoStretch, 0.02f), 0.015f, 0.013f, 5);
+                    k.Tube(new Vector3(AvatarDesign.ShoulderWidth, AvatarDesign.ShoulderHeight, 0), new Vector3(0, 0.52f * AvatarDesign.TorsoStretch, 0.02f), 0.015f, 0.013f, 5);
                     // Hip sockets down to the legs.
                     k.Tube(new Vector3(-AvatarDesign.HipWidth, -0.07f, 0), new Vector3(0, 0.0f, -0.03f), 0.016f, 0.016f, 5);
                     k.Tube(new Vector3(AvatarDesign.HipWidth, -0.07f, 0), new Vector3(0, 0.0f, -0.03f), 0.016f, 0.016f, 5);
