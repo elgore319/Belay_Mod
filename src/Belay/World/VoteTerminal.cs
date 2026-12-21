@@ -417,7 +417,7 @@ namespace Belay.World
             for (int i = 0; i < ids.Count; i++)
             {
                 ShortcutSync.IsDecided(ids[i], out bool shortcut);
-                sb.Append($"Shortcut {i + 1}: {(shortcut ? "team takes the shortcut" : "team takes the normal path")}\n");
+                sb.Append($"{ShortcutSync.DisplayName(ids[i]).ToUpperInvariant()}: {(shortcut ? "team takes the shortcut" : "team takes the normal path")}\n");
             }
             return sb.ToString();
         }
@@ -435,7 +435,7 @@ namespace Belay.World
             }
             string id = ids[index];
             string which = ids.Count > 1 ? $"Shortcut {index + 1} of {ids.Count} ahead." : "There's a shortcut ahead.";
-            Show(os, $"SHORTCUT VOTE\n\n{which}\nWhich way should the team go?",
+            Show(os, $"SHORTCUT VOTE\n\n{which}\nShortcut: {ShortcutSync.DisplayName(id).ToUpperInvariant()}\nWhich way should the team go?",
                 "Shortcut", () => { ShortcutSync.Instance?.CastVote(id, true); Ask(os, ids, index + 1); },
                 "Normal path", () => { ShortcutSync.Instance?.CastVote(id, false); Ask(os, ids, index + 1); });
         }
