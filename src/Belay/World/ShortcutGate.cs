@@ -70,7 +70,7 @@ namespace Belay.World
 
         private static M_Level LevelOf(UT_BranchGenerator g)
         {
-            return g.currentLevel != null ? g.currentLevel : g.GetComponentInParent<M_Level>(true);
+            return g.currentLevel != null ? g.currentLevel : DiverLink.LevelOf(g);
         }
 
         /// <summary>A real shortcut the team votes on, not a level's main way on or a dev tool.</summary>

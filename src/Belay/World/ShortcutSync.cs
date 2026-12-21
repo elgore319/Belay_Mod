@@ -1318,6 +1318,13 @@ namespace Belay.World
                 // Already built here: don't build a second branch.
                 return false;
             }
+            if (ShortcutSync.IsDiverLoader(__instance) && (ShortcutSync.VotedDown.Contains(id) || !ShortcutSync.Opened.Contains(id)))
+            {
+                // Someone is already riding the Hadal diver (its lever stays jammed unless the team voted for it, so this
+                // only happens if it was called before): they must still come out somewhere.
+                ShortcutSync.Instance.OpenNow(__instance);
+                return false;
+            }
             if (ShortcutSync.VotedDown.Contains(id))
             {
                 // The team voted for the normal path: this shortcut stays shut.
