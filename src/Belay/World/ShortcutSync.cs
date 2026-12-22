@@ -35,7 +35,7 @@ namespace Belay.World
         /// <summary>This PC's own votes, shown on the vote terminal and changeable until the vote ends.</summary>
         private static readonly Dictionary<string, bool> myVotes = new Dictionary<string, bool>();
 
-        private const int TerminalLookAhead = 12;
+        internal const int TerminalLookAhead = 12;
 
         internal enum Outcome : byte { Normal = 0, Open = 1, Approved = 2, NoVotes = 3 }
 
@@ -1261,6 +1261,13 @@ namespace Belay.World
                 showVote = false;
                 voteId = null;
                 queue.Clear();
+                if (runId != int.MinValue)
+                {
+                    // Left mid-run: nothing stays held for a vote that won't come.
+                    runId = int.MinValue;
+                    ShortcutGate.Clear();
+                    ShortcutDoors.Clear();
+                }
                 return;
             }
             if (runId != net.CurrentRun.RunId)
@@ -1405,7 +1412,7 @@ namespace Belay.World
                 return false;
             }
             bool picked = ShortcutGate.IsVotable(__instance)
-                ? ShortcutSync.Approved.Contains(id)
+                ? ShortcutSync.Approved.Contains(id) || !ShortcutGate.Offered(__instance)
                 : !ShortcutGate.PartnerPicked(__instance);
             if (!picked)
             {
