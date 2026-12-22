@@ -4,13 +4,7 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// The gantry drone in the stress test rooms is a big solid thing players climb on. On PCs that copy the
-    /// host's drone, the game still flew its own copy toward this player every frame, and then the copy was
-    /// pulled back to where the host's drone is. So the drone you saw (the host's) wasn't where it really was
-    /// while you moved, and its body shoved climbers around like an invisible wall. Now only the host's position
-    /// moves it there.
-    /// </summary>
+    // The gantry drone in the stress test rooms is a big solid thing players climb on
     [HarmonyPatch(typeof(DEN_GantryTurret), nameof(DEN_GantryTurret.Update))]
     internal static class GantryPuppet
     {

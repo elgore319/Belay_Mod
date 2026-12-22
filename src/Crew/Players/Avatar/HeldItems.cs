@@ -4,28 +4,19 @@ using UnityEngine;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// Copies an item's world model for an avatar to hold: meshes and materials only, so it can't be picked up or
-    /// used.
-    /// </summary>
+    // Copies an item's meshes and materials for an avatar to hold
     public static class HeldItems
     {
-        /// <summary>
-        /// One template per item, set up for a fist: origin at the grip, +X toward the heavy end, +Z the
-        /// second-longest direction.
-        /// </summary>
         private static readonly Dictionary<string, GameObject> templates = new Dictionary<string, GameObject>();
         private static readonly Dictionary<string, float> failedUntil = new Dictionary<string, float>();
         private static readonly Dictionary<string, float> lengths = new Dictionary<string, float>();
 
-        /// <summary>The item's longest size in the world (before it's shrunk to hand size).</summary>
         public static float LengthOf(string prefabName)
         {
             return prefabName != null && lengths.TryGetValue(prefabName, out float length) ? length : 0.3f;
         }
         private static Transform holder;
 
-        /// <summary>A fresh copy of the item's model, or null if it has no model (or isn't loaded).</summary>
         public static GameObject Create(string prefabName)
         {
             if (string.IsNullOrEmpty(prefabName))
@@ -75,7 +66,7 @@ namespace Crew.Players.Avatar
             public Mesh Mesh;
             public Sprite Sprite;
             public Material[] Materials;
-            public Matrix4x4 Matrix; // piece space to item root space
+            public Matrix4x4 Matrix;
         }
 
         private static GameObject Build(string prefabName)
@@ -97,13 +88,11 @@ namespace Crew.Players.Avatar
                 {
                     continue;
                 }
-                // The scanner's target marker only shows through the scanner; on the avatar's layer it
-                // would be a pixel square stuck to the item. The game drops it the same way.
+                // Hide the scanner's target marker; on the avatar it shows as a stray square
                 if (renderer.gameObject.layer == ScannerLayer || renderer.name.Contains("Target_Circle"))
                 {
                     continue;
                 }
-                // The piton carries a model for each cosmetic; only the standard one is shown by default.
                 if (renderer.name.Contains("Enthusiast") && prefabName.ToLowerInvariant().Contains("piton"))
                 {
                     continue;
@@ -132,7 +121,6 @@ namespace Crew.Players.Avatar
                 return null;
             }
 
-            // Overall size, and where the bulk of it sits (the heavy end).
             Bounds bounds = default;
             bool any = false;
             Vector3 massSum = Vector3.zero;
@@ -174,7 +162,6 @@ namespace Crew.Players.Avatar
             Vector3 mass = massTotal > 0f ? massSum / massTotal : bounds.center;
             Vector3 size = bounds.size;
             lengths[prefabName] = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
-            // Root space to grip space: the fist closes at the origin, the item runs along +X.
             Matrix4x4 fit = HeldGrip.Fit(bounds.min, bounds.max, mass, prefabName);
 
             if (holder == null)
@@ -222,7 +209,6 @@ namespace Crew.Players.Avatar
 
         private static Material[] rapierMaterials, totemMaterials;
 
-        /// <summary>Items we model ourselves (the rapier as the sword it becomes in the hand, the totem).</summary>
         private static GameObject BuildOwnModel(string prefabName)
         {
             MeshKit kit;
@@ -279,11 +265,7 @@ namespace Crew.Players.Avatar
             return holder;
         }
 
-        /// <summary>
-        /// A mesh's vertices and triangles. A mesh shipped without CPU-side data (not readable) used to count as
-        /// its bounding box, and a one-piece model's box says nothing about which end is heavy (the hammer
-        /// could come out head down), so those are copied back from the GPU.
-        /// </summary>
+        // A mesh's vertices and triangles
         private static bool ReadMesh(Mesh mesh, List<Vector3> verts, List<int> tris)
         {
             verts.Clear();
@@ -396,7 +378,6 @@ namespace Crew.Players.Avatar
             return result;
         }
 
-        /// <summary>What the local player holds in a hand (its prefab name), or "" when empty.</summary>
         public static string LocalHeld(int hand)
         {
             try

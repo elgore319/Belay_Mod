@@ -2,14 +2,10 @@ using UnityEngine;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// The totem revive (about 3.5 s): a glowing skeleton grows from the chest out to the limbs, then muscle, skin
-    /// and finally clothes spread over it in the same order as the glow cools. Plain math, so the preview tool
-    /// matches the game. Played by <see cref="ClimberAvatar"/>.
-    /// </summary>
+    // Totem revive animation: skeleton, muscle, skin, then clothes
     public static class Reform
     {
-        /// <summary>Order parts form in, inside to outside.</summary>
+        // Order parts form in, inside to outside
         public enum Part { Torso, Head, UpperLimb, LowerLimb, Hand, Boot, Gear }
 
         public static int Stage(Part part)
@@ -22,7 +18,7 @@ namespace Crew.Players.Avatar
                 case Part.LowerLimb: return 2;
                 case Part.Hand: return 3;
                 case Part.Boot: return 3;
-                default: return 4; // backpack and its lid: gear comes last
+                default: return 4;
             }
         }
 
@@ -31,9 +27,7 @@ namespace Crew.Players.Avatar
         private const float BoneStart = 0.2f, BoneStep = 0.14f, BoneTime = 0.32f;
         private const float StageStep = 0.2f;
 
-        /// <summary>
-        /// Layers that grow over the bones, inside out: muscle strands, skin patches, then clothes and gear.
-        /// </summary>
+        // Layers that grow over the bones, inside out: muscle strands, skin patches, then clothes and gear
         public enum Layer { Muscle, Skin, Clothes }
 
         private static float LayerStart(Layer layer)
@@ -48,24 +42,18 @@ namespace Crew.Players.Avatar
 
         private static float LayerTime(Layer layer) => layer == Layer.Muscle ? 0.75f : 0.65f;
 
-        /// <summary>The skin sits just inside the clothes.</summary>
         public const float SkinSize = 0.94f;
 
-        /// <summary>Scale on a part's axes for its skin: just inside the clothes (limbs keep their length).</summary>
         public static Vector3 SkinScale(Part part)
         {
             return part == Part.UpperLimb || part == Part.LowerLimb ? new Vector3(SkinSize, SkinSize, 1f) : Vector3.one * SkinSize;
         }
 
-        /// <summary>Tint for a layer's flesh texture.</summary>
         public static Color LayerTint(Layer layer)
         {
             return layer == Layer.Muscle ? new Color(0.85f, 0.42f, 0.4f) : Color.white;
         }
 
-        /// <summary>
-        /// Skin from the meat texture, washed to a pale flesh tone with red in the darker streaks.
-        /// </summary>
         public static Color32[] SkinFrom(Color32[] meat)
         {
             var pale = new Color(0.86f, 0.72f, 0.64f);
@@ -87,7 +75,7 @@ namespace Crew.Players.Avatar
             return skin;
         }
 
-        /// <summary>Roach flesh: the meat grain as waxy yellow-brown bug meat with greenish streaks.</summary>
+        // Roach flesh: the meat grain as waxy yellow-brown bug meat with greenish streaks
         public static Color32[] RoachMeatFrom(Color32[] meat)
         {
             var light = new Color(0.86f, 0.74f, 0.42f);
@@ -95,9 +83,6 @@ namespace Crew.Players.Avatar
             return Remap(meat, (c, shade) => Color.Lerp(ichor, light, Mathf.InverseLerp(0.55f, 1.25f, shade)) * Mathf.Lerp(0.85f, 1.1f, shade - 0.5f));
         }
 
-        /// <summary>
-        /// Roach shell grown in place of skin: freshly molted and pale, then darkened by the roach's own colors.
-        /// </summary>
         public static Color32[] RoachShellFrom(Color32[] meat)
         {
             var wax = new Color(0.6f, 0.55f, 0.4f);
@@ -125,50 +110,39 @@ namespace Crew.Players.Avatar
             return result;
         }
 
-        /// <summary>Tint for a roach's bones: pale, yellowed cartilage.</summary>
         public static readonly Color RoachBoneTint = new Color(0.92f, 0.85f, 0.6f);
 
-        /// <summary>How far a part's bone has grown out (0..1) at <paramref name="t"/> seconds in.</summary>
         public static float Bone(Part part, float t) => BoneAt(Stage(part), t);
 
-        /// <summary><see cref="Bone"/> for a stage (0 the middle of the body .. 3 the hands and feet).</summary>
         public static float BoneAt(int stage, float t)
         {
             return Ease((t - BoneStart - stage * BoneStep) / BoneTime);
         }
 
-        /// <summary>How far a layer has grown over a part (0..1).</summary>
         public static float Progress(Part part, Layer layer, float t)
         {
             if (part == Part.Gear && layer != Layer.Clothes)
             {
-                return 0f; // gear has no flesh
+                return 0f;
             }
             return ProgressAt(Stage(part), layer, t);
         }
 
-        /// <summary><see cref="Progress"/> for a stage (0 the middle of the body .. 3 the hands and feet).</summary>
         public static float ProgressAt(int stage, Layer layer, float t)
         {
             return Mathf.Clamp01((t - LayerStart(layer) - stage * StageStep) / LayerTime(layer));
         }
 
-        /// <summary>
-        /// Growth progress for a body that spreads as one surface (game models): first stage start to last stage
-        /// end.
-        /// </summary>
         public static float WholeProgress(Layer layer, float t)
         {
             return Mathf.Clamp01((t - LayerStart(layer)) / (LayerTime(layer) + 3 * StageStep));
         }
 
-        /// <summary>Whether a part's bone still shows (grown, and the skin hasn't closed over it).</summary>
         public static bool BoneShows(Part part, float t)
         {
             return Bone(part, t) > 0.001f && (part == Part.Gear || Progress(part, Layer.Skin, t) < 0.7f);
         }
 
-        /// <summary>Whether a layer shows on a part (started, and the layer over it isn't finished).</summary>
         public static bool LayerShows(Part part, Layer layer, float t)
         {
             if (Progress(part, layer, t) <= 0f)
@@ -178,22 +152,14 @@ namespace Crew.Players.Avatar
             return layer == Layer.Clothes || Progress(part, layer + 1, t) < 1f;
         }
 
-        /// <summary>Scale on a part's axes for its bone: limbs grow out from the joint along +z.</summary>
         public static Vector3 BoneScale(Part part, float t)
         {
             float b = Bone(part, t);
             return part == Part.UpperLimb || part == Part.LowerLimb ? new Vector3(1f, 1f, b) : new Vector3(b, b, b);
         }
 
-        // ------------------------------------------------------------------ Spreading over the body
-
-        /// <summary>How wide the growing edge is, as a share of the whole spread.</summary>
         private const float Front = 0.3f;
 
-        /// <summary>
-        /// Start time (0..1) per triangle of a part's mesh, spreading unevenly from a few seed points. One key per
-        /// triangle in <paramref name="triangles"/> order.
-        /// </summary>
         public static float[] SpreadKeys(System.Collections.Generic.IList<Vector3> vertices, System.Collections.Generic.IList<int> triangles, Part part, int seed)
         {
             var seeds = new System.Collections.Generic.List<Vector3>();
@@ -201,7 +167,7 @@ namespace Crew.Players.Avatar
             {
                 case Part.UpperLimb:
                 case Part.LowerLimb:
-                    seeds.Add(new Vector3(0, 0, 0)); // the joint it grows from
+                    seeds.Add(new Vector3(0, 0, 0));
                     break;
                 case Part.Torso:
                     seeds.Add(new Vector3(0, 0.32f, 0.12f));
@@ -213,12 +179,10 @@ namespace Crew.Players.Avatar
                     seeds.Add(Vector3.zero);
                     break;
             }
-            // Limbs are stored one unit long: measure them in meters so the spread goes round as well as along.
             Vector3 metric = part == Part.UpperLimb || part == Part.LowerLimb ? new Vector3(1f, 1f, 0.3f) : Vector3.one;
             return SpreadKeys(vertices, triangles, seeds, metric, seed, 0.03f);
         }
 
-        /// <summary><see cref="SpreadKeys(System.Collections.Generic.IList{Vector3}, System.Collections.Generic.IList{int}, Part, int)"/> from given seed points.</summary>
         public static float[] SpreadKeys(System.Collections.Generic.IList<Vector3> vertices, System.Collections.Generic.IList<int> triangles,
             System.Collections.Generic.IList<Vector3> mainSeeds, Vector3 metric, int seed, float patchDelay = -1f)
         {
@@ -236,7 +200,6 @@ namespace Crew.Players.Avatar
             }
             Vector3 size = max - min;
             var seeds = new System.Collections.Generic.List<Vector3>(mainSeeds);
-            // A few random patches too, so it doesn't creep along as one tidy line.
             for (int s = 0; s < 3; s++)
             {
                 seeds.Add(min + Vector3.Scale(size, new Vector3(Hash(s, 1, seed), Hash(s, 2, seed), Hash(s, 3, seed))));
@@ -253,7 +216,6 @@ namespace Crew.Players.Avatar
                 float best = float.MaxValue;
                 for (int s = 0; s < seeds.Count; s++)
                 {
-                    // Random patches start a little later than the main seeds.
                     float d = Vector3.Scale(c - seeds[s], metric).magnitude + (s >= seeds.Count - 3 ? patchDelay : 0f);
                     best = Mathf.Min(best, d);
                 }
@@ -267,11 +229,6 @@ namespace Crew.Players.Avatar
             return keys;
         }
 
-        /// <summary>
-        /// Grows a mesh over a part: each triangle buds from its center to full size (with a slight overshoot)
-        /// when the spread reaches it. Writes into <paramref name="output"/>, same length as <paramref
-        /// name="vertices"/>.
-        /// </summary>
         public static void Spread(System.Collections.Generic.IList<Vector3> vertices, System.Collections.Generic.IList<int> triangles, float[] keys, float progress, Vector3[] output)
         {
             float edge = progress * (1f + Front);
@@ -288,18 +245,12 @@ namespace Crew.Players.Avatar
             }
         }
 
-        // ------------------------------------------------------------------ Muscle strands
-
         private struct Strand
         {
             public Vector3 A, C, B;
             public float Thickness;
         }
 
-        /// <summary>
-        /// Muscle strands over a part's bones: each starts at its own time, creeps along a curve and thickens as
-        /// it goes.
-        /// </summary>
         public static void BuildMuscle(MeshKit k, Part part, float progress, int seed)
         {
             if (progress <= 0f)
@@ -324,7 +275,6 @@ namespace Crew.Players.Avatar
                 {
                     float u = g * j / segments;
                     Vector3 p = Bezier(s, u);
-                    // Thin at the tendons, fat in the belly; the growing tip is thin.
                     float belly = 0.45f + 0.55f * Mathf.Sin(Mathf.PI * u);
                     float tip = j == segments && g < 1f ? 0.5f : 1f;
                     float radius = s.Thickness * belly * tip * (0.4f + 0.6f * g);
@@ -356,7 +306,6 @@ namespace Crew.Players.Avatar
             {
                 case Part.UpperLimb:
                 case Part.LowerLimb:
-                    // Around the bone, twisting a little from joint to joint (limbs run along +z, one unit long).
                     for (int i = 0; i < 9; i++)
                     {
                         float a = i * Mathf.PI * 2f / 9f + 0.3f * Hash(i, 3, 5);
@@ -368,28 +317,21 @@ namespace Crew.Players.Avatar
                 case Part.Torso:
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        // Chest, fanning from the breastbone to the shoulder.
                         for (int j = 0; j < 3; j++)
                         {
                             Add(new Vector3(0.01f * side, 0.3f + j * 0.05f, 0.1f), new Vector3(side * 0.1f, 0.36f + j * 0.03f, 0.135f), new Vector3(side * 0.19f, 0.45f, 0.02f), 0.024f);
                         }
-                        // Stomach, in two columns.
                         Add(new Vector3(side * 0.035f, 0.02f, 0.095f), new Vector3(side * 0.04f, 0.16f, 0.125f), new Vector3(side * 0.04f, 0.3f, 0.11f), 0.022f);
                         Add(new Vector3(side * 0.08f, 0.03f, 0.085f), new Vector3(side * 0.09f, 0.16f, 0.115f), new Vector3(side * 0.09f, 0.29f, 0.105f), 0.02f);
-                        // Sides, slanting in.
                         Add(new Vector3(side * 0.16f, 0.04f, 0.0f), new Vector3(side * 0.165f, 0.17f, 0.07f), new Vector3(side * 0.08f, 0.3f, 0.11f), 0.02f);
-                        // Back: along the spine and out under the arms.
                         Add(new Vector3(side * 0.035f, -0.02f, -0.09f), new Vector3(side * 0.07f, 0.24f, -0.125f), new Vector3(side * 0.05f, 0.5f, -0.085f), 0.024f);
                         Add(new Vector3(side * 0.05f, 0.1f, -0.1f), new Vector3(side * 0.16f, 0.24f, -0.1f), new Vector3(side * 0.19f, 0.43f, -0.02f), 0.024f);
-                        // Shoulders and neck.
                         Add(new Vector3(side * 0.02f, 0.5f, -0.05f), new Vector3(side * 0.1f, 0.55f, -0.04f), new Vector3(side * 0.2f, 0.47f, 0.0f), 0.022f);
                         Add(new Vector3(side * 0.03f, 0.47f, 0.04f), new Vector3(side * 0.045f, 0.54f, 0.03f), new Vector3(side * 0.02f, 0.61f, 0.0f), 0.016f);
-                        // Hips.
                         Add(new Vector3(side * 0.03f, -0.06f, 0.07f), new Vector3(side * 0.12f, -0.02f, 0.09f), new Vector3(side * 0.15f, 0.06f, 0.0f), 0.02f);
                     }
                     break;
                 case Part.Head:
-                    // Over the skull from jaw to crown, and across the jaw.
                     for (int i = 0; i < 8; i++)
                     {
                         float a = i * Mathf.PI * 2f / 8f;
@@ -418,15 +360,12 @@ namespace Crew.Players.Avatar
             return list;
         }
 
-        /// <summary>
-        /// The meat area of the game's meat texture, as fractions (x, y from bottom, width, height).
-        /// </summary>
+        // The meat area of the game's meat texture, as fractions
         public static readonly Vector4 MeatRegion = new Vector4(6f / 64f, 27f / 64f, 0.5f, 0.5f);
 
-        /// <summary>The item whose texture holds the meat.</summary>
         public const string MeatItem = "Item_Food_Meat";
 
-        /// <summary>Used when the game's meat can't be found.</summary>
+        // Used when the game's meat can't be found
         public static PixelTextures.Recipe FallbackMeat => new PixelTextures.Recipe
         {
             Base = new Color(0.72f, 0.33f, 0.34f),
@@ -449,7 +388,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>How hot the new body still glows (0..1): full while forming, cooling at the end.</summary>
         public static float Glow(float t)
         {
             return 1f - Ease((t - 2.6f) / (Duration - 2.6f));
@@ -463,41 +401,32 @@ namespace Crew.Players.Avatar
             return x * x * (3f - 2f * x);
         }
 
-        // ------------------------------------------------------------------ Bones, in each part's design space
-
         public static void BuildBone(MeshKit k, Part part, bool left = false)
         {
             k.Use(0);
             switch (part)
             {
                 case Part.Torso:
-                    // Spine from the tailbone up to the neck.
                     k.Tube(new Vector3(0, -0.06f, -0.04f), new Vector3(0, 0.58f, -0.03f), 0.024f, 0.02f, 6);
-                    // Pelvis.
                     k.Torus(new Vector3(0, -0.02f, -0.01f), new Vector3(0, 1f, 0.35f), 0.1f, 0.016f, 8, 4);
-                    // Ribs.
                     for (int i = 0; i < 4; i++)
                     {
                         float y = 0.24f + i * 0.065f;
                         float r = 0.115f - Mathf.Abs(i - 1.5f) * 0.012f;
                         k.Torus(new Vector3(0, y, 0.0f), new Vector3(0, 1f, -0.25f), r, 0.011f, 10, 4);
                     }
-                    // Collarbones out to the shoulders.
                     k.Tube(new Vector3(-AvatarDesign.ShoulderWidth, AvatarDesign.ShoulderHeight, 0), new Vector3(0, 0.52f * AvatarDesign.TorsoStretch, 0.02f), 0.015f, 0.013f, 5);
                     k.Tube(new Vector3(AvatarDesign.ShoulderWidth, AvatarDesign.ShoulderHeight, 0), new Vector3(0, 0.52f * AvatarDesign.TorsoStretch, 0.02f), 0.015f, 0.013f, 5);
-                    // Hip sockets down to the legs.
                     k.Tube(new Vector3(-AvatarDesign.HipWidth, -0.07f, 0), new Vector3(0, 0.0f, -0.03f), 0.016f, 0.016f, 5);
                     k.Tube(new Vector3(AvatarDesign.HipWidth, -0.07f, 0), new Vector3(0, 0.0f, -0.03f), 0.016f, 0.016f, 5);
                     break;
                 case Part.Head:
-                    // Neck, skull and jaw.
                     k.Tube(new Vector3(0, -0.03f, -0.01f), new Vector3(0, 0.06f, 0f), 0.02f, 0.02f, 6);
                     k.Ellipsoid(new Vector3(0, 0.14f, 0.0f), new Vector3(0.075f, 0.085f, 0.09f), 4, 9);
                     k.Block(new Vector3(0, 0.05f, 0.05f), 0.04f, 0.08f, 0.06f, 0.1f, 0.07f, 0.01f);
                     break;
                 case Part.UpperLimb:
                 case Part.LowerLimb:
-                    // Along +z from joint (0) to joint (1).
                     k.Tube(new Vector3(0, 0, 0f), new Vector3(0, 0, 1f), 0.022f, 0.018f, 6);
                     break;
                 case Part.Hand:

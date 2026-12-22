@@ -2,20 +2,13 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Each PC builds the map as its own player climbs, and some levels pause building until you walk through a
-    /// trigger. Spectators or dev teleports could end up where nothing was built ("No level found" on revive).
-    /// This builds past those pauses until the spot is covered (the body must be at the map's top for the game to
-    /// build).
-    /// </summary>
+    // Builds levels teammates reached that this PC hasn't yet
     internal static class WorldCatchUp
     {
-        /// <summary>Above the top of the map by more than this counts as "not built yet" (meters).</summary>
         private const float AboveSlack = 2f;
 
         private static M_Level lastNudged;
 
-        /// <summary>The level whose bounds hold this spot, or null.</summary>
         internal static M_Level LevelAt(Vector3 worldPos)
         {
             M_Level best = null;
@@ -37,7 +30,6 @@ namespace Crew.World
             return best;
         }
 
-        /// <summary>The highest level built on the current path, or null.</summary>
         internal static M_Level TopLevel()
         {
             WorldLoader loader = WorldLoader.instance;
@@ -73,10 +65,6 @@ namespace Crew.World
             return top;
         }
 
-        /// <summary>
-        /// If this spot is above everything built and the top level is holding building back, let it continue.
-        /// True when the spot is already covered.
-        /// </summary>
         internal static bool Nudge(Vector3 worldPos)
         {
             if (LevelAt(worldPos) != null)
@@ -111,10 +99,7 @@ namespace Crew.World
             return false;
         }
 
-        /// <summary>
-        /// The spawn point of the built level (current branch) nearest this spot, or null. For when the spot itself
-        /// has nothing built around it and never will on this PC.
-        /// </summary>
+        // The spawn point of the built level nearest this spot, or null
         internal static Vector3? NearestBuiltSpot(Vector3 worldPos)
         {
             WorldLoader loader = WorldLoader.instance;
@@ -148,7 +133,7 @@ namespace Crew.World
             return best.GetSpawnPosition();
         }
 
-        /// <summary>A safe spot at the top of the map: the top level's exit, or else its spawn point.</summary>
+        // A safe spot at the top of the map: the top level's exit, or else its spawn point
         internal static Vector3? TopSpot()
         {
             M_Level top = TopLevel();

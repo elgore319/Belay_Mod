@@ -6,10 +6,7 @@ using UnityEngine;
 
 namespace Crew.Diagnostics
 {
-    /// <summary>
-    /// Logs focus and cursor lock changes, with recent keys and (on Windows) the window that took focus. For
-    /// tracking down being tabbed out mid-run.
-    /// </summary>
+    // Logs focus and cursor lock changes, with recent keys and the window that took focus
     public class FocusLog : MonoBehaviour
     {
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();

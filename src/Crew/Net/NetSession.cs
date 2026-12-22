@@ -16,15 +16,12 @@ namespace Crew.Net
         Private,
     }
 
-    /// <summary>
-    /// Owns the Steam lobby and P2P transport. The lobby owner is host; packets go client -> host -> clients.
-    /// </summary>
+    // Owns the Steam lobby and P2P transport
     public class NetSession : MonoBehaviour
     {
         public const int MaxPlayers = 8;
         public const string ProtocolVersion = "crew-49";
 
-        // Lobby data keys
         public const string KeyTag = "crew";
         public const string KeyVersion = "crew_ver";
         public const string KeyName = "name";
@@ -35,10 +32,8 @@ namespace Crew.Net
         public const string KeyRun = "crew_run";
         public const string KeyDoorDelay = "crew_door_delay";
         public const string KeyReviveCost = "crew_revive_cost";
-        /// <summary>Trinket and binding asset names the host banned for the run, '|'-separated.</summary>
         public const string KeyBannedTrinkets = "crew_banned_trinkets";
         public const string KeyMods = "crew_mods";
-        /// <summary>The Crew release (Plugin.Version), on the lobby for the host and as member data for everyone.</summary>
         public const string KeyModVersion = "crew_mod_ver";
 
         private readonly HashSet<ulong> versionWarned = new HashSet<ulong>();
@@ -47,25 +42,20 @@ namespace Crew.Net
 
         public Lobby? CurrentLobby { get; private set; }
         public bool InLobby => CurrentLobby.HasValue || Loopback.ClientConnected;
-        /// <summary>In a lobby with the world ready: the usual guard for co-op sync code.</summary>
         public static bool InLobbyRun => Instance != null && Instance.InLobby && Players.WorldSpace.Ready;
         public bool IsHost => CurrentLobby.HasValue && CurrentLobby.Value.Owner.Id == SteamClient.SteamId;
         public SteamId HostId => Loopback.IsClient ? Loopback.HostId : CurrentLobby.HasValue ? CurrentLobby.Value.Owner.Id : default;
 
-        /// <summary>
-        /// This game's id in the session. Use instead of SteamClient.SteamId, since a local test client has its
-        /// own id.
-        /// </summary>
+        // This game's id in the session
         public static SteamId LocalId => Instance != null && Instance.Loopback.IsClient ? LoopbackLink.ClientId : SteamClient.SteamId;
 
-        /// <summary>Second copy of the game on this PC, for solo testing (see LoopbackLink).</summary>
+        // Second copy of the game on this PC, for solo testing
         public readonly LoopbackLink Loopback = new LoopbackLink();
         public bool IsTestClient => Loopback.IsClient;
         public string Status { get; private set; } = "Not connected";
 
         public event Action<SteamId, PlayerState> OnPlayerState;
         public event Action<SteamId> OnPlayerLeft;
-        /// <summary>Host: a member said hello (just joined or rejoined), so it can be caught up on the run.</summary>
         public event Action<SteamId> OnPeerHello;
         public event Action OnLobbyChanged;
 
@@ -145,7 +135,7 @@ namespace Crew.Net
             }
         }
 
-        /// <summary>Host: accept a second copy of the game on this PC as a client.</summary>
+        // Host: accept a second copy of the game on this PC as a client
         public bool AllowTestClient()
         {
             return !Loopback.IsClient && Loopback.StartListening();
@@ -170,8 +160,6 @@ namespace Crew.Net
             SteamNetworking.OnP2PSessionRequest += HandleSessionRequest;
             SteamNetworking.AllowP2PPacketRelay(true);
         }
-
-        // ---------------------------------------------------------------- Lobby
 
         public async void HostLobby(string lobbyName, LobbyPrivacy privacy)
         {
@@ -206,7 +194,6 @@ namespace Crew.Net
             lobby.SetData(KeyDoorDelay, "1");
             lobby.SetData(KeyReviveCost, Revive.ReviveSystem.DefaultCost.ToString(System.Globalization.CultureInfo.InvariantCulture));
             RerollSeed(lobby);
-            // OnLobbyEntered fires for the creator as well, which sets CurrentLobby.
         }
 
         public async void JoinLobby(SteamId lobbyId)
@@ -269,18 +256,14 @@ namespace Crew.Net
             }
         }
 
-        /// <summary>Steam lobby members (real Steam accounts only). For gameplay, use MemberIds or MemberOrder.</summary>
         public IEnumerable<Friend> Members => CurrentLobby.HasValue ? CurrentLobby.Value.Members : Enumerable.Empty<Friend>();
 
-        /// <summary>Everyone connected, in join order: Steam members, then a local test client.</summary>
         public List<SteamId> MemberIds()
         {
             if (Loopback.IsClient)
             {
                 return Loopback.ClientConnected ? new List<SteamId>(Loopback.Members) : new List<SteamId>();
             }
-            // Asked for many times a frame (doors, goo, rope, votes, every relayed packet); reading the
-            // Steam lobby each time cost a Steam call per member. The answer is the same within a frame.
             return new List<SteamId>(CachedMembers());
         }
 
@@ -299,7 +282,6 @@ namespace Crew.Net
             return memberCache;
         }
 
-        /// <summary>Same as <see cref="MemberIds"/> but the shared list itself: only to read, right away.</summary>
         private List<SteamId> MemberIdsNoCopy()
         {
             return Loopback.IsClient ? MemberIds() : CachedMembers();
@@ -308,7 +290,7 @@ namespace Crew.Net
         private List<SteamId> memberCache;
         private int memberCacheFrame = -1;
 
-        /// <summary>Members in join order, used to decide who is roped to whom. Local test bots come last.</summary>
+        // Members in join order, used to decide who is roped to whom
         public List<SteamId> MemberOrder()
         {
             List<SteamId> order = MemberIds();
@@ -319,15 +301,11 @@ namespace Crew.Net
             return order;
         }
 
-        // ---------------------------------------------------------------- Local test bots
-        // Fake teammates that live only on this machine: members for gameplay, but nothing is sent to them.
-
         public readonly List<SteamId> LocalBots = new List<SteamId>();
         public readonly Dictionary<SteamId, string> LocalBotNames = new Dictionary<SteamId, string>();
 
         public bool IsLocalBot(SteamId id) => LocalBotNames.ContainsKey(id);
 
-        /// <summary>Display name for a member, including local bots.</summary>
         public static string NameOf(SteamId id)
         {
             if (Instance != null && Instance.LocalBotNames.TryGetValue(id, out string name))
@@ -365,7 +343,6 @@ namespace Crew.Net
             }
         }
 
-        /// <summary>Feed a local bot's state through the same path as a network snapshot.</summary>
         public void InjectLocalBotState(SteamId id, PlayerState state)
         {
             if (InLobby && IsLocalBot(id))
@@ -405,10 +382,8 @@ namespace Crew.Net
             }
         }
 
-        /// <summary>The run the host last started, or an invalid RunInfo if none.</summary>
         public RunInfo CurrentRun => RunInfo.Parse(GetLobbyData(KeyRun));
 
-        /// <summary>Host only: publish a new run with a fresh seed. Clients follow it from lobby data.</summary>
         public RunInfo StartRun(string gamemode, List<string> settings)
         {
             var run = new RunInfo
@@ -428,7 +403,7 @@ namespace Crew.Net
 
         private static void RerollSeed(Lobby lobby)
         {
-            // 0 means "no preset" to WorldLoader, so never pick it.
+            // 0 means "no preset" to WorldLoader, so never pick it
             lobby.SetData(KeySeed, UnityEngine.Random.Range(1, 10000000).ToString());
         }
 
@@ -436,7 +411,6 @@ namespace Crew.Net
         {
             if (lobby.GetData(KeyTag) != "1")
             {
-                // Not a Crew lobby (vanilla invite or another mod's lobby).
                 return;
             }
             string hostVersion = lobby.GetData(KeyModVersion);
@@ -465,9 +439,6 @@ namespace Crew.Net
             OnLobbyChanged?.Invoke();
         }
 
-        /// <summary>
-        /// Version mismatch notice. A missing version means an older mod; if the other side is newer, update now.
-        /// </summary>
         private void WarnVersion(string theirs, string who, bool joined)
         {
             bool theyAreNewer = !string.IsNullOrEmpty(theirs) && UI.Updater.Compare(theirs, Plugin.Version) > 0;
@@ -491,7 +462,6 @@ namespace Crew.Net
             {
                 if (member.Id == SteamClient.SteamId || versionWarned.Contains(member.Id.Value)) continue;
                 string theirs = lobby.GetMemberData(member, KeyModVersion);
-                // Empty can also mean their member data hasn't arrived yet; check again on the next change.
                 if (string.IsNullOrEmpty(theirs) || theirs == Plugin.Version) continue;
                 versionWarned.Add(member.Id.Value);
                 WarnVersion(theirs, member.Name, joined: true);
@@ -523,15 +493,11 @@ namespace Crew.Net
 
         private void HandleSessionRequest(SteamId from)
         {
-            // Only talk to people in our lobby.
             if (CurrentLobby.HasValue && CurrentLobby.Value.Members.Any(m => m.Id == from))
             {
                 SteamNetworking.AcceptP2PSessionWithUser(from);
             }
         }
-
-        // ---------------------------------------------------------------- Transport
-        // Wire format: [PacketType][origin SteamId (ulong)][payload]
 
         public void BroadcastState(PlayerState state)
         {
@@ -546,9 +512,7 @@ namespace Crew.Net
             }
         }
 
-        /// <summary>Packets a client sends that the host passes on to every other client.</summary>
         private static readonly bool[] RelayedByHost = Flags(PacketType.DoorOpen, PacketType.ButtonPress, PacketType.HoldInteract, PacketType.LeverAngle, PacketType.HandTouch, PacketType.ItemDrop, PacketType.DoorRequestClose, PacketType.RopePull, PacketType.ZoneEntered, PacketType.Knockback, PacketType.PropKill, PacketType.EnemyHurt, PacketType.EnemyKilled, PacketType.EnemyHit, PacketType.HandholdBroke, PacketType.PropShattered, PacketType.ItemInserted, PacketType.ProjectileFired, PacketType.PlayerGrabbed, PacketType.SpawnerFired, PacketType.PlayerAction, PacketType.PlayerDied, PacketType.RunWon, PacketType.ObjectPlaced, PacketType.ObjectHammered, PacketType.ObjectBroken, PacketType.ItemSettled, PacketType.HarpoonRope, PacketType.WaveSpawned, PacketType.TickSackBurst, PacketType.Blast, PacketType.LevelPulse, PacketType.GantryDrones, PacketType.SeatTaken, PacketType.TeamDiskSave, PacketType.LevelDamaged, PacketType.RunFlagSet, PacketType.MotherEnraged, PacketType.BindingHunterHit);
-        /// <summary>Frequent state the host passes on without delivery guarantees (a newer copy follows soon).</summary>
         private static readonly bool[] RelayedUnreliable = Flags(PacketType.PropState, PacketType.EnemyStates, PacketType.EnemyShot, PacketType.ItemSound, PacketType.HeldLight, PacketType.LadderNightmare, PacketType.ItemEffect, PacketType.HeldEffects, PacketType.BindingHunters);
 
         private static bool[] Flags(params PacketType[] types)
@@ -560,13 +524,11 @@ namespace Crew.Net
 
         private readonly Action<SteamId, BinaryReader>[] handlers = new Action<SteamId, BinaryReader>[256];
 
-        /// <summary>Register the handler for a gameplay packet type. The origin is the player who sent it.</summary>
         public void On(PacketType type, Action<SteamId, BinaryReader> handler)
         {
             handlers[(byte)type] = handler;
         }
 
-        /// <summary>Sends a gameplay packet: client to host (which may relay), or host to every client.</summary>
         public void Send(PacketType type, Action<BinaryWriter> payload, bool reliable = true)
         {
             if (!InLobby)
@@ -586,7 +548,6 @@ namespace Crew.Net
             }
         }
 
-        /// <summary>A reliable packet to one member only.</summary>
         public void SendTo(SteamId to, PacketType type, Action<BinaryWriter> payload) => SendReliable(type, to, payload);
 
         private void SendReliable(PacketType type, SteamId to, Action<BinaryWriter> payload)
@@ -595,12 +556,10 @@ namespace Crew.Net
             SendRaw(to, packet, Channels.Reliable, P2PSend.Reliable);
         }
 
-        /// <summary>Send one built packet to one member, over Steam or the local test-client link.</summary>
         private void SendRaw(SteamId to, byte[] packet, int channel, P2PSend sendType)
         {
             if (Loopback.IsClient)
             {
-                // A test client only ever talks to the host, over the local link.
                 Loopback.SendGame(channel, packet);
             }
             else if (to == LoopbackLink.ClientId)
@@ -628,7 +587,6 @@ namespace Crew.Net
 
         private void SendToAllExcept(byte[] packet, SteamId except, int channel, P2PSend sendType)
         {
-            // Runs for every packet sent or relayed: read the frame's member list without copying it.
             foreach (SteamId member in MemberIdsNoCopy())
             {
                 if (member != LocalId && member != except)
@@ -676,7 +634,6 @@ namespace Crew.Net
 
                 if (IsHost)
                 {
-                    // Clients may only speak for themselves.
                     if (origin != sender)
                     {
                         return;
@@ -687,7 +644,6 @@ namespace Crew.Net
                     }
                     else if (RelayedUnreliable[(byte)type])
                     {
-                        // Passed on the way it came: most updates unreliable, the final one reliable.
                         SendToAllExcept(data, sender, channel, channel == Channels.Reliable ? P2PSend.Reliable : P2PSend.UnreliableNoDelay);
                     }
                     else if (RelayedByHost[(byte)type])
@@ -697,7 +653,6 @@ namespace Crew.Net
                 }
                 else if (sender != HostId)
                 {
-                    // Clients only accept traffic relayed by the host.
                     return;
                 }
 

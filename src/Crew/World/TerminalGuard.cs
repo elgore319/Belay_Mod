@@ -3,10 +3,7 @@ using HarmonyLib;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Only the player who walks up to a terminal sits at it. Replayed presses, triggers or sequences skip
-    /// anything that would sit our player down, however deep in the event chain.
-    /// </summary>
+    // Only the player who walks up to a terminal sits at it
     internal static class TerminalGuard
     {
         internal static bool ReplayingTeammate =>

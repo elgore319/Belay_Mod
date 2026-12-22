@@ -6,10 +6,7 @@ using UnityEngine;
 
 namespace Crew.Dev
 {
-    /// <summary>
-    /// Dev menu Tilesets page: choose which subregions the generator may pick. In a lobby the host's choice
-    /// applies to everyone.
-    /// </summary>
+    // Dev menu Tilesets page: choose which subregions the generator may pick
     internal static class TilesetPicker
     {
         public const string LobbyKey = "crew_dev_tiles_off";
@@ -18,10 +15,10 @@ namespace Crew.Dev
         private static Vector2 scroll;
         private static float nextPublish;
 
-        /// <summary>Set while M_Region.GetLevels runs for a region the filter would empty: the filter is skipped.</summary>
+        // Set while M_Region.GetLevels runs for a region the filter would empty: the filter is skipped
         internal static bool Bypass;
 
-        /// <summary>The names that are off right now: the host's in a lobby, your own otherwise.</summary>
+        // The names that are off right now: the host's in a lobby, your own otherwise
         internal static HashSet<string> Off
         {
             get
@@ -54,7 +51,6 @@ namespace Crew.Dev
             return Bypass || sub == null || !Off.Contains(sub.subregionName);
         }
 
-        /// <summary>The host keeps the lobby's copy of its choice current.</summary>
         internal static void Tick()
         {
             NetSession net = NetSession.Instance;
@@ -165,7 +161,7 @@ namespace Crew.Dev
     [HarmonyPatch]
     internal static class TilesetPickerPatches
     {
-        /// <summary>A region the filter would leave empty ignores the filter, or generation would fail.</summary>
+        // A region the filter would leave empty ignores the filter, or generation would fail
         [HarmonyPatch(typeof(M_Region), nameof(M_Region.GetLevels))]
         [HarmonyPrefix]
         private static void GetLevelsPrefix(M_Region __instance)
@@ -190,7 +186,7 @@ namespace Crew.Dev
             TilesetPicker.Bypass = false;
         }
 
-        /// <summary>The game's own pick, with the unticked tilesets taken out first.</summary>
+        // The game's own pick, with the unticked tilesets taken out first
         [HarmonyPatch(typeof(M_Region.SubregionGroup), nameof(M_Region.SubregionGroup.GetSubregion))]
         [HarmonyPrefix]
         private static bool GetSubregionPrefix(M_Region.SubregionGroup __instance, ref PcgRandom rng, bool allowForced, ref M_Subregion __result)

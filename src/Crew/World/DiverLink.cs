@@ -5,20 +5,12 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// The Hadal diver unparents itself from its level when it spawns (DEN_HadalDiver.Start sets parent = null) so
-    /// it outlives the level on the way down. Everything on it (its lever, buttons, trigger zones and the shortcut
-    /// generator) then has no M_Level above it, and the mod treated it all as personal: the lever never moved
-    /// for teammates and the vote terminal never saw the shortcut. This remembers which level each diver came
-    /// from, and <see cref="LevelOf"/> falls back to it.
-    /// </summary>
+    // The Hadal diver unparents itself from its level when it spawns so it outlives the level on the way down
     internal static class DiverLink
     {
         private static readonly Dictionary<DEN_HadalDiver, M_Level> homes = new Dictionary<DEN_HadalDiver, M_Level>();
-        /// <summary>Each diver's object id from while it was still in its level.</summary>
         private static readonly Dictionary<DEN_HadalDiver, string> ids = new Dictionary<DEN_HadalDiver, string>();
 
-        /// <summary>Called just before the diver unparents itself.</summary>
         internal static void Remember(DEN_HadalDiver diver)
         {
             if (diver == null)
@@ -33,10 +25,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>
-        /// Ids of things on a diver that left its level, built the same way as while it was in it, so a vote cast
-        /// before the diver came and the shortcut it opens later name the same shortcut.
-        /// </summary>
         internal static bool StableId(Component c, out string id)
         {
             id = null;
@@ -63,7 +51,6 @@ namespace Crew.World
             return true;
         }
 
-        /// <summary>Part of a Hadal diver or its summoning rig (each player's own ride).</summary>
         internal static bool OnDiver(Component c)
         {
             for (Transform t = c != null ? c.transform : null; t != null; t = t.parent)
@@ -80,7 +67,6 @@ namespace Crew.World
             return false;
         }
 
-        /// <summary>The level a component belongs to: its parent level, or the level its Hadal diver came from.</summary>
         internal static M_Level LevelOf(Component c)
         {
             if (c == null)
@@ -100,7 +86,6 @@ namespace Crew.World
             return null;
         }
 
-        /// <summary>Living divers that came from this level (they're no longer under it).</summary>
         internal static IEnumerable<DEN_HadalDiver> DiversFrom(M_Level level)
         {
             if (level == null || homes.Count == 0)
@@ -138,7 +123,7 @@ namespace Crew.World
         }
     }
 
-    /// <summary>Nobody boarded the diver on this PC and it's leaving: keep its shortcut loader for the team.</summary>
+    // Nobody boarded the diver on this PC and it's leaving: keep its shortcut loader for the team
     [HarmonyPatch(typeof(DEN_HadalDiver), nameof(DEN_HadalDiver.DestroyDiver))]
     internal static class DiverKeepLoaderPatch
     {
@@ -152,10 +137,7 @@ namespace Crew.World
         }
     }
 
-    /// <summary>
-    /// The diver's exit asks its loader to move the player into the branch it built. When the branch was already
-    /// built here for the team, that loader never picked a branch, so there's nothing to move into.
-    /// </summary>
+    // The diver's exit asks its loader to move the player into the branch it built
     [HarmonyPatch(typeof(UT_BranchGenerator), nameof(UT_BranchGenerator.MovePlayerIntoBranch))]
     internal static class BranchMoveGuardPatch
     {

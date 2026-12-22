@@ -9,11 +9,7 @@ using UnityEngine;
 
 namespace Crew.Bot
 {
-    /// <summary>
-    /// Runs in the second game copy (-crew-testclient): a real client with its own world, so any difference from
-    /// your window is a desync. Follows you on autopilot by default (toggle with the autopilot key). Shares your
-    /// Steam account, so it never saves anything and is muted.
-    /// </summary>
+    // Runs in the second game copy: a real client with its own world, so any difference from your window is a desync
     public class TestClient : MonoBehaviour
     {
         private const float TrailStep = 0.05f;
@@ -48,17 +44,14 @@ namespace Crew.Bot
             Instance = this;
             Application.runInBackground = true;
             AudioListener.volume = 0f;
-            // Unity saves window size and other prefs when it quits normally, which would hand your main
-            // game this window's small windowed resolution. Ending the process skips that.
+            // Skip saving prefs so the main game keeps its resolution
             Application.quitting += () => Process.GetCurrentProcess().Kill();
         }
-
-        // ---------------------------------------------------------------- Autopilot
 
         private void Update()
         {
             AudioListener.volume = 0f;
-            // Keeps the game from recording stats or scores for this copy.
+            // Keeps the game from recording stats or scores for this copy
             CommandConsole.hasCheated = true;
 
             if (Input.GetKeyDown(Plugin.TestClientAutopilotKey.Value))
@@ -137,20 +130,17 @@ namespace Crew.Bot
             Vector3 shared = SampleAt(playhead);
             if (Vector3.Distance(shared, hostShared) < KeepDistance)
             {
-                // Teammates are solid: never jump onto the host (it would launch them). Hold position instead.
+                // Teammates are solid: never jump onto the host
                 shared = me;
             }
             Vector3 target = WorldSpace.ToLocal(shared);
 
-            // Face the host.
             Vector3 eye = target + Vector3.up * BotPov.EyeHeight;
             Vector3 toHost = host.transform.position - eye;
             Quaternion look = toHost.sqrMagnitude > 0.01f ? Quaternion.LookRotation(toHost) : player.transform.rotation;
             float yaw = look.eulerAngles.y;
             float pitch = Mathf.DeltaAngle(0f, look.eulerAngles.x);
 
-            // Flying turns off gravity; teleporting every frame keeps the real player (and its colliders, so
-            // triggers still fire) on the path.
             player.fly = true;
             flying = true;
             player.Teleport(target, Quaternion.Euler(0f, yaw, 0f));
@@ -228,8 +218,6 @@ namespace Crew.Bot
             GUI.color = Color.white;
         }
 
-        // ---------------------------------------------------------------- Never write to the shared save
-
         private static void BlockWrites(Harmony harmony)
         {
             var skip = new HarmonyMethod(typeof(TestClient).GetMethod(nameof(Skip), BindingFlags.NonPublic | BindingFlags.Static));
@@ -241,7 +229,6 @@ namespace Crew.Bot
             Block(harmony, skip, typeof(SteamManager), "GiveSteamAchievement");
             Block(harmony, skip, AccessTools.Inner(typeof(CL_Leaderboard), "OfflineLeaderboard"), "UpdateOfflineLeaderboardJson");
 
-            // Online leaderboard: answer "nothing changed" without uploading.
             Type api = AccessTools.Inner(typeof(SteamManager), "SteamLeaderboardApi");
             MethodInfo place = api != null ? AccessTools.Method(api, "PlaceScore") : null;
             if (place != null)
@@ -269,7 +256,7 @@ namespace Crew.Bot
                 }
                 if (m.IsGenericMethodDefinition)
                 {
-                    // Generic methods can't be patched in general; their callers above are blocked instead.
+                    // Generic methods can't be patched in general; their callers above are blocked instead
                     continue;
                 }
                 harmony.Patch(m, prefix: skip);

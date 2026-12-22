@@ -8,12 +8,7 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Enemies aimed at "the player" only chased the host in co-op. On the host, drones, bloodbugs and the rat
-    /// king now go after the nearest living player; each copy still only hurts whoever it reaches. Personal
-    /// creatures (the mask, the remains, ticks) react to YOUR view or body, so each PC runs its own instead of
-    /// copying the host.
-    /// </summary>
+    // Enemies aimed at "the player" only chased the host in co-op
     public class EnemyTargets : MonoBehaviour
     {
         private const float RetargetEvery = 0.5f;
@@ -21,7 +16,7 @@ namespace Crew.World
 
         private static bool Live => NetSession.InLobbyRun;
 
-        /// <summary>Creatures each PC runs for its own player instead of copying the host's.</summary>
+        // Creatures each PC runs for its own player instead of copying the host's
         internal static bool Personal(AIGameEntity e) =>
             e is DEN_Mask || e is DEN_Remains_Active || e is DEN_Hopper_Tick;
 
@@ -68,7 +63,6 @@ namespace Crew.World
             return (me != null && t == me.transform) || t.GetComponent<RemoteBody>() != null;
         }
 
-        /// <summary>Only an enemy that's after a player (or always is) changes target, to the nearest one.</summary>
         private static void Retarget(Component self, bool always, ref Transform target, ref ObjectTagger tagger, ref bool visible)
         {
             if (!always && !IsPlayer(target))
@@ -87,11 +81,8 @@ namespace Crew.World
             Plugin.Log.LogInfo($"{EnemySync.KindOf(self as GameEntity)} is after {TeethSync.Who(pick)}");
         }
 
-        // ---------------------------------------------------------------- Rat king
-
         private static readonly Dictionary<Component, (Transform t, float until)> picks = new Dictionary<Component, (Transform, float)>();
 
-        /// <summary>Stands in for <c>ENT_Player.GetPlayer().transform</c> in the rat king: the nearest living player on the host.</summary>
         public static Transform TargetOf(Component self)
         {
             ENT_Player me = ENT_Player.GetPlayer();

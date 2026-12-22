@@ -5,17 +5,12 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// One mass for the lobby. The host's is real: it follows the lowest living player and its height streams to
-    /// clients, who pin theirs to it. It still kills each player locally.
-    /// </summary>
+    // One mass for the lobby
     public class GooSync : MonoBehaviour
     {
         private const float SendInterval = 0.25f;
 
-        /// <summary>
-        /// Faster than this (m/s) between updates is a scripted jump or teleport; clients don't extrapolate those.
-        /// </summary>
+        // Faster than this between updates is a scripted jump or teleport; clients don't extrapolate those
         private const float MaxStreamedSpeed = 40f;
 
         public static GooSync Instance { get; private set; }
@@ -24,13 +19,11 @@ namespace Crew.World
         private float lastHeight = float.NaN;
         private float lastHeightTime;
 
-        // Client: latest authoritative state from the host, in shared space.
         private bool hasHostState;
         private float hostHeight;
         private float hostVelocity;
         private float hostStateTime;
 
-        // Host diagnostics: how fast the mass actually climbs vs how far it is from the lowest climber.
         private float diagTimer = 15f;
         private float diagStartY = float.NaN;
         private float diagDistanceSum;
@@ -119,7 +112,6 @@ namespace Crew.World
             hasHostState = true;
         }
 
-        /// <summary>Client: where the host's goo is now, in local space, or null if unknown.</summary>
         public float? ClientTargetHeight()
         {
             if (!hasHostState || Time.time - hostStateTime > 3f)
@@ -130,16 +122,11 @@ namespace Crew.World
             return WorldSpace.ToLocal(new Vector3(0f, shared, 0f)).y;
         }
 
-        /// <summary>Host: the lowest living player's position, local space.</summary>
         public static Vector3 LowestPlayerPosition()
         {
             return LowestPlayerPosition(DEN_DeathFloor.instance != null ? ((Component)DEN_DeathFloor.instance).transform.position.y : float.MinValue);
         }
 
-        /// <summary>
-        /// Same, but judging "already under the mass" against the goo height before a jump, so the jump doesn't
-        /// land on everyone it passed.
-        /// </summary>
         public static Vector3 LowestPlayerPosition(float gooY)
         {
             Vector3 own = ENT_Player.playerObject.transform.position;
@@ -166,16 +153,12 @@ namespace Crew.World
             return level.massSpeedMult * (level.subRegion != null ? level.subRegion.massSpeedMult : 1f);
         }
 
-        /// <summary>
-        /// Host: the game paces the mass by the host's level; in a lobby use the lowest climber's level instead.
-        /// Returns lowest pace / host pace.
-        /// </summary>
+        // Host: the game paces the mass by the host's level; in a lobby use the lowest climber's level instead
         private static float paceCache = 1f;
         private static float paceCheckedAt = -10f;
 
         public static float LevelPaceRatio(Vector3 lowest)
         {
-            // Walking the level graph every frame isn't worth it: the levels only change as people climb.
             if (Time.unscaledTime - paceCheckedAt < 0.5f)
             {
                 return paceCache;
@@ -216,17 +199,10 @@ namespace Crew.World
     [HarmonyPatch(typeof(DEN_DeathFloor), nameof(DEN_DeathFloor.Update))]
     internal static class DeathFloorPatches
     {
-        /// <summary>How far below the lowest living climber a scripted goo jump is allowed to land.</summary>
         private const float ScriptedJumpMargin = 10f;
 
-        /// <summary>
-        /// Rises slower than this (m/s) from outside the goo's Update are level speed-ups
-        /// (UT_GooController.RaiseOverTime etc.) and go through; only real jumps are held.
-        /// </summary>
         private const float ScriptedJumpSpeed = 8f;
 
-        // Host, in shared space (immune to world-offset shifts): goo height after our last Update, and a
-        // scripted jump that's waiting for everyone to get above it.
         private static DEN_DeathFloor trackedGoo;
         private static float lastPostY = float.NaN;
         private static float pendingJumpY = float.NaN;
@@ -234,7 +210,6 @@ namespace Crew.World
 
         private static bool Active => NetSession.InLobbyRun;
 
-        /// <summary>How far under a freshly spawned teammate the mass is held until it's known whether they joined late (meters).</summary>
         private const float FreshSpawnClearance = 15f;
 
         private static void PinToHost(DEN_DeathFloor goo)
@@ -245,9 +220,6 @@ namespace Crew.World
                 Transform t = ((Component)goo).transform;
                 Vector3 pos = t.position;
                 pos.y = target.Value;
-                // A teammate who just joined mid-run spawns at the bottom, under the mass. For the moment until their
-                // teammates' positions arrive, keep it under them so the late join is handled as one (spectate until
-                // revived) and not as a death in the mass. Their own mass copy only; the real one is the host's.
                 ENT_Player me = ENT_Player.playerObject;
                 if (me != null && Run.RunFlow.Instance != null && Run.RunFlow.Instance.CatchingUp)
                 {
@@ -257,11 +229,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>
-        /// Interlude scripts (UT_GooController, UT_GooTakeover...) move the mass when someone arrives, dropping it
-        /// on everyone below. On the host, such rises are held just under the lowest living player until everyone
-        /// is above.
-        /// </summary>
         private static void HoldScriptedJumps(DEN_DeathFloor goo)
         {
             if (goo != trackedGoo)
@@ -303,19 +270,13 @@ namespace Crew.World
             }
         }
 
-        /// <summary>After the lowest climber drops out, how fast (m/s) the paced-on distance may grow back.</summary>
         private const float DistanceRegrowth = 0.15f;
-        /// <summary>The lowest climber jumping up by more than this in one frame means they dropped out (died or left).</summary>
         private const float DropoutJump = 5f;
         private static float lastLowestY = float.NaN;
         private static float lastDistance = float.NaN;
         private static float cappedDistance = float.NaN;
         private static float lastFrameAt;
 
-        /// <summary>
-        /// The mass speeds up with distance to the lowest climber, so a death could make it race. After a drop-out
-        /// the pacing distance holds and only grows back slowly.
-        /// </summary>
         private static float PacedDistance(float actual, float lowestY)
         {
             float now = Time.time;
@@ -360,7 +321,7 @@ namespace Crew.World
             if (NetSession.Instance.IsHost)
             {
                 HoldScriptedJumps(__instance);
-                // The game rubberbands by distance to the host; rescale it so it's distance to the lowest climber.
+                // The game rubberbands by distance to the host; rescale it so it's distance to the lowest climber
                 float gooY = ((Component)__instance).transform.position.y;
                 float hostDistance = Mathf.Abs(gooY - ENT_Player.playerObject.transform.position.y);
                 Vector3 lowestPos = GooSync.LowestPlayerPosition();
@@ -374,7 +335,7 @@ namespace Crew.World
                 if (hostDistance > 0.5f)
                 {
                     float mult = lowestDistance / hostDistance;
-                    // The game also goes 4x when the mass is over 300 m behind the host; make that the lowest climber too.
+                    // The game also goes 4x when the mass is over 300 m behind the host; make that the lowest climber too
                     if (lowestDistance > 300f && hostDistance <= 300f)
                     {
                         mult *= 4f;

@@ -3,12 +3,7 @@ using UnityEngine;
 
 namespace Crew.Revive
 {
-    /// <summary>
-    /// Some kills leave the screen covered when you come back. The Face darkens the screen as it gets close and
-    /// only fades that out while it keeps running, so a Face that stops (removed, switched off, or broken) leaves
-    /// it dark. The vent creature's grab darkens the screen and puts its hand in front of the camera until it lets
-    /// go, which it never does once you're dead. On revive, clear both.
-    /// </summary>
+    // Some kills leave the screen covered when you come back
     internal static class ReviveScreenCleanup
     {
         private static readonly string[] Vignettes = { "fade", "bloodied", "hurt" };

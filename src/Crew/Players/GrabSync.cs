@@ -8,11 +8,7 @@ using UnityEngine;
 
 namespace Crew.Players
 {
-    /// <summary>
-    /// Things that catch you (barnacle tongue, vent hand, bear trap) happen on your PC only, so teammates now see
-    /// a line from the catcher to you while it holds. Turret shots at you also show the flash and tracer on their
-    /// screens.
-    /// </summary>
+    // Shows teammates a line from whatever is holding you
     public class GrabSync : MonoBehaviour
     {
         private class Grab
@@ -34,8 +30,6 @@ namespace Crew.Players
         }
 
         internal static bool Live => NetSession.InLobbyRun;
-
-        // ---------------------------------------------------------------- Grabs
 
         internal static void OnLocalGrapple(bool on, object grappler)
         {
@@ -98,7 +92,6 @@ namespace Crew.Players
         private static readonly AccessTools.FieldRef<ENV_BearTrap, UT_AudioClipHandler> TrapSounds =
             AccessTools.FieldRefAccess<ENV_BearTrap, UT_AudioClipHandler>("clipHandler");
 
-        /// <summary>A bear trap that caught (or let go of) a teammate on their PC shuts (or opens) here too.</summary>
         private static void Snap(ENV_BearTrap trap, bool shut)
         {
             try
@@ -148,8 +141,6 @@ namespace Crew.Players
                 g.Line.SetPosition(1, to);
             }
         }
-
-        // ---------------------------------------------------------------- Turret shots
 
         private static readonly System.Reflection.MethodInfo PlayTracer = AccessTools.Method(typeof(DEN_Turret), "PlayTracer");
 
@@ -214,7 +205,6 @@ namespace Crew.Players
             }
         }
 
-        /// <summary>A turret firing at this PC's player: show it on the teammates' screens.</summary>
         [HarmonyPatch(typeof(DEN_Turret), nameof(DEN_Turret.Shoot))]
         [HarmonyPostfix]
         private static void TurretShot(DEN_Turret __instance)

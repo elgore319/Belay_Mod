@@ -8,14 +8,7 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// The Core's mass is a set of moving walls (DEN_Deathwall), not the rising goo. Each PC ran its own walls,
-    /// started them when its own player got there and sped them up by how far ahead its own player was, so the
-    /// walls were in different places on every PC and caught whoever was behind. Now:
-    /// - A wall in an interlude or break room waits until every living player is in that room.
-    /// - The host's walls are the real ones: their positions stream to the other PCs, which start the same walls
-    ///   and hold theirs where the host's are. Each PC's wall still kills its own player.
-    /// </summary>
+    // The Core's mass is a set of moving walls, not the rising goo
     public class DeathwallSync : MonoBehaviour
     {
         public static DeathwallSync Instance { get; private set; }
@@ -41,7 +34,6 @@ namespace Crew.World
         private float sendTimer;
         private int runId = -1;
 
-        /// <summary>Gated rooms whose walls were let go (everyone arrived), by level id.</summary>
         private static readonly HashSet<string> Released = new HashSet<string>();
         private static readonly HashSet<string> AnnouncedWaits = new HashSet<string>();
 
@@ -106,8 +98,6 @@ namespace Crew.World
             }
         }
 
-        // ---------------------------------------------------------------- Host
-
         private void SendWalls()
         {
             var running = new List<DEN_Deathwall>();
@@ -135,8 +125,6 @@ namespace Crew.World
             }, reliable: false);
         }
 
-        // ---------------------------------------------------------------- Other PCs
-
         private void HandleState(SteamId origin, BinaryReader r)
         {
             if (origin != NetSession.Instance.HostId)
@@ -152,7 +140,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>After this PC moved its walls: start the host's running walls here and hold them where the host's are.</summary>
         internal void FollowHost()
         {
             if (!Live || NetSession.Instance.IsHost || hostWalls.Count == 0)
@@ -194,9 +181,7 @@ namespace Crew.World
             }
         }
 
-        // ---------------------------------------------------------------- Waiting in gated rooms
-
-        /// <summary>True while this level is an interlude or break room that not every living player has reached.</summary>
+        // True while this level is an interlude or break room that not every living player has reached
         internal static bool Hold(M_Level level)
         {
             if (!Live || level == null || !InterludeGate.IsGatedRoom(level))

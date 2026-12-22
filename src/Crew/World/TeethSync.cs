@@ -7,16 +7,10 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Teeth (the Habitation shaft hunter) and the Face are host-run and copied (CreatureSync). The game aims them
-    /// at the local player once, so in co-op they only chased the host, even after the host died. On the host they
-    /// now chase the nearest living player; each copy still bites on its own PC. Also cleans up a Teeth kill after
-    /// a revive.
-    /// </summary>
+    // Teeth and the Face are host-run and copied
     public class TeethSync : MonoBehaviour
     {
         private const float RetargetEvery = 0.5f;
-        /// <summary>Only switch to someone else when they're this much closer, so it doesn't flip back and forth.</summary>
         private const float SwitchMargin = 3f;
 
         private float nextRetarget;
@@ -42,7 +36,6 @@ namespace Crew.World
                         Plugin.Log.LogInfo("Teeth is after " + Who(pick));
                     }
                 }
-                // The Face (the long creature in the walls) is pointed at the local player the same way.
                 if (DEN_Face.faceInstances != null)
                 {
                     foreach (DEN_Face face in DEN_Face.faceInstances)
@@ -73,7 +66,6 @@ namespace Crew.World
             return me != null && t == me.transform ? "you" : t.GetComponent<RemoteBody>()?.Owner?.DisplayName ?? "a teammate";
         }
 
-        /// <summary>The nearest living player (you or a teammate), sticking with the current one unless another is clearly closer.</summary>
         internal static Transform Nearest(Vector3 at, Transform current)
         {
             var candidates = new List<Transform>();
@@ -109,10 +101,6 @@ namespace Crew.World
             return best;
         }
 
-        /// <summary>
-        /// After a revive: undo a Teeth (or Phage) kill on this PC: the player lock (normally only cleared by
-        /// loading a save), Teeth frozen in its kill pose with the hands effect, and the camera in its mouth.
-        /// </summary>
         internal static void CleanUpAfterRevive(ENT_Player player)
         {
             CL_GameManager gMan = CL_GameManager.gMan;
@@ -164,7 +152,6 @@ namespace Crew.World
                     teeth.anim.ResetTrigger("killplayer");
                     teeth.anim.Rebind();
                 }
-                // Back off first, like it does when hurt, so you aren't eaten again the moment you stand up.
                 teeth.ChangeState("retreat");
                 Plugin.Log.LogInfo("Cleared Teeth's kill on this PC after the revive");
             }
@@ -180,7 +167,6 @@ namespace Crew.World
         private static Quaternion camRootLocalRot;
         private static Vector3 camLocalPos;
 
-        /// <summary>Remember where the camera normally sits while you're alive and free, to put it back after a kill animation.</summary>
         private void LateUpdate()
         {
             ENT_Player player = ENT_Player.playerObject;
@@ -199,10 +185,7 @@ namespace Crew.World
         }
     }
 
-    /// <summary>
-    /// The host's Teeth tries to shove a teammate body like a creature (no GameEntity) and throws. The teammate's
-    /// PC does the real bite, so the error is dropped.
-    /// </summary>
+    // The host's Teeth tries to shove a teammate body like a creature and throws
     [HarmonyPatch(typeof(AIC_Teeth_Chase), nameof(AIC_Teeth_Chase.Execute))]
     internal static class TeethChaseTeammatePatch
     {

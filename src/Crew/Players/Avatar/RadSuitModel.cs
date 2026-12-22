@@ -8,11 +8,7 @@ using static Crew.Players.Avatar.RadSuitRig;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// The Core's radiation suit (Prop_RadSuit) as a wearable model. The game only has it as a single solid prop
-    /// in a standing pose, so this cuts its pieces onto a skeleton of our own, adds a helmet in the suit's own
-    /// texture, and hands it to <see cref="GameModelAvatar"/> like any rigged game model.
-    /// </summary>
+    // The Core's radiation suit as a wearable model
     internal static class RadSuitModel
     {
         public const string MeshName = "Prop_RadSuit";
@@ -22,7 +18,6 @@ namespace Crew.Players.Avatar
         private static float nextScan;
         private static readonly Dictionary<string, AsyncOperationHandle<GameObject>> loads = new Dictionary<string, AsyncOperationHandle<GameObject>>();
 
-        /// <summary>The rigged suit, or null while the prop hasn't been found yet.</summary>
         public static GameObject Source()
         {
             if (built != null)
@@ -57,10 +52,7 @@ namespace Crew.Players.Avatar
         private static bool gpuStarted, gpuFailed;
         private static int gpuPending, gpuWaits;
 
-        /// <summary>
-        /// The game ships the suit's mesh without a CPU copy, so copy its vertex and index buffers back from the
-        /// graphics card. Returns true once both have arrived.
-        /// </summary>
+        // The suit mesh has no CPU copy, so read its buffers back from the GPU
         private static bool ReadFromGpu(Mesh mesh)
         {
             if (gpuFailed)
@@ -71,16 +63,13 @@ namespace Crew.Players.Avatar
             {
                 return gpuPending == 0 && gPos != null && gTris != null;
             }
-            // Don't change the buffers' targets here: on a mesh without a CPU copy that makes Unity rebuild
-            // them from data it no longer has, and the index buffer comes back null. A readback copies any
-            // buffer as it is.
+            // Don't change buffer targets: Unity would rebuild them from missing data
             if (mesh.GetIndexBuffer() is GraphicsBuffer probe)
             {
                 probe.Dispose();
             }
             else
             {
-                // Not on the graphics card yet (the level's still loading): look again shortly.
                 if (++gpuWaits == 40)
                 {
                     Fail("its buffers never reached the graphics card");
@@ -249,7 +238,6 @@ namespace Crew.Players.Avatar
                     }
                 }
             }
-            // The main menu's Core backdrop, or a Core level the run has spawned.
             if (Time.unscaledTime >= nextScan)
             {
                 nextScan = Time.unscaledTime + 5f;
@@ -282,7 +270,6 @@ namespace Crew.Players.Avatar
 
         private static GameObject Build(Vector3[] pos, Vector3[] normals0, Vector2[] uv0, int[] tris0, Material material)
         {
-            // Kept under an inactive holder so the copy GameModelAvatar makes is the only one drawn.
             var holder = new GameObject("Crew_RadSuitSource");
             holder.SetActive(false);
             UnityEngine.Object.DontDestroyOnLoad(holder);
@@ -349,6 +336,5 @@ namespace Crew.Players.Avatar
             }
             return root;
         }
-
     }
 }

@@ -13,14 +13,9 @@ using Mono.Cecil;
 
 namespace CrewUpdater
 {
-    /// <summary>
-    /// BepInEx preloader patcher. Runs before plugins load, so it can swap Crew.dll for the newest GitHub release
-    /// and the game starts on it. Patches no game code; on any error it does nothing and the in-game updater still
-    /// works.
-    /// </summary>
+    // BepInEx preloader patcher
     public static class CrewUpdaterPatcher
     {
-        // BepInEx calls Patch for each DLL listed here; Crew patches none.
         public static IEnumerable<string> TargetDLLs => new string[0];
 
         public static void Patch(AssemblyDefinition assembly) { }
@@ -96,14 +91,12 @@ namespace CrewUpdater
                 throw new Exception("the downloaded file isn't a DLL");
             }
 
-            // Nothing has loaded Crew.dll yet, so it can be replaced in place.
             string fresh = plugin + ".new";
             File.WriteAllBytes(fresh, data);
             File.Copy(fresh, plugin, true);
             TryDelete(fresh);
             log.LogInfo($"Updated Crew {current} -> {best}");
 
-            // Crew reads this once and tells the player which version they're on now.
             string marker = Path.Combine(Path.Combine(Paths.CachePath, "Crew"), "updated.txt");
             Directory.CreateDirectory(Path.GetDirectoryName(marker));
             File.WriteAllText(marker, current + " " + best);
@@ -126,12 +119,11 @@ namespace CrewUpdater
             }
         }
 
-        /// <summary>Mono's own HTTPS first; Windows' curl.exe if Mono's TLS isn't ready this early.</summary>
         private static byte[] Fetch(string url, int timeoutSeconds)
         {
             try
             {
-                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
+                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
                 var req = (HttpWebRequest)WebRequest.Create(url);
                 req.UserAgent = "Crew-Updater";
                 req.Accept = "application/vnd.github+json";

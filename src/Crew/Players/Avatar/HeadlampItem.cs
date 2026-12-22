@@ -3,10 +3,7 @@ using UnityEngine;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// Whether the local player carries the game's lamp: an item whose lamp module lights from the bag, following
-    /// the camera like a headlamp. Teammates see a headlamp on the avatar while it does.
-    /// </summary>
+    // Whether the local player carries a lamp that lights from the bag
     public static class HeadlampItem
     {
         private static bool carries;

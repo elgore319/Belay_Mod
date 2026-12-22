@@ -8,18 +8,11 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// The gantry drone in the middle of the stress test areas (DEN_GantryTurret). In co-op it goes after the
-    /// highest living player, so it looks like it's keeping the team from climbing further. Stress test three is
-    /// the exception: there it stays on the lowest living player, because the team has to jump on it to get
-    /// higher. Host only (the host runs it and the others copy it). Gantries outside the stress tests are left as
-    /// they were.
-    /// </summary>
+    // The gantry drone in the middle of the stress test areas
     internal static class GantryTargets
     {
         private enum Mode { Normal, Highest, Lowest }
 
-        /// <summary>Only switch to someone else when they're this much higher (or lower), so it doesn't flip back and forth.</summary>
         private const float SwitchMargin = 2f;
 
         private static readonly Regex StressTest = new Regex("stress ?test", RegexOptions.IgnoreCase);
@@ -70,7 +63,6 @@ namespace Crew.World
             return mode;
         }
 
-        /// <summary>Before the gantry's Update on the host: while it's after a player, make that the highest (or lowest) one.</summary>
         internal static void Retarget(DEN_GantryTurret g)
         {
             if (!NetSession.InLobbyRun || !NetSession.Instance.IsHost || g == null || g.dead)
@@ -93,7 +85,7 @@ namespace Crew.World
                 || current.GetComponent<RemoteBody>() != null);
             if (current != null && !currentIsPlayer)
             {
-                return; // after something else entirely: leave it
+                return;
             }
             Transform best = null;
             float bestScore = float.MinValue;
@@ -114,7 +106,6 @@ namespace Crew.World
                     Consider(body.transform);
                 }
             }
-            // Stick with the one picked last unless someone else is clearly higher (or lower).
             if (lastPick.TryGetValue(g, out Transform kept) && kept != null && kept != best)
             {
                 float keptScore = mode == Mode.Highest ? kept.position.y : -kept.position.y;

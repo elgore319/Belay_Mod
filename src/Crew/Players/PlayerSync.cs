@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Crew.Players
 {
-    /// <summary>Sends the local player's state and keeps one RemotePlayer per teammate.</summary>
+    // Sends the local player's state and keeps one RemotePlayer per teammate
     public class PlayerSync : MonoBehaviour
     {
         internal static readonly Color[] Palette =
@@ -102,7 +102,6 @@ namespace Crew.Players
             remote.Apply(state);
         }
 
-        /// <summary>The color the local player has in teammates' eyes (their lobby slot), for previews.</summary>
         public static Color LocalColor
         {
             get

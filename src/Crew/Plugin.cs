@@ -66,7 +66,6 @@ namespace Crew
             harmony.PatchAll(typeof(Plugin).Assembly);
             Patches.LevelRandomPatches.Apply(harmony);
 
-            // BepInEx's manager object survives scene loads, so our components live on it too.
             gameObject.AddComponent<NetSession>();
             gameObject.AddComponent<PlayerSync>();
             gameObject.AddComponent<PlayerContact>();
@@ -122,7 +121,7 @@ namespace Crew
             gameObject.AddComponent<Diagnostics.FocusLog>();
             if (Net.LoopbackLink.LaunchedAsClient)
             {
-                // Second copy of the game for solo testing: never self-update, never write saves.
+                // Second copy of the game for solo testing: never self-update, never write saves
                 Bot.TestClient.Install(gameObject, harmony);
             }
             else

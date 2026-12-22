@@ -3,25 +3,17 @@ using UnityEngine;
 
 namespace Crew.Items
 {
-    /// <summary>
-    /// The totem's look: a small carved totem with three faces, wire, bone teeth and glowing eyes. The 3D model,
-    /// textures and hand sprite all live here, so a new look only needs this file. Pure math, so
-    /// tools/avatar-preview can render it.
-    /// </summary>
+    // The totem's look: a small carved totem with three faces, wire, bone teeth and glowing eyes
     public static class TotemLook
     {
-        // ------------------------------------------------------------------ 3D model
-
         public const int WoodSlot = 0;
         public const int WireSlot = 1;
         public const int BoneSlot = 2;
         public const int GlowSlot = 3;
         public const int SlotCount = 4;
 
-        /// <summary>Height of the model from the bottom of the base to the horn tips, in meters.</summary>
         public const float Height = 0.27f;
 
-        /// <summary>Texture repeat size, in meters (32 pixels across this).</summary>
         public const float TileSize = 0.12f;
 
         public static PixelTextures.Recipe[] Recipes()
@@ -35,7 +27,7 @@ namespace Crew.Items
                 GrimeAmount = 0.35f,
                 SpeckAmount = 0.06f,
                 Contrast = 0.55f,
-                Stripes = true, // wood grain
+                Stripes = true,
             };
             r[WireSlot] = new PixelTextures.Recipe
             {
@@ -63,16 +55,11 @@ namespace Crew.Items
             return r;
         }
 
-        /// <summary>
-        /// Builds the totem upright: base at <paramref name="origin"/>, along <paramref name="up"/>, facing
-        /// <paramref name="front"/>, scaled by <paramref name="scale"/>.
-        /// </summary>
         public static void Build(MeshKit k, Vector3 origin, Vector3 up, Vector3 front, float scale = 1f)
         {
             int start = k.Vertices.Count;
             k.TileSize = TileSize;
             BuildUpright(k);
-            // Move the upright model (y up, faces toward +z) into place.
             Vector3 u = up.normalized;
             Vector3 f = (front - u * Vector3.Dot(front, u)).normalized;
             Vector3 r = Vector3.Cross(u, f);
@@ -90,35 +77,28 @@ namespace Crew.Items
             const float baseH = 0.026f, bodyH = 0.17f, capH = 0.02f;
             const float bodyBottom = baseH, bodyTop = baseH + bodyH;
 
-            // Plinth, pillar and cap: dark carved wood.
             k.Use(WoodSlot);
             k.Block(Vector3.zero, baseH, 0.1f, 0.094f, 0.088f, 0.082f);
             k.Block(new Vector3(0, bodyBottom, 0), bodyH, 0.074f, 0.068f, 0.066f, 0.06f);
             k.Block(new Vector3(0, bodyTop, 0), capH, 0.084f, 0.078f, 0.074f, 0.066f);
 
-            // Three faces stacked up the front.
             const int faces = 3;
             float section = bodyH / faces;
             for (int i = 0; i < faces; i++)
             {
                 float cy = bodyBottom + section * (i + 0.5f);
-                // Front of the pillar at this height (it tapers toward the top).
                 float t = (cy - bodyBottom) / bodyH;
                 float zf = Mathf.Lerp(0.034f, 0.03f, t);
                 float halfW = Mathf.Lerp(0.037f, 0.033f, t);
                 bool top = i == faces - 1;
 
-                // Heavy brow ridge.
                 k.Use(WoodSlot);
                 k.Box(new Vector3(0, cy + 0.015f, zf + 0.004f), new Vector3(halfW * 1.9f, 0.007f, 0.009f));
-                // Eyes: glowing on the top face, bone inlays below.
                 k.Use(top ? GlowSlot : BoneSlot);
                 k.Box(new Vector3(-0.014f, cy + 0.007f, zf + 0.0015f), new Vector3(0.012f, 0.006f, 0.005f));
                 k.Box(new Vector3(0.014f, cy + 0.007f, zf + 0.0015f), new Vector3(0.012f, 0.006f, 0.005f));
-                // A wedge of a nose.
                 k.Use(WoodSlot);
                 k.Block(new Vector3(0, cy - 0.008f, zf), 0.012f, 0.011f, 0.012f, 0.004f, 0.004f, -0.004f);
-                // A row of square teeth.
                 k.Use(BoneSlot);
                 for (int tooth = 0; tooth < 4; tooth++)
                 {
@@ -127,7 +107,6 @@ namespace Crew.Items
                 }
             }
 
-            // Two horns sweeping up and out of the cap.
             k.Use(BoneSlot);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -138,7 +117,6 @@ namespace Crew.Items
                 k.Tube(mid, tip, 0.006f, 0.0006f, 6);
             }
 
-            // Rusty wire wrapped round the pillar in two bands of two strands.
             k.Use(WireSlot);
             float[] bands = { bodyBottom + bodyH / 3f - 0.003f, bodyBottom + bodyH * 2f / 3f - 0.003f };
             foreach (float y in bands)
@@ -148,19 +126,16 @@ namespace Crew.Items
                     float sy = y + strand * 0.0065f;
                     float t = (sy - bodyBottom) / bodyH;
                     float radius = Mathf.Lerp(0.052f, 0.048f, t);
-                    // Tilted a touch so the wraps look hand tied.
                     Vector3 normal = new Vector3(0.06f * (strand == 0 ? 1f : -1f), 1f, 0.05f);
                     k.Torus(new Vector3(0, sy, 0), normal, radius, 0.0026f, 8, 4);
                 }
             }
         }
 
-        // ------------------------------------------------------------------ First-person sprite
-
-        /// <summary>Size of the hand sprite in pixels, the same as the game's disk sprite.</summary>
+        // Size of the hand sprite in pixels, the same as the game's disk sprite
         public const int SpriteSize = 128;
 
-        /// <summary>Pixels per meter of the hand sprite, the same as the game's disk sprite.</summary>
+        // Pixels per meter of the hand sprite, the same as the game's disk sprite
         public const float SpritePixelsPerUnit = 100f;
 
         private static readonly Color32 Clear = new Color32(0, 0, 0, 0);
@@ -168,17 +143,13 @@ namespace Crew.Items
 
         private enum Mat : byte { None, Wood, WoodSide, WoodDark, WoodLight, Wire, WireDark, Bone, BoneDark, Glow, GlowCore }
 
-        /// <summary>
-        /// First-person hand sprite: 128 px pixel art in the game's style, tilted like the disk. Rows run bottom
-        /// to top (SetPixels32 order).
-        /// </summary>
+        // First-person hand sprite: 128 px pixel art in the game's style, tilted like the disk
         public static Color32[] DrawSprite()
         {
             const int n = SpriteSize;
             var design = new Mat[n, n];
             Paint(design);
 
-            // Tilt it a little, as the disk sprite is, sampling the design at each output pixel.
             float angle = -9f * Mathf.Deg2Rad;
             float cos = Mathf.Cos(angle), sin = Mathf.Sin(angle);
             const float cx = 64f, cy = 62f;
@@ -226,22 +197,17 @@ namespace Crew.Items
                 || (y > 0 && mats[x, y - 1] != Mat.None) || (y < n - 1 && mats[x, y + 1] != Mat.None);
         }
 
-        /// <summary>Draws the upright totem into the grid (x right, y up), centered on x = 64.</summary>
         private static void Paint(Mat[,] g)
         {
             const int mid = 64;
-            // Plinth.
             Trapezoid(g, 12, 21, 27, 24, Mat.Wood, 5);
             Fill(g, mid - 27, 12, mid + 27, 13, Mat.WoodDark);
-            // Pillar.
             const int bodyBottom = 21, bodyTop = 90;
             Trapezoid(g, bodyBottom, bodyTop, 20, 17, Mat.Wood, 5);
-            // Cap.
             Trapezoid(g, bodyTop, bodyTop + 8, 25, 22, Mat.Wood, 5);
             Fill(g, mid - 25, bodyTop, mid + 25, bodyTop, Mat.WoodDark);
             Fill(g, mid - 22, bodyTop + 8, mid + 22, bodyTop + 8, Mat.WoodLight);
 
-            // Horns, curving up and out from the cap.
             for (int side = -1; side <= 1; side += 2)
             {
                 for (int y = bodyTop + 9; y <= 124; y++)
@@ -259,17 +225,14 @@ namespace Crew.Items
                 }
             }
 
-            // Three faces.
             const int faces = 3;
             float section = (bodyTop - bodyBottom) / (float)faces;
             for (int i = 0; i < faces; i++)
             {
                 int cy = Mathf.RoundToInt(bodyBottom + section * (i + 0.5f));
                 bool top = i == faces - 1;
-                // Brow: a lit top edge over a dark shadow.
                 Fill(g, mid - 17, cy + 8, mid + 15, cy + 8, Mat.WoodLight);
                 Fill(g, mid - 17, cy + 6, mid + 15, cy + 7, Mat.WoodDark);
-                // Eyes.
                 for (int side = -1; side <= 1; side += 2)
                 {
                     int ex = mid + side * 7;
@@ -284,14 +247,12 @@ namespace Crew.Items
                         Fill(g, ex - 2, cy + 3, ex + 1, cy + 4, Mat.Bone);
                     }
                 }
-                // Nose: a wedge, lit on its left.
                 for (int y = cy - 4; y <= cy + 1; y++)
                 {
                     int half = (cy + 1 - y) / 2 + 1;
                     Fill(g, mid - half, y, mid - 1, y, Mat.WoodLight);
                     Fill(g, mid, y, mid + half - 1, y, Mat.WoodDark);
                 }
-                // Mouth and teeth.
                 Fill(g, mid - 9, cy - 9, mid + 8, cy - 6, Mat.WoodDark);
                 for (int tooth = 0; tooth < 4; tooth++)
                 {
@@ -299,7 +260,6 @@ namespace Crew.Items
                     Fill(g, tx, cy - 8, tx + 2, cy - 7, Mat.Bone);
                     Set(g, tx + 2, cy - 8, Mat.BoneDark);
                 }
-                // A carved groove between faces.
                 if (i > 0)
                 {
                     int gy = Mathf.RoundToInt(bodyBottom + section * i);
@@ -307,7 +267,6 @@ namespace Crew.Items
                 }
             }
 
-            // Wire wraps: two strands tied round each groove between the faces, sticking out past the sides.
             for (int band = 1; band < faces; band++)
             {
                 int groove = Mathf.RoundToInt(bodyBottom + section * band);
@@ -325,7 +284,6 @@ namespace Crew.Items
             }
         }
 
-        /// <summary>A horizontally centered trapezoid; the right <paramref name="side"/> pixels are in shadow.</summary>
         private static void Trapezoid(Mat[,] g, int y0, int y1, int halfBottom, int halfTop, Mat m, int side)
         {
             for (int y = y0; y <= y1; y++)
@@ -359,7 +317,7 @@ namespace Crew.Items
             }
         }
 
-        /// <summary>Color of one pixel: the material's color with grainy, banded noise like the game's art.</summary>
+        // Color of one pixel: the material's color with grainy, banded noise like the game's art
         private static Color32 Shade(Mat m, int x, int y)
         {
             Color c;
@@ -377,7 +335,6 @@ namespace Crew.Items
                 case Mat.GlowCore: return new Color32(255, 236, 150, 255);
                 default: return Clear;
             }
-            // Wood grain runs up the totem; everything gets fine speckle.
             float grain = m == Mat.Wood || m == Mat.WoodSide ? Hash(x / 2, y / 7, 17) : 0.5f;
             float speck = Hash(x, y, 31);
             float shade = 0.82f + 0.22f * grain + (speck > 0.9f ? 0.12f : speck < 0.08f ? -0.14f : 0f);

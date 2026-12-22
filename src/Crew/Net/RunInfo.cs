@@ -4,10 +4,7 @@ using System.Linq;
 
 namespace Crew.Net
 {
-    /// <summary>
-    /// The host's current run, in lobby data for late joiners. Format:
-    /// "runId;seed;gamemodeName;setting1,setting2".
-    /// </summary>
+    // The host's current run, in lobby data for late joiners
     public struct RunInfo
     {
         public int RunId;

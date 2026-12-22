@@ -4,25 +4,21 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// In co-op the pause menu doesn't stop the game: it only takes your hands off the controls while the world
-    /// and teammates carry on.
-    /// </summary>
+    // Co-op pause doesn't stop the game, only local input
     public class CoopPause : MonoBehaviour
     {
         public static CoopPause Instance { get; private set; }
 
-        /// <summary>Our pause menu is open but the game keeps running.</summary>
+        // Our pause menu is open but the game keeps running
         public static bool SoftPaused { get; private set; }
 
-        /// <summary>The pause menu is up, whether or not the game is actually stopped.</summary>
+        // The pause menu is up, whether or not the game is actually stopped
         public static bool InPauseMenu => CL_GameManager.gMan != null && (CL_GameManager.gMan.isPaused || SoftPaused);
 
         internal static bool InCoop => NetSession.Instance != null && NetSession.Instance.InLobby && CL_GameManager.IsInGame();
 
         private static int unpausedFrame = -1;
         private static bool lockedCamera;
-        /// <summary>Whether input was already locked (a terminal, a cutscene, Teeth) when the menu opened.</summary>
         private static bool inputWasLocked;
         private static readonly AccessTools.FieldRef<ENT_Player, bool> CamLocked = AccessTools.FieldRefAccess<ENT_Player, bool>("camLocked");
 
@@ -40,7 +36,7 @@ namespace Crew.World
             }
         }
 
-        /// <summary>Right after the game opened its pause menu: keep the world running.</summary>
+        // Right after the game opened its pause menu: keep the world running
         internal static void Soften(CL_GameManager gMan)
         {
             gMan.isPaused = false;
@@ -53,8 +49,7 @@ namespace Crew.World
             gMan.lockPlayerInput = true;
             SoftPaused = true;
             ENT_Player player = ENT_Player.playerObject;
-            // Only lock (and later unlock) the camera if nothing else already had it locked: closing the
-            // menu used to free the camera and controls while sat at a terminal or held by a cutscene.
+            // Only lock if not already locked, or closing the menu frees terminals and cutscenes
             if (player != null && !lockedCamera && !CamLocked(player))
             {
                 player.LockCamera();
@@ -97,8 +92,7 @@ namespace Crew.World
         [HarmonyPrefix]
         private static bool PausePrefix()
         {
-            // Closing the menu with the pause key: the game's own "pause pressed while not paused" check
-            // sees the same key press in the same frame and would open it again.
+            // Eat the key press, or the game reopens the menu this frame
             return !(CoopPause.SoftPaused || CoopPause.InCoop && CoopPause.PausedThisFrame);
         }
 

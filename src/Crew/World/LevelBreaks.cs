@@ -7,11 +7,7 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Permanent level changes that used to happen on one PC only, now shared: breakable handholds
-    /// (CL_Handhold_Breakable, anyone on it drops), shatter props (UT_ShatterProp), and item slots
-    /// (UT_InsertableItem, except on terminals, which stay personal).
-    /// </summary>
+    // Syncs breakable handholds, shatter props and item slots
     public class LevelBreaks : MonoBehaviour
     {
         public static LevelBreaks Instance { get; private set; }
@@ -53,7 +49,7 @@ namespace Crew.World
             T c = FindById<T>(id);
             if (c == null)
             {
-                return; // already gone here, or not built yet
+                return;
             }
             Applying = true;
             try

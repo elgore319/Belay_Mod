@@ -7,16 +7,7 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Loose physics props (CL_Prop) move the same for everyone. Each gets the same id on every PC. Whoever moves
-    /// it owns it (holder, else nearest player when knocked) and streams it; others play it back kinematic until
-    /// it rests. Holder beats pusher, then lower Steam id wins. Breaks are shared. Pickable items are left to <see
-    /// cref="ItemSync"/>.
-    /// A prop a teammate is moving is kinematic here, and a kinematic body moved into the player's character
-    /// controller wins: the controller's overlap recovery shoves the player out of it, sometimes through a wall or
-    /// out of the level. So while a prop is played back the local player passes through it, and contact only
-    /// comes back once the prop is ours again and no longer overlaps the player.
-    /// </summary>
+    // Loose physics props move the same for everyone
     public class PropSync : MonoBehaviour
     {
         private const float SendInterval = 1f / 15f;
@@ -48,7 +39,6 @@ namespace Crew.World
             public Vector3 TargetVel;
             public Vector3 TargetAngVel;
 
-            /// <summary>The local player's controller this prop currently ignores, or null.</summary>
             public Collider IgnoredPlayer;
         }
 
@@ -79,8 +69,6 @@ namespace Crew.World
         internal static bool Live => Instance != null && Plugin.SyncProps.Value && NetSession.Instance != null
             && NetSession.Instance.InLobby && WorldSpace.Ready;
 
-        // ---------------------------------------------------------------- Registry
-
         internal void OnPropStarted(CL_Prop prop)
         {
             if (prop == null || byProp.ContainsKey(prop) || prop.GetComponent<Item_Object>() != null
@@ -106,10 +94,7 @@ namespace Crew.World
             IgnoreTeammateBodies(prop);
         }
 
-        /// <summary>
-        /// Teammate bodies don't shove props here (they aren't pushing on their PC). Holding, hits and knocks sync
-        /// instead.
-        /// </summary>
+        // Teammate bodies don't shove props here
         private static void IgnoreTeammateBodies(CL_Prop prop)
         {
             List<Collider> colliders = prop.GetColliders();
@@ -142,7 +127,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>A local test bot only exists on this PC, so its body really does knock props around.</summary>
         private static bool IsLocalBot(RemoteBody body)
         {
             return body != null && body.Owner != null && Bot.TestBot.Instance != null && Bot.TestBot.Instance.IsBot(body.Owner.SteamId);
@@ -173,8 +157,6 @@ namespace Crew.World
             }
             return h == 0 ? 1u : h;
         }
-
-        // ---------------------------------------------------------------- Ownership and sending
 
         private void Update()
         {
@@ -246,7 +228,6 @@ namespace Crew.World
                 {
                     if (Time.unscaledTime - e.LastReceived > RemoteTimeout)
                     {
-                        // The owner went quiet (left, or the prop left their loaded area): our physics takes over.
                         ReleaseRemote(e, true);
                     }
                     continue;
@@ -267,7 +248,6 @@ namespace Crew.World
                 {
                     if (!e.LocalHeld && e.RestTime >= RestBeforeRelease)
                     {
-                        // Settled: send where it came to rest and let everyone's physics have it back.
                         SendState(e, true);
                         e.LocalOwner = false;
                     }
@@ -327,7 +307,6 @@ namespace Crew.World
             byte flags = 0;
             if (e.LocalHeld) flags |= FlagHeld;
             if (resting) flags |= FlagResting;
-            // Settling is the update that matters most, so it goes reliably.
             NetSession.Instance.Send(PacketType.PropState, w =>
             {
                 w.Write(e.Id);
@@ -339,9 +318,7 @@ namespace Crew.World
             }, reliable: resting);
         }
 
-        // ---------------------------------------------------------------- Player contact
-
-        /// <summary>A teammate is driving this prop: let the local player pass through it instead of being shoved.</summary>
+        // A teammate is driving this prop: let the local player pass through it instead of being shoved
         private static void IgnorePlayer(Entry e)
         {
             Collider player = ENT_Player.playerObject != null ? ENT_Player.playerObject.cCon : null;
@@ -357,7 +334,6 @@ namespace Crew.World
             e.IgnoredPlayer = player;
         }
 
-        /// <summary>Back in our physics: touch the player again, but only once they're clear of each other.</summary>
         private void TryRestorePlayer(Entry e)
         {
             Collider player = e.IgnoredPlayer;
@@ -413,8 +389,6 @@ namespace Crew.World
             }
         }
 
-        // ---------------------------------------------------------------- Receiving
-
         private void HandleState(SteamId origin, System.IO.BinaryReader r)
         {
             uint id = r.ReadUInt32();
@@ -445,7 +419,6 @@ namespace Crew.World
             }
             else if (e.LocalOwner && resting)
             {
-                // Their old update after we took over; ours is newer.
                 return;
             }
 
@@ -520,7 +493,6 @@ namespace Crew.World
                 {
                     continue;
                 }
-                // Carry on along the last known velocity between updates, then ease toward it.
                 e.TargetPos += e.TargetVel * dt;
                 if (e.TargetAngVel.sqrMagnitude > 1e-4f)
                 {
@@ -537,8 +509,6 @@ namespace Crew.World
                 e.Body.MoveRotation(Quaternion.Slerp(e.Body.rotation, e.TargetRot, t));
             }
         }
-
-        // ---------------------------------------------------------------- Breaking
 
         internal void OnLocalKill(CL_Prop prop)
         {

@@ -3,11 +3,7 @@ using UnityEngine;
 
 namespace Crew.Revive
 {
-    /// <summary>
-    /// The biochamber's revive effects: growth medium filling and draining the glass, bubbles, sparks off the
-    /// control box, steam venting round the base, and synthesized sounds (ReviveSounds). Built the first time a chamber revives somebody. Every PC plays the revive itself
-    /// when it hears about it, so everyone sees the same thing.
-    /// </summary>
+    // Biochamber revive effects
     internal class ChamberFx : MonoBehaviour
     {
         private static Material puffMaterial, fluidMaterial;
@@ -30,7 +26,6 @@ namespace Crew.Revive
         private void Build()
         {
             Materials();
-            // Growth medium: an amber-green column inside the glass, scaled up from the floor.
             var kit = new MeshKit(1);
             float height = BioChamberLook.GlassTop - BioChamberLook.FloorHeight - 0.12f;
             kit.Loft(new[] { new Vector4(0f, BioChamberLook.GlassRadius - 0.03f, BioChamberLook.GlassRadius - 0.03f, 0f),
@@ -124,7 +119,6 @@ namespace Crew.Revive
                 return;
             }
             Shader sprite = Shader.Find("Sprites/Default");
-            // A soft round puff, used for bubbles, sparks and steam alike (tinted per particle).
             const int n = 32;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
             var px = new Color32[n * n];

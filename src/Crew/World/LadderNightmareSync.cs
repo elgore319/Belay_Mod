@@ -7,11 +7,7 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Ladder mode's nightmare (DEN_LadderNightmare) runs on each PC for its own player only. Each PC now
-    /// streams where its own one is, and draws a look-alike copy of every teammate's. Display only: the copies
-    /// make no sound and can't hurt anyone.
-    /// </summary>
+    // Ladder mode's nightmare runs on each PC for its own player only
     public class LadderNightmareSync : MonoBehaviour
     {
         private const float SendInterval = 0.1f;
@@ -128,14 +124,12 @@ namespace Crew.World
             }
         }
 
-        /// <summary>A renderers-only copy of this PC's nightmare, or null if this PC has none to copy.</summary>
         private GameObject MakeCopy()
         {
             if (local == null)
             {
                 return null;
             }
-            // Copied under an inactive parent so none of its scripts wake up before they're stripped.
             var holder = new GameObject("LadderNightmareHolder");
             holder.SetActive(false);
             GameObject copy = Instantiate(local.gameObject, holder.transform);
@@ -153,7 +147,6 @@ namespace Crew.World
                     }
                     catch (System.Exception)
                     {
-                        // Something else still requires it; the next pass gets it.
                     }
                 }
             }

@@ -7,32 +7,23 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// A teammate drawn with one of the game's own models (roach for Roach Mode; zombie scientist, zombie guard
-    /// and the Soach as looks). Copied from loaded assets, stripped to renderers and bones, and posed from the
-    /// hidden climber's skeleton.
-    /// </summary>
+    // A teammate drawn with one of the game's own models
     public sealed class GameModelAvatar
     {
         public const string GiantRoach = "roach", ZombieScientist = "zombie-scientist", ZombieSecurity = "zombie-security",
             Soach = "soach", RadSuit = "radsuit";
 
-        /// <summary>How one game model is found, cleaned up and rigged.</summary>
+        // How one game model is found, cleaned up and rigged
         private sealed class Spec
         {
             public Func<GameObject> Source;
-            /// <summary>Child objects to throw away (other variants, loot, scanner markers, parasites...).</summary>
             public string[] Remove = new string[0];
-            /// <summary>Keep the model's own animation (the roach scuttles on its own).</summary>
             public bool KeepAnimator;
-            /// <summary>Two bones that give the model's facing: front minus back, or right minus left.</summary>
             public string Front, Back, Left, Right;
-            /// <summary>Height to scale the model to, in meters; 0 keeps the game's own size.</summary>
+            // Height to scale the model to, in meters; 0 keeps the game's own size
             public float Height;
             public string Hips;
-            /// <summary>Arm and leg chains: upper bone, lower bone, end bone.</summary>
             public string[] ArmL, ArmR, LegL, LegR;
-            /// <summary>Optional hind legs (the Soach walks on four): they step with the opposite climber leg.</summary>
             public string[] RearL, RearR;
             public string Head;
         }
@@ -88,20 +79,15 @@ namespace Crew.Players.Avatar
         private readonly float groundOffset;
         private readonly Transform hips, head;
         private readonly Transform[][] chains = new Transform[6][];
-        /// <summary>Where each hind foot and knee stand at rest, relative to the model root.</summary>
         private readonly Vector3[] rearFoot = new Vector3[2], rearKnee = new Vector3[2];
         private readonly List<KeyValuePair<Transform, Quaternion>> rest = new List<KeyValuePair<Transform, Quaternion>>();
         private float hang;
 
-        /// <summary>The copied game model (for the totem revive, <see cref="ModelReform"/>).</summary>
         internal Transform Model => model;
 
         private static readonly Dictionary<string, GameObject> sources = new Dictionary<string, GameObject>();
 
-        /// <summary>
-        /// Finds every model's source ahead of time (the Soach's Bazaar level loads in the background), so
-        /// picking a look in the outfit screen shows it straight away instead of a moment later.
-        /// </summary>
+        // Find model sources ahead of time so the outfit screen shows them at once
         public static void Warm()
         {
             foreach (KeyValuePair<string, Spec> pair in Specs)
@@ -110,7 +96,7 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>The game object a model is copied from, found once and kept; null while it's still loading.</summary>
+        // The game object a model is copied from, found once and kept; null while it's still loading
         private static GameObject Source(string kind, Spec spec)
         {
             if (sources.TryGetValue(kind, out GameObject found) && found != null)
@@ -135,7 +121,6 @@ namespace Crew.Players.Avatar
             }
             if (source == null)
             {
-                // Checked again soon: the Bazaar's background load usually lands within a second.
                 retryAt[kind] = Time.unscaledTime + 0.25f;
                 return null;
             }
@@ -146,11 +131,7 @@ namespace Crew.Players.Avatar
 
         private static readonly HashSet<int> fullTextures = new HashSet<int>();
 
-        /// <summary>
-        /// Asks for every texture on the model at full detail. The game streams texture detail by distance from
-        /// its own cameras, and a model standing below the world (the outfit screen) or just copied otherwise
-        /// starts on the lowest level, a flat grey, until streaming catches up.
-        /// </summary>
+        // Asks for every texture on the model at full detail
         private static void FullTextures(GameObject model)
         {
             try
@@ -179,7 +160,7 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>Builds the model, or returns null while the game hasn't loaded it (tried again later).</summary>
+        // Builds the model, or returns null while the game hasn't loaded it
         public static GameModelAvatar Create(string kind, Transform parent)
         {
             if (kind == null || !Specs.TryGetValue(kind, out Spec spec))
@@ -209,7 +190,7 @@ namespace Crew.Players.Avatar
             root = new GameObject("GameModel_" + kind).transform;
             root.SetParent(parent, false);
 
-            // Copy it under an inactive holder so none of the game's scripts wake up, then strip them.
+            // Copy it under an inactive holder so none of the game's scripts wake up, then strip them
             var holder = new GameObject("Crew_ModelHolder");
             holder.SetActive(false);
             GameObject copy = UnityEngine.Object.Instantiate(source, holder.transform, false);
@@ -252,7 +233,6 @@ namespace Crew.Players.Avatar
             chains[4] = Chain(spec.RearL);
             chains[5] = Chain(spec.RearR);
 
-            // Face +z, stand on the ground, and match the climber's size.
             Vector3 forward = Vector3.forward;
             Transform front = Find(spec.Front), back = Find(spec.Back), left = Find(spec.Left), right = Find(spec.Right);
             if (front != null && back != null)
@@ -278,7 +258,7 @@ namespace Crew.Players.Avatar
             }
             if (spec.Height > 0f && high > low)
             {
-                // Shrunk with the climber, so heads sit at the player's camera instead of above it.
+                // Shrunk with the climber, so heads sit at the player's camera instead of above it
                 float scale = spec.Height * PlayerSize.Scale * (ClimberAvatar.ShrinkToCamera / 0.83f) / (high - low);
                 model.localScale = Vector3.one * scale;
                 low = root.position.y + (low - root.position.y) * scale;
@@ -308,14 +288,12 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>Poses the model from the hidden climber that was just posed.</summary>
         public void Follow(ClimberAvatar.Skeleton s, Vector3 feet, float yaw, Vector3 velocity, bool hanging, float dt)
         {
             root.SetPositionAndRotation(feet, Quaternion.Euler(0f, yaw, 0f));
             if (animator != null)
             {
-                // The roach runs its own scuttle; speed it up with the teammate, and tilt it up the wall
-                // while they hang on.
+                // The roach runs its own scuttle; speed it up with the teammate, and tilt it up the wall while they hang on
                 float speed = new Vector2(velocity.x, velocity.z).magnitude + Mathf.Abs(velocity.y) * 0.5f;
                 animator.speed = Mathf.Lerp(0.15f, 1.6f, Mathf.Clamp01(speed / 3.5f));
                 hang = Mathf.MoveTowards(hang, hanging ? 1f : 0f, dt * 3f);
@@ -331,7 +309,6 @@ namespace Crew.Players.Avatar
             Quaternion yawRotation = Quaternion.Euler(0f, yaw, 0f);
             if (hips != null)
             {
-                // Lean and twist with the climber's torso, and sit at its pelvis height.
                 hips.rotation = s.Torso * Quaternion.Inverse(yawRotation) * hips.rotation;
                 hips.position = s.Pelvis;
             }
@@ -343,8 +320,6 @@ namespace Crew.Players.Avatar
             Reach(chains[1], s.RightHand, s.RightElbow);
             Reach(chains[2], s.LeftFoot, s.LeftKnee);
             Reach(chains[3], s.RightFoot, s.RightKnee);
-            // Hind legs trot with the diagonal leg: the left hind steps with the right foot and the right
-            // hind with the left, copying that foot's stride (forward/back and lift) from where they rest.
             StepRear(chains[4], 0, s.RightFoot);
             StepRear(chains[5], 1, s.LeftFoot);
         }
@@ -376,7 +351,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>Two-bone reach with the model's own bone lengths, bending toward the climber's joint.</summary>
         private static void Reach(Transform[] chain, Vector3 target, Vector3 pole)
         {
             if (chain == null)
@@ -398,7 +372,7 @@ namespace Crew.Players.Avatar
             Aim(lower, end.position, start + dir * d);
         }
 
-        /// <summary>Turns a bone so that its child at <paramref name="childNow"/> points at <paramref name="goal"/>.</summary>
+        // Turns a bone so that its child at childNow points at goal
         private static void Aim(Transform bone, Vector3 childNow, Vector3 goal)
         {
             Vector3 from = childNow - bone.position, to = goal - bone.position;
@@ -451,7 +425,6 @@ namespace Crew.Players.Avatar
             return null;
         }
 
-        /// <summary>Removes everything but transforms, renderers, mesh filters and (optionally) the animator.</summary>
         private static void Strip(GameObject copy, bool keepAnimator)
         {
             for (int pass = 0; pass < 3; pass++)
@@ -468,13 +441,11 @@ namespace Crew.Players.Avatar
                     }
                     catch (Exception)
                     {
-                        // Something else still requires it; the next pass gets it.
                     }
                 }
             }
             foreach (Renderer r in copy.GetComponentsInChildren<Renderer>(true))
             {
-                // Scanner dots and other sprites are markers, not the body.
                 if (r is SpriteRenderer || r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer)
                 {
                     r.enabled = false;
@@ -490,10 +461,6 @@ namespace Crew.Players.Avatar
         private static readonly Dictionary<string, AsyncOperationHandle<GameObject>> bazaarLoads = new Dictionary<string, AsyncOperationHandle<GameObject>>();
         private static float nextSceneScan;
 
-        /// <summary>
-        /// The shopkeeper lives in the Bazaar level, which isn't loaded until reached. Load its prefabs on our own
-        /// Addressables handle and take just him out. Returns null until then; the caller retries.
-        /// </summary>
         private static GameObject SoachTrader()
         {
             foreach (M_Level.LevelAssetHolder holder in BazaarLevels())
@@ -530,7 +497,6 @@ namespace Crew.Players.Avatar
                     bazaarLoads[holder.id] = default(AsyncOperationHandle<GameObject>);
                 }
             }
-            // Last resort: a Bazaar the run already spawned.
             if (Time.unscaledTime >= nextSceneScan)
             {
                 nextSceneScan = Time.unscaledTime + 30f;
@@ -565,7 +531,7 @@ namespace Crew.Players.Avatar
 
         private static List<M_Level.LevelAssetHolder> bazaarLevels;
 
-        /// <summary>Every level in the game's databases whose id names the Bazaar.</summary>
+        // Every level in the game's databases whose id names the Bazaar
         private static List<M_Level.LevelAssetHolder> BazaarLevels()
         {
             if (bazaarLevels != null && bazaarLevels.Count > 0)

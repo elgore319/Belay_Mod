@@ -5,24 +5,14 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>Marks a copy of a game terminal that Crew placed for shortcut voting.</summary>
+    // Marks a copy of a game terminal that Crew placed for shortcut voting
     public class VoteTerminalMarker : MonoBehaviour
     {
         public M_Level Level;
-        /// <summary>Placed by a shortcut in a level with no game terminal: only for shortcut votes.</summary>
         public bool ByShortcut;
     }
 
-    /// <summary>
-    /// A terminal just for votes. Placed beside a level's game terminal when there are shortcuts before the next
-    /// one, with an empty desktop and amber tint. Sitting at it offers Shortcut or Normal path per shortcut ahead;
-    /// the first pick starts the team vote and anyone can vote at their own copy (results and branch seeding in
-    /// ShortcutSync). In an interlude or breakroom with a way on it's also placed for the area vote (AreaVote),
-    /// asked first. The game's own terminals never start votes. With no clear spot it goes in the least blocked
-    /// one. A level with a shortcut still to vote on and no game terminal of its own (the Habitation labs' ladders,
-    /// the Nest's lever skips) gets a vote terminal by the shortcut, copied from one seen earlier in the run, so
-    /// every shortcut can be voted on.
-    /// </summary>
+    // A terminal just for votes
     public class VoteTerminal : MonoBehaviour
     {
         public static VoteTerminal Instance { get; private set; }
@@ -44,7 +34,6 @@ namespace Crew.World
             return os != null && os.worldInterface != null && os.worldInterface.GetComponentInParent<VoteTerminalMarker>() != null;
         }
 
-        /// <summary>Dev menu: each placed vote terminal's level and where you sit to use it.</summary>
         internal static List<(M_Level level, Vector3 seat)> AllPlaced()
         {
             var list = new List<(M_Level, Vector3)>();
@@ -66,18 +55,14 @@ namespace Crew.World
             return level != null && placed.TryGetValue(level, out var m) && m != null;
         }
 
-        /// <summary>This level's vote terminal can hold the area vote (it sits by the room's own terminal).</summary>
         internal static bool HasAreaVoteFor(M_Level level)
         {
             return level != null && placed.TryGetValue(level, out var m) && m != null && !m.ByShortcut;
         }
 
-        /// <summary>The level's own game terminal (never one of Crew's copies), or null.</summary>
+        // The level's own game terminal, or null
         internal static OS_Computer_Interface GameTerminalIn(M_Level level)
         {
-            // Asked every couple of seconds for every loaded level (here and by the biochambers), and most levels
-            // have no terminal: walking a whole level each time caused regular hitches. A level's terminal is
-            // part of the level, so the answer is kept; "none" is checked again now and then.
             if (terminalCache.TryGetValue(level, out var known))
             {
                 if (known.terminal != null)
@@ -109,7 +94,7 @@ namespace Crew.World
         private static readonly Dictionary<M_Level, (OS_Computer_Interface terminal, bool hadOne, float recheckAt)> terminalCache =
             new Dictionary<M_Level, (OS_Computer_Interface, bool, float)>();
 
-        /// <summary>Places this level's vote terminal copy now if it should have one (so later props avoid it).</summary>
+        // Places this level's vote terminal copy now if it should have one
         internal static void EnsureFor(M_Level level)
         {
             if (Instance == null || level == null || HasFor(level) || !ShortcutSync.Live || !level.gameObject.activeInHierarchy)
@@ -128,8 +113,6 @@ namespace Crew.World
         {
             return ShortcutSync.ShortcutsAfter(level, true).Count > 0 || (InterludeGate.IsGatedRoom(level) && InterludeGate.HasWayOn(level));
         }
-
-        // ---------------------------------------------------------------- Placing
 
         private void Update()
         {
@@ -171,7 +154,7 @@ namespace Crew.World
                 M_Level level = info?.GetLevel();
                 if (level == null || !level.gameObject.activeInHierarchy|| HasFor(level))
                 {
-                    continue; // placing needs the level's colliders, so only levels that are loaded
+                    continue;
                 }
                 OS_Computer_Interface anchor = GameTerminalIn(level);
                 if (anchor == null)
@@ -195,7 +178,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>The whole terminal prop (desk, screen, keyboard), not just its computer part.</summary>
         private static Transform PropRoot(OS_Computer_Interface anchor, M_Level level)
         {
             Transform root = anchor.transform;
@@ -209,7 +191,6 @@ namespace Crew.World
             return root;
         }
 
-        /// <summary>The prop's solid footprint (its non-trigger colliders), or its renderers if it has none.</summary>
         private static Bounds BoundsOf(Transform root)
         {
             bool any = false;
@@ -236,18 +217,13 @@ namespace Crew.World
         {
             public Vector3 Position;
             public Quaternion Rotation;
-            public Vector3 Shift; // how far the prop's footprint moves (rotation about the stand spot aside)
+            public Vector3 Shift;
             public string What;
         }
 
-        // ---------------------------------------------------------------- Vote terminals by a shortcut
-
-        /// <summary>An unused copy of a game terminal prop, kept switched off, to place where a level has none.</summary>
         private static GameObject template;
         private static GameObject templateHolder;
-        /// <summary>The prop's footprint and seat, relative to its root's position and rotation (scale left out).</summary>
         private static Vector3 templateMin, templateMax, templateSeat;
-        /// <summary>Levels where no spot was found, so it isn't tried every scan.</summary>
         private static readonly HashSet<M_Level> noSpot = new HashSet<M_Level>();
 
         private static void DropTemplate()
@@ -299,7 +275,6 @@ namespace Crew.World
             {
                 return;
             }
-            // Next to where the shortcut is entered, else where players come into the level.
             var centers = new List<Vector3>();
             foreach (UT_BranchGenerator g in shortcuts)
             {
@@ -312,7 +287,6 @@ namespace Crew.World
             }
             catch
             {
-                // no entrance: the shortcut spots will do
             }
             Vector3 seatFlat = Vector3.ProjectOnPlane(templateSeat, Vector3.up);
             float seatYaw = seatFlat.sqrMagnitude > 0.001f ? Mathf.Atan2(seatFlat.x, seatFlat.z) * Mathf.Rad2Deg : 0f;
@@ -337,7 +311,6 @@ namespace Crew.World
                         {
                             continue;
                         }
-                        // Turn it so its seat faces back toward the center (players walk up to it from there).
                         float face = Mathf.Atan2(-dir.x, -dir.z) * Mathf.Rad2Deg;
                         Quaternion rot = Quaternion.Euler(0f, face - seatYaw, 0f);
                         Vector3 pos = floor.point - Vector3.up * templateMin.y;
@@ -378,7 +351,6 @@ namespace Crew.World
             Plugin.Log.LogInfo($"Placed a vote terminal by the shortcut in {level.name} at {bestPos}" + (bestHits > 0 ? $" (touching {bestHits} things: no clear spot)" : ""));
         }
 
-        /// <summary>Solid things in the way of a copy at this spot: in its footprint, in its seat, or between seat and screen.</summary>
         private static int StandaloneBlockers(Vector3 pos, Quaternion rot)
         {
             var hit = new HashSet<Collider>();
@@ -405,7 +377,7 @@ namespace Crew.World
             int n = hit.Count;
             if (!Physics.Raycast(seat + Vector3.up * 0.5f, Vector3.down, 1.5f, ~0, QueryTriggerInteraction.Ignore))
             {
-                n++; // nowhere to stand
+                n++;
             }
             return n;
         }
@@ -414,7 +386,6 @@ namespace Crew.World
         {
             Transform root = PropRoot(anchor, level);
             Bounds bounds = BoundsOf(root);
-            // "Right" as seen by someone standing at the terminal and looking at it.
             Vector3 right = Vector3.ProjectOnPlane(root.right, Vector3.up).normalized;
             Transform stand = anchor.playerPosition;
             if (stand != null)
@@ -426,7 +397,6 @@ namespace Crew.World
                 }
             }
             if (right.sqrMagnitude < 0.01f) right = Vector3.right;
-            // Slide along the prop's own side axis, so the copy stays flush with the wall like the original.
             Vector3 sideA = Vector3.ProjectOnPlane(root.right, Vector3.up).normalized;
             Vector3 sideB = Vector3.ProjectOnPlane(root.forward, Vector3.up).normalized;
             Vector3 side = Mathf.Abs(Vector3.Dot(sideA, right)) >= Mathf.Abs(Vector3.Dot(sideB, right)) ? sideA : sideB;
@@ -471,10 +441,7 @@ namespace Crew.World
             Plugin.Log.LogInfo($"Placed a vote terminal {best.What} {root.name} in {level.name} at {best.Position}" + (bestHits > 0 ? $" (touching {bestHits} things: no clear spot)" : ""));
         }
 
-        /// <summary>
-        /// How many solid things would be in the way of using the copy: in the spot you sit or stand at, or between
-        /// your eyes there and its screen.
-        /// </summary>
+        // Counts solid things blocking the seat or the view of the screen
         private static int ViewBlockers(Bounds bounds, Transform stand, Vector3 shift, HashSet<Collider> own)
         {
             if (stand == null)
@@ -510,7 +477,7 @@ namespace Crew.World
             return c.GetComponentInParent<Players.RemoteBody>() == null && c.GetComponentInParent<Players.RemotePlayer>() == null;
         }
 
-        /// <summary>How many solid things a copy of the prop moved by shift would overlap, plus one if it has no floor.</summary>
+        // How many solid things a copy of the prop moved by shift would overlap, plus one if it has no floor
         private static int Blockers(Bounds bounds, Vector3 shift, HashSet<Collider> own)
         {
             int hits = 0;
@@ -520,7 +487,7 @@ namespace Crew.World
             {
                 if (c == null || own.Contains(c) || c.attachedRigidbody != null)
                 {
-                    continue; // loose props get pushed aside
+                    continue;
                 }
                 if (ENT_Player.playerObject != null && c.transform.IsChildOf(ENT_Player.playerObject.transform))
                 {
@@ -528,7 +495,7 @@ namespace Crew.World
                 }
                 if (c.GetComponentInParent<Players.RemoteBody>() != null || c.GetComponentInParent<Players.RemotePlayer>() != null)
                 {
-                    continue; // teammates and bots move
+                    continue;
                 }
                 hits++;
             }
@@ -555,8 +522,6 @@ namespace Crew.World
             }
             return emptyDisk;
         }
-
-        // ---------------------------------------------------------------- Voting
 
         internal void OnSatDown(OS_Manager os)
         {
@@ -675,15 +640,12 @@ namespace Crew.World
             catch (System.Exception e)
             {
                 Plugin.Log.LogWarning("Couldn't show the vote on the terminal: " + e.Message);
-                
             }
         }
 
-        // ---------------------------------------------------------------- Look
-
         private static readonly Color Amber = new Color(1f, 0.62f, 0.2f);
 
-        /// <summary>Amber-tinted body and a warm glow, so the vote terminal reads as different from the game's.</summary>
+        // Amber-tinted body and a warm glow, so the vote terminal reads as different from the game's
         private static void MakeStandOut(GameObject copy, Bounds bounds, Vector3 shift)
         {
             try

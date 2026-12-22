@@ -8,10 +8,7 @@ using UnityEngine;
 
 namespace Crew.Players
 {
-    /// <summary>
-    /// Teammates' lit items light up where they look, and their shots flash at their hand. Item sounds and other
-    /// effects are ItemEffects'.
-    /// </summary>
+    // Teammates' lit items light up where they look, and their shots flash at their hand
     public class ItemFx : MonoBehaviour
     {
         public static ItemFx Instance { get; private set; }
@@ -47,7 +44,6 @@ namespace Crew.Players
             return Quaternion.Euler(remote.Latest.Pitch, remote.Latest.Yaw, 0f) * Vector3.forward;
         }
 
-        /// <summary>A short burst of light where a teammate's gun went off.</summary>
         internal static void Flash(Vector3 at)
         {
             var go = new GameObject("Crew_MuzzleFlash");
@@ -63,8 +59,6 @@ namespace Crew.Players
             go.SetActive(true);
             Destroy(go, 0.07f);
         }
-
-        // ---------------------------------------------------------------- Held lights
 
         private static readonly AccessTools.FieldRef<CL_Lamp, float> IntensityMult = AccessTools.FieldRefAccess<CL_Lamp, float>("intensityMultiplier");
 

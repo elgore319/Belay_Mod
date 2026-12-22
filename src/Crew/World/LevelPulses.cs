@@ -10,11 +10,7 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Level effects on their own random clock now fire at once for everyone: lightning arcs, slow random timers
-    /// (sparks, bursts, flickers; anything under 1.5 s stays local), and gantry turret drone launches. The host
-    /// decides, or the first nearby PC if the host isn't close.
-    /// </summary>
+    // Fires random-timer level effects for everyone at once
     public class LevelPulses : MonoBehaviour
     {
         public static LevelPulses Instance { get; private set; }
@@ -49,9 +45,6 @@ namespace Crew.World
         internal static bool Live => InLobby && WorldSpace.Ready && !Applying;
         internal static bool IsHost => NetSession.Instance != null && NetSession.Instance.IsHost;
 
-        // ---------------------------------------------------------------- Lightning and timers
-
-        /// <summary>A client's clock runs a full cycle later than the host's, so the host's call usually comes first.</summary>
         internal static void DelayLightning(ENV_LightningDischarge l)
         {
             if (InLobby && !IsHost)
@@ -137,16 +130,10 @@ namespace Crew.World
 
         private static T FindById<T>(string id) where T : Component => IdLookup.Find<T>(id, FindObjectsInactive.Exclude);
 
-        // ---------------------------------------------------------------- Gantry drones
-
         private const float DroneTakeover = 45f;
 
         private static string DroneKey(DEN_GantryTurret g) => "gantry:" + EnemySync.KindOf(g) + EnemySync.Instance.SpawnOf(g);
 
-        /// <summary>
-        /// Whether this PC launches the drones: always on the host, or on a client that hasn't heard from the host
-        /// about this turret for a while.
-        /// </summary>
         internal static bool LaunchesHere(DEN_GantryTurret g)
         {
             if (!Live || IsHost || EnemySync.Instance == null)
@@ -198,7 +185,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>What DroneCheck does, without its "has a target here" check (the target is on another PC).</summary>
         private void Launch(DEN_GantryTurret g)
         {
             if (g.dronePods != null)

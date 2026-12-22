@@ -4,10 +4,7 @@ using UnityEngine;
 
 namespace Crew.Revive
 {
-    /// <summary>
-    /// Save terminal disk functions stay vanilla in co-op, but the save is the team's (TeamDiskSave): used only
-    /// when everyone is down. Loading it by hand stays off, since it would send one player back alone.
-    /// </summary>
+    // Disk saves are team-wide and only used when everyone is down
     [HarmonyPatch(typeof(App_SavePage))]
     internal static class SaveTerminalPatches
     {
@@ -38,7 +35,6 @@ namespace Crew.Revive
             });
         }
 
-        /// <summary>A disk save made here is the team's: tell everyone.</summary>
         [HarmonyPostfix]
         [HarmonyPatch(nameof(App_SavePage.AddSave))]
         private static void AddSavePostfix(App_SavePage __instance)
@@ -71,9 +67,7 @@ namespace Crew.Revive
         }
     }
 
-    /// <summary>
-    /// In a lobby, using a held totem revives a dead teammate where you stand, free, and uses it up.
-    /// </summary>
+    // In a lobby, using a held totem revives a dead teammate where you stand, free, and uses it up
     [HarmonyPatch(typeof(Item), nameof(Item.Use))]
     internal static class TotemInHandPatch
     {

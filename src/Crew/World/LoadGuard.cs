@@ -2,11 +2,7 @@ using HarmonyLib;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// While this PC is still building the map (the pause when the Abyss loads in, for example), starting a
-    /// teammate's sequence or world event here can break the load and leave the game on the loading screen for
-    /// good. Those wait until the build is done.
-    /// </summary>
+    // Starting a sequence while the map is still building can hang the load
     internal static class LoadGuard
     {
         private static readonly AccessTools.FieldRef<WorldLoader, bool> Loading = AccessTools.FieldRefAccess<WorldLoader, bool>("loading");

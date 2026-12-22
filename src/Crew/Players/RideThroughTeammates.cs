@@ -5,10 +5,7 @@ using UnityEngine;
 
 namespace Crew.Players
 {
-    /// <summary>
-    /// The game keeps you on a moving floor with a sphere cast from your feet, and a teammate's body in a crowded
-    /// elevator broke it (riders got flung). The cast now ignores teammates.
-    /// </summary>
+    // Keep teammates out of the game's moving-floor sphere cast
     [HarmonyPatch(typeof(ENT_Player), "Movement")]
     internal static class RideThroughTeammates
     {
@@ -47,7 +44,6 @@ namespace Crew.Players
             {
                 return Physics.SphereCast(origin, radius, direction, out hit, maxDistance, layerMask);
             }
-            // Move teammate bodies to a layer the cast skips for the length of the cast only.
             savedLayers.Clear();
             for (int i = 0; i < bodies.Count; i++)
             {

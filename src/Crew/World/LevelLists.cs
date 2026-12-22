@@ -7,18 +7,7 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Each PC picks the next stretch of levels itself when its player gets near. The pick reads more than the
-    /// seed: per-player stats and lifetime totals, run flags set by things only one player did, difficulty,
-    /// best climb distance, and each region's own leftover level pool. So areas like the Nest could come out as
-    /// different tilesets on different PCs.
-    ///
-    /// The terrain a stretch gets is decided by whoever builds it first, and every other PC builds exactly that.
-    /// The host keeps the order: a teammate about to build a stretch nobody has built yet asks the host first and
-    /// waits for the answer (a fraction of a second), so two players reaching the same spot together can't each
-    /// pick their own. Builds are keyed by the build's seed, its place in its map branch and how many times the
-    /// map was rebuilt this run, which every PC shares. Disk-save reloads are shared the same way.
-    /// </summary>
+    // Each PC picks the next stretch of levels itself when its player gets near
     public class LevelLists : MonoBehaviour
     {
         public static LevelLists Instance { get; private set; }
@@ -31,7 +20,7 @@ namespace Crew.World
             public bool Pausing;
         }
 
-        /// <summary>The build running its first step right now (when the generator makes its list).</summary>
+        // The build running its first step right now
         internal class BuildContext
         {
             public string Key;
@@ -42,20 +31,15 @@ namespace Crew.World
 
         internal static BuildContext Current;
 
-        /// <summary>How long a build waits for the host before going ahead with this PC's own pick.</summary>
         private const float AskTimeout = 3f;
-        /// <summary>How long the host holds a stretch for the teammate it let pick it.</summary>
         private const float GrantTimeout = 5f;
 
         private readonly Dictionary<string, List<Entry>> picks = new Dictionary<string, List<Entry>>();
         private readonly Dictionary<string, float> pickedAt = new Dictionary<string, float>();
-        /// <summary>Host: stretches a teammate is picking right now, and when the host said go.</summary>
         private readonly Dictionary<string, KeyValuePair<SteamId, float>> claims = new Dictionary<string, KeyValuePair<SteamId, float>>();
-        /// <summary>Client: stretches the host said this PC picks.</summary>
         private readonly HashSet<string> granted = new HashSet<string>();
         private int runId;
 
-        /// <summary>Times the whole map was rebuilt this run (disk reloads); part of every build key.</summary>
         internal static int Epoch;
 
         private void Awake()
@@ -77,8 +61,7 @@ namespace Crew.World
             if (net != null && net.InLobby && runId != net.CurrentRun.RunId)
             {
                 runId = net.CurrentRun.RunId;
-                // Keys carry the run's seed, so old picks can't be mistaken for new ones. Keep anything from the
-                // last few seconds: the new run's first picks can arrive before this PC sees the new run.
+                // Keys carry the run's seed, so old picks can't be mistaken for new ones
                 float cutoff = Time.unscaledTime - 15f;
                 var old = new List<string>();
                 foreach (KeyValuePair<string, float> pair in pickedAt)
@@ -101,10 +84,7 @@ namespace Crew.World
             pickedAt[key] = Time.unscaledTime;
         }
 
-        /// <summary>
-        /// Host: someone joined (or rejoined) mid-run with a fresh map. Send them every stretch picked so far, so
-        /// they build the same levels as the team instead of picking their own.
-        /// </summary>
+        // Host: someone joined mid-run with a fresh map
         private void CatchUp(SteamId peer)
         {
             if (picks.Count == 0 || !NetSession.Instance.IsHost)
@@ -161,7 +141,6 @@ namespace Crew.World
             NetSession net = NetSession.Instance;
             if (net.IsHost)
             {
-                // A teammate built a stretch. The first pick the host hears of stands; pass it on to everyone.
                 if (picks.TryGetValue(key, out List<Entry> first))
                 {
                     if (!SameEntries(first, list))
@@ -177,7 +156,6 @@ namespace Crew.World
                 Plugin.Log.LogInfo($"Teammate picked {n} levels for build {key}; shared with the team");
                 return;
             }
-            // From the host, whose word is final.
             if (picks.TryGetValue(key, out List<Entry> had) && SameEntries(had, list))
             {
                 return;
@@ -190,7 +168,6 @@ namespace Crew.World
             Plugin.Log.LogInfo($"Team picked {n} levels for build {key}; building the same here when we get there");
         }
 
-        /// <summary>Host: a teammate is about to build a stretch and asks who picks it.</summary>
         private void HandleClaim(SteamId origin, BinaryReader r)
         {
             string key = r.ReadString();
@@ -206,7 +183,7 @@ namespace Crew.World
             if (claims.TryGetValue(key, out KeyValuePair<SteamId, float> claim) && claim.Key != origin
                 && Time.unscaledTime - claim.Value < GrantTimeout)
             {
-                return; // someone else is picking it; everyone gets their pick when it comes in
+                return;
             }
             claims[key] = new KeyValuePair<SteamId, float>(origin, Time.unscaledTime);
             NetSession.Instance.SendTo(origin, PacketType.LevelGrant, w => w.Write(key));
@@ -221,7 +198,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>True while this PC should hold off building the stretch.</summary>
         private bool MustWait(string key)
         {
             if (picks.ContainsKey(key))
@@ -243,17 +219,13 @@ namespace Crew.World
         private static readonly AccessTools.FieldRef<WorldLoader, bool> LoadingField = AccessTools.FieldRefAccess<WorldLoader, bool>("loading");
         private static readonly AccessTools.FieldRef<WorldLoader, int> SeedField = AccessTools.FieldRefAccess<WorldLoader, int>("seed");
 
-        /// <summary>
-        /// Wraps one build: waits until it's known who picks this stretch, then runs the game's build with the
-        /// team's list swapped in (or shares this PC's pick if it's first).
-        /// </summary>
+        // Waits for the level claim, then runs the game's build with the team's list
         internal System.Collections.IEnumerator Run(System.Collections.IEnumerator inner, string key, WorldLoader loader)
         {
             int seed = SeedField(loader);
             if (MustWait(key))
             {
-                // Looks like a build in progress to the game, so it doesn't start this stretch twice meanwhile,
-                // and to anything waiting for the load (a disk reload) so it doesn't go ahead early.
+                // Mark as building so the game doesn't start this stretch twice
                 LoadingField(loader) = true;
                 WorldLoader.isLoaded = false;
                 NetSession net = NetSession.Instance;
@@ -274,7 +246,7 @@ namespace Crew.World
                 {
                     Plugin.Log.LogWarning($"No answer from the host about build {key}; building this PC's own pick");
                 }
-                SeedField(loader) = seed; // another build may have run meanwhile
+                SeedField(loader) = seed;
             }
             granted.Remove(key);
             picks.TryGetValue(key, out List<Entry> team);
@@ -302,7 +274,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>The generator just made a list for the running build: note it, or swap in the team's.</summary>
         internal static void OnList(BuildContext ctx, ref List<M_Level.LevelAssetHolder> list)
         {
             if (list == null)
@@ -324,7 +295,6 @@ namespace Crew.World
                 list = built;
                 return;
             }
-            // Copied now: a disk reload edits the list in place after this. The last list made is the one used.
             var mine = new List<Entry>(list.Count);
             foreach (M_Level.LevelAssetHolder h in list)
             {
@@ -368,10 +338,7 @@ namespace Crew.World
             return string.Join(", ", names);
         }
 
-        /// <summary>
-        /// The team's list as this PC's level holders: the same holder objects the generator uses where it can
-        /// (this PC's own pick, then the subregion's level lists), else the game's level database.
-        /// </summary>
+        // Maps the team's list to this PC's level holders
         private static List<M_Level.LevelAssetHolder> Build(List<Entry> team, List<M_Level.LevelAssetHolder> own)
         {
             var spare = new List<M_Level.LevelAssetHolder>(own);
@@ -435,11 +402,7 @@ namespace Crew.World
     [HarmonyPatch]
     internal static class LevelListPatches
     {
-        /// <summary>
-        /// Every build in a lobby run goes through LevelLists.Run. Runs after the seed patch. Builds from a
-        /// paused list (the rest of a stretch the team already picked) or from an explicit level list are left
-        /// alone: they don't pick anything new.
-        /// </summary>
+        // Every build in a lobby run goes through LevelLists.Run
         [HarmonyPatch(typeof(WorldLoader), "GenerateLevels")]
         [HarmonyPostfix]
         private static void Wrap(WorldLoader __instance, WorldLoader.BranchInfo branch, WorldLoader.GenerationParameters genParams, int ___seed, ref System.Collections.IEnumerator __result)
@@ -486,7 +449,6 @@ namespace Crew.World
             return string.Join(",", names) + "|e" + LevelLists.Epoch;
         }
 
-        /// <summary>The whole map is about to be rebuilt (a disk reload): later builds get fresh keys.</summary>
         [HarmonyPatch(typeof(WorldLoader), nameof(WorldLoader.RestartGenerationFromLevelList))]
         [HarmonyPrefix]
         private static void Rebuilt()
@@ -538,7 +500,7 @@ namespace Crew.World
             }
             if (--ctx.Depth > 0)
             {
-                return; // a list made inside another generator's list; only the outer one is used
+                return;
             }
             ctx.Depth = 0;
             try

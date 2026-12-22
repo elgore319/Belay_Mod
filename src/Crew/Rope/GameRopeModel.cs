@@ -7,25 +7,19 @@ using UnityEngine.Rendering;
 
 namespace Crew.Rope
 {
-    /// <summary>
-    /// The game's own rope segment model, taken from an ENV_Rope (the swinging ropes in levels and the one the
-    /// rebar rope leaves behind). ENV_Rope draws one copy of its segment model per node, placed at the node,
-    /// turned toward the next node and stretched along Z to the gap between them; team ropes draw the same way.
-    /// </summary>
+    // The game's own rope segment model, taken from an ENV_Rope
     public static class GameRopeModel
     {
         public struct Part
         {
             public Mesh Mesh;
             public Material[] Materials;
-            /// <summary>The part's transform relative to the segment root, with the root's own scale left out.</summary>
             public Matrix4x4 Local;
             public int Layer;
             public ShadowCastingMode Shadows;
             public bool ReceiveShadows;
         }
 
-        /// <summary>Rope item prefabs that may hold an ENV_Rope somewhere in what they spawn.</summary>
         private static readonly string[] SourceAssets = { "Item_RebarRope" };
         private const float RetrySeconds = 5f;
         private const int SearchDepth = 4;
@@ -35,7 +29,7 @@ namespace Crew.Rope
         private static float nextTry;
         private static bool logged;
 
-        /// <summary>The game's rope parts, or false until a rope has been found (looks again every few seconds).</summary>
+        // The game's rope parts, or false until a rope has been found
         public static bool TryGet(out Part[] model, out Vector3 scale)
         {
             if (parts == null && Time.unscaledTime >= nextTry)
@@ -59,7 +53,6 @@ namespace Crew.Rope
             return parts != null;
         }
 
-        /// <summary>Draws one segment model from <paramref name="from"/> to <paramref name="to"/>, like ENV_Rope.RenderRope.</summary>
         public static void DrawSegment(Part[] model, Vector3 scale, Vector3 from, Vector3 to, Vector3 up)
         {
             Vector3 dir = to - from;
@@ -113,7 +106,6 @@ namespace Crew.Rope
             }
         }
 
-        /// <summary>Looks for an ENV_Rope in a prefab and in the prefabs its scripts point at (projectiles, hit objects).</summary>
         private static bool Search(GameObject go, int depth, HashSet<int> seen)
         {
             if (go == null || !seen.Add(go.GetInstanceID()))
@@ -218,7 +210,6 @@ namespace Crew.Rope
             }
         }
 
-        /// <summary>Serialized plain classes (like an item's data) that can hold prefab links of their own.</summary>
         private static bool IsDataClass(Type t) =>
             t.IsClass && !t.IsPrimitive && t != typeof(string) && !typeof(Delegate).IsAssignableFrom(t)
             && !typeof(UnityEngine.Object).IsAssignableFrom(t) && t.Namespace?.StartsWith("System") != true

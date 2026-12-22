@@ -9,13 +9,10 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Item explosions now happen on every PC: everyone sees, hears and feels them (shake and shove). Teammate
-    /// blasts never hurt you; enemy damage is shared separately.
-    /// </summary>
+    // Item explosions now happen on every PC: everyone sees, hears and feels them
     public class Blasts : MonoBehaviour
     {
-        /// <summary>Put on a copy of someone else's blast: it shakes and shoves, never damages.</summary>
+        // Put on a copy of someone else's blast: it shakes and shoves, never damages
         internal class BlastCopy : MonoBehaviour
         {
         }
@@ -83,7 +80,6 @@ namespace Crew.World
             {
                 return;
             }
-            // The same grenade can be live on two PCs (dropped items exist on both); one blast is enough.
             float now = Time.unscaledTime;
             foreach (Recent real in recentReal)
             {
@@ -140,7 +136,6 @@ namespace Crew.World
             return null;
         }
 
-        /// <summary>A copied blast: the shake, and a shove for the local player if close enough.</summary>
         internal static void Feel(UT_Explosion e)
         {
             Vector3 at = e.transform.position;
@@ -194,7 +189,6 @@ namespace Crew.World
         private static Vector3 pendingAt;
         private static Quaternion pendingRot;
 
-        /// <summary>A grenade's timer running out on this PC: the same blast goes off for everyone.</summary>
         [HarmonyPatch(typeof(ItemExecutionModule_Grenade), nameof(ItemExecutionModule_Grenade.Execute))]
         [HarmonyPrefix]
         private static void GrenadeBefore(ItemExecutionModule_Grenade __instance, out bool __state)
@@ -208,7 +202,7 @@ namespace Crew.World
                 {
                     return;
                 }
-                // Same spot the game uses for the blast.
+                // Same spot the game uses for the blast
                 Transform drop = item.GetDropObject().transform;
                 Vector3 at = drop.position;
                 if (item.GetHandItem() != null)

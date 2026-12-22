@@ -5,16 +5,7 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Every shortcut stays shut until the team votes for it at a vote terminal. Before, a shortcut nobody had voted
-    /// on opened for the whole team as soon as one player walked into its trigger, pulled its lever or blinked into
-    /// its fissure. Now, while a shortcut is undecided (or voted down), each PC holds it shut with the level's own
-    /// parts: the doors and hatches its trigger would open stay shut, the levers that fire it are jammed, a warp
-    /// fissure that leads to it won't open, and where there's nothing to hold, the way into it is sealed with a
-    /// plate dressed like the level's walls. Its generator won't build either. Picking the shortcut at a terminal
-    /// lets it go. The main way on from a level (the Nest prison's Infested Labs exit, the way through the Body
-    /// Cavity, a challenge's own start) is never voted on.
-    /// </summary>
+    // Every shortcut stays shut until the team votes for it at a vote terminal
     internal static class ShortcutGate
     {
         private sealed class Hold
@@ -33,11 +24,6 @@ namespace Crew.World
         private static readonly HashSet<string> refusedLogged = new HashSet<string>();
         private static float nextTick;
 
-        /// <summary>
-        /// Generators that are a level's main way on, by level name and generator name (null: any). The Nest prison
-        /// has two either-or exits: walking into the Infested Labs is the normal way, the lever to the Hot Zone is the
-        /// shortcut. The Body Cavity's generators carry on the Rotten Duct shortcut once the team has taken it.
-        /// </summary>
         private static readonly (string level, string generator)[] MainWay =
         {
             ("Abyss_To_Nest_01_Prison", "Infested Labs Generator"),
@@ -60,20 +46,16 @@ namespace Crew.World
             nextTick = 0f;
         }
 
-        /// <summary>Check the holds again at the next tick (a vote just ended).</summary>
         internal static void Soon()
         {
             nextTick = 0f;
         }
-
-        // ---------------------------------------------------------------- What needs a vote
 
         private static M_Level LevelOf(UT_BranchGenerator g)
         {
             return g.currentLevel != null ? g.currentLevel : DiverLink.LevelOf(g);
         }
 
-        /// <summary>A real shortcut the team votes on, not a level's main way on or a dev tool.</summary>
         internal static bool IsVotable(UT_BranchGenerator g)
         {
             if (g == null)
@@ -96,7 +78,7 @@ namespace Crew.World
             string genName = g.name.Replace("(Clone)", "").Trim();
             if (levelName.StartsWith("CH_"))
             {
-                return false; // a challenge's own map
+                return false;
             }
             for (Transform t = g.transform; t != null && (level == null || t != level.transform); t = t.parent)
             {
@@ -113,7 +95,6 @@ namespace Crew.World
             {
                 return true;
             }
-            // Built as soon as its level switches on: that's the level's own way on, not a choice.
             if (level != null && FiringOf(g, level).Any(c => c is UT_EventOnActive))
             {
                 return false;
@@ -131,16 +112,11 @@ namespace Crew.World
             return list;
         }
 
-        /// <summary>The team hasn't picked this shortcut: nobody has voted it through yet, or it was voted down.</summary>
         internal static bool Shut(string id)
         {
             return !ShortcutSync.Approved.Contains(id) && (!ShortcutSync.Opened.Contains(id) || ShortcutSync.VotedDown.Contains(id));
         }
 
-        /// <summary>
-        /// The team picked another either-or way out of this generator's level (the Nest prison's Hot Zone over its
-        /// Infested Labs), so its main way on is shut.
-        /// </summary>
         internal static bool PartnerPicked(UT_BranchGenerator g)
         {
             M_Level level = LevelOf(g);
@@ -169,7 +145,6 @@ namespace Crew.World
             {
                 if (g != null) yield return g;
             }
-            // The Hadal diver leaves its level when it spawns, taking its shortcut generator with it.
             foreach (DEN_HadalDiver diver in DiverLink.DiversFrom(level))
             {
                 foreach (UT_BranchGenerator g in diver.GetComponentsInChildren<UT_BranchGenerator>(true))
@@ -179,7 +154,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>Shortcuts in this level the team still has to vote on (for placing a vote terminal by them).</summary>
         internal static List<UT_BranchGenerator> UndecidedIn(M_Level level)
         {
             var list = new List<UT_BranchGenerator>();
@@ -197,8 +171,6 @@ namespace Crew.World
             }
             return list;
         }
-
-        // ---------------------------------------------------------------- Holding them shut
 
         internal static void Tick()
         {
@@ -256,7 +228,7 @@ namespace Crew.World
             }
         }
 
-        /// <summary>Doors that actually close a way (not an apparition or other effect the game drives like a door).</summary>
+        // Doors that actually close a way
         private static bool RealDoor(UT_Door d)
         {
             return d != null && d.name.IndexOf("Apparition", System.StringComparison.OrdinalIgnoreCase) < 0
@@ -265,7 +237,6 @@ namespace Crew.World
 
         private static readonly HashSet<string> SharedContainers = new HashSet<string> { "Scripting", "Entities", "Props", "Dev" };
 
-        /// <summary>Holds one shortcut shut on this PC (once).</summary>
         internal static void Ensure(string id, UT_BranchGenerator g, bool sealOnly)
         {
             if (g == null || (holds.TryGetValue(id, out Hold existing) && existing.Generator != null))
@@ -279,7 +250,6 @@ namespace Crew.World
             {
                 if (!sealOnly && ShortcutSync.IsDiverLoader(g))
                 {
-                    // The lever that calls the Hadal diver jams, like it does in Iron Knuckle mode.
                     foreach (CL_HoldLever lever in ShortcutSync.DiverLevers(level))
                     {
                         if (!lever.locked)
@@ -304,7 +274,6 @@ namespace Crew.World
                     HashSet<Component> chain = Wiring.ShortcutChain(g, level);
                     hold.Doors.AddRange(chain.OfType<UT_Door>().Where(RealDoor));
                     hold.Movers.AddRange(chain.Where(c => c is UT_PathMover || c is UT_Platform || c is UT_SimpleAnimatorController));
-                    // Doors in the shortcut's own part of the level (not a shared folder like Scripting).
                     Transform root = ShortcutDoors.ShortcutRoot(g, level.transform);
                     if (root != g.transform && !SharedContainers.Contains(root.name))
                     {
@@ -316,7 +285,6 @@ namespace Crew.World
                     ShortcutDoors.Hold(hold.Doors, hold.Movers);
                 }
                 bool held = hold.Doors.Count > 0 || hold.Movers.Count > 0 || hold.Levers.Count > 0;
-                // A fissure teleport has no way to seal; its fissure stays shut instead (FissurePatches).
                 if (!held && !g.teleportPlayerIntoBranch && g.startTransform != null)
                 {
                     hold.Seal = ShortcutSync.PlaceBarrier(g.startTransform, level, sealOnly ? "main" : "shortcut");
@@ -352,10 +320,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>
-        /// Its generator fired (someone walked into its trigger) while the team hasn't picked it: nothing is built,
-        /// and the trigger is re-armed so it works once the team votes for the shortcut.
-        /// </summary>
         internal static void Refuse(UT_BranchGenerator g, string id)
         {
             if (refusedLogged.Add(id))
@@ -377,18 +341,14 @@ namespace Crew.World
             }
         }
 
-        // ---------------------------------------------------------------- Warp fissures
-
         private static readonly Dictionary<ENV_WarpFissure, List<UT_BranchGenerator>> fissureTargets = new Dictionary<ENV_WarpFissure, List<UT_BranchGenerator>>();
 
-        /// <summary>A warp fissure that leads into a shortcut the team hasn't picked (the Abyss's Lost Pier).</summary>
         internal static bool FissureShut(ENV_WarpFissure fissure)
         {
             if (fissure == null || !ShortcutSync.Live || ShortcutSync.Applying)
             {
                 return false;
             }
-            // The fissure's twins (same spot, drawn twice) share one way through.
             Transform group = fissure.transform.parent != null ? fissure.transform.parent : fissure.transform;
             foreach (ENV_WarpFissure f in group.GetComponentsInChildren<ENV_WarpFissure>(true))
             {
@@ -403,7 +363,6 @@ namespace Crew.World
             return false;
         }
 
-        /// <summary>Fissures someone tried to open while their shortcut was shut (true: opened, false: peeked).</summary>
         private static readonly Dictionary<ENV_WarpFissure, bool> heldFissures = new Dictionary<ENV_WarpFissure, bool>();
 
         internal static void HeldFissure(ENV_WarpFissure f, bool open)
@@ -411,7 +370,6 @@ namespace Crew.World
             heldFissures[f] = (heldFissures.TryGetValue(f, out bool was) && was) || open;
         }
 
-        /// <summary>The team voted a fissure's shortcut through: it opens as far as someone tried to open it.</summary>
         private static void ReopenFissures()
         {
             if (heldFissures.Count == 0)

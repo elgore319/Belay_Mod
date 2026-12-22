@@ -5,21 +5,15 @@ using UnityEngine;
 
 namespace Crew.Bot
 {
-    /// <summary>How a climbing bot paces itself.</summary>
+    // How a climbing bot paces itself
     public enum BotStyle
     {
-        /// <summary>Slower, stays further back, rests on ledges early, only makes short jumps.</summary>
         Careful,
-        /// <summary>The default.</summary>
         Steady,
-        /// <summary>Fast, stays close, takes longer jumps and rests late.</summary>
         Bold,
     }
 
-    /// <summary>
-    /// A bot's own body: walks, jumps, falls and climbs on the same holds you can, with per-hand grip stamina like
-    /// yours. TestBot picks the goal; this works out the route.
-    /// </summary>
+    // Test bot movement and climbing
     public class BotClimber
     {
         private static float Radius => RemoteBody.Radius;
@@ -44,7 +38,6 @@ namespace Crew.Bot
             public float Grip = GripMax;
             public float MoveT;
             public Vector3 MoveFrom;
-            /// <summary>Where the hand is drawn (world space of this PC).</summary>
             public Vector3 Shown;
 
             public bool HasHold => Hold != null && Hold.gameObject.activeInHierarchy;
@@ -74,7 +67,6 @@ namespace Crew.Bot
         }
 
         public readonly SteamId Self;
-        /// <summary>Capsule center, in shared space.</summary>
         public Vector3 Shared;
         public Vector3 Velocity;
         public float Yaw;
@@ -87,18 +79,13 @@ namespace Crew.Bot
         public bool Falling => !Grounded && !Hanging && !Mantling && !Grabbed;
         public float GripFraction => Mathf.Min(Hands[0].Grip, Hands[1].Grip) / GripMax;
 
-        /// <summary>Raised for fall damage (amount, cause) and for deadly falls.</summary>
         public Action<float, string> Hurt;
         public Action<string> Kill;
 
-        /// <summary>
-        /// No hold within reach: maybe make one (piton, thrown rebar). Inputs are world space; true if it made
-        /// one.
-        /// </summary>
         public Func<Vector3, Vector3, Vector3, bool> MakeHold;
         private float makeHoldCooldown;
 
-        /// <summary>A barnacle's tongue has it: it's hauled up to this point and can't climb.</summary>
+        // A barnacle's tongue has it: it's hauled up to this point and can't climb
         public Transform GrabbedBy;
         public bool Grabbed => GrabbedBy != null;
 
@@ -116,7 +103,6 @@ namespace Crew.Bot
             Self = self;
         }
 
-        /// <summary>Put the body somewhere, standing or about to fall, with fresh hands.</summary>
         public void Place(Vector3 shared, float yaw)
         {
             Shared = shared;
@@ -149,7 +135,6 @@ namespace Crew.Bot
             catchCooldown = 0.6f;
         }
 
-        /// <summary>A hit from a teammate: a hard one tears it off the wall.</summary>
         public void Knock(Vector3 velocity)
         {
             if (Hanging && velocity.magnitude > 7f)
@@ -164,9 +149,6 @@ namespace Crew.Bot
             }
         }
 
-        // ---------------------------------------------------------------- Step
-
-        /// <summary>Move one frame toward a goal (world space of this PC). Returns false if nothing moved.</summary>
         public void Step(float dt, Vector3 goal, BotStyle style, bool idle)
         {
             Vector3 pos = WorldSpace.ToLocal(Shared);
@@ -268,7 +250,6 @@ namespace Crew.Bot
                 bool goalBelow = to.y < -1.2f;
                 if (goalBelow && drop < 7f)
                 {
-                    // Step off toward a goal below.
                 }
                 else if (TryJump(pos, dir, goal, style))
                 {
@@ -276,7 +257,7 @@ namespace Crew.Bot
                 }
                 else
                 {
-                    // Edge: don't walk off. Holds may lead on from here.
+                    // Edge: don't walk off
                     TryStartClimb(pos, goal, dir);
                     return;
                 }
@@ -297,7 +278,6 @@ namespace Crew.Bot
                 }
                 if (to.y > 0.2f && to.y < 1.4f)
                 {
-                    // A ledge about waist high: hop up onto it.
                     Velocity = dir * 2.2f + Vector3.up * 6.2f;
                     Grounded = false;
                     airTime = 0.001f;
@@ -316,7 +296,6 @@ namespace Crew.Bot
                 return;
             }
             Velocity.y = Mathf.Max(Velocity.y - Gravity * dt, -45f);
-            // A little air control, like yours.
             Vector3 flat = goal - pos;
             flat.y = 0f;
             if (flat.sqrMagnitude > 0.04f)
@@ -329,7 +308,6 @@ namespace Crew.Bot
             Vector3 before = pos;
             MoveSlide(ref pos, Velocity * dt, true);
             Vector3 actual = (pos - before) / Mathf.Max(dt, 0.0001f);
-            // Lose speed into whatever it hit.
             if (Velocity.y < 0f && actual.y > Velocity.y * 0.5f)
             {
                 Velocity.y = Mathf.Max(Velocity.y, actual.y);
@@ -337,7 +315,6 @@ namespace Crew.Bot
             Velocity.x = Mathf.Lerp(Velocity.x, actual.x, 0.5f);
             Velocity.z = Mathf.Lerp(Velocity.z, actual.z, 0.5f);
 
-            // Grab on while falling, like you can.
             if (Velocity.y < -2.5f && catchCooldown <= 0f && Hands[0].Grip > 1.5f && Hands[1].Grip > 1.5f)
             {
                 Vector3 shoulder = pos + Vector3.up * ShoulderHeight;
@@ -354,7 +331,6 @@ namespace Crew.Bot
                     fallStartY = pos.y;
                     if (fell > 9f)
                     {
-                        // Catching a long fall costs grip, like yours.
                         Hands[0].Grip = Mathf.Max(1f, Hands[0].Grip - fell * 0.2f);
                         Hands[1].Grip = Mathf.Max(1f, Hands[1].Grip - fell * 0.2f);
                     }
@@ -390,8 +366,6 @@ namespace Crew.Bot
                 }
             }
             anchor /= count;
-            // Only the wall's facing matters here; a hold on top of a ledge points up, so fall back to the
-            // way it's facing.
             normal.y = 0f;
             normal = normal.sqrMagnitude > 0.04f ? normal.normalized : lastWallNormal.sqrMagnitude > 0.5f ? lastWallNormal : -Facing();
             lastWallNormal = normal;
@@ -413,13 +387,11 @@ namespace Crew.Bot
             bool tired = GripFraction < rest;
             Vector3 to = goal - pos;
 
-            // Goal well below and ground close under it: let go.
             if (!idle && to.y < -1.5f && GroundBelow(pos, 3f, out _))
             {
                 ReleaseAll();
                 return;
             }
-            // Pull up onto a ledge when the way goes up, when idle, or to rest.
             if ((idle || tired || to.y > -0.6f) && TryMantle(pos, anchor, normal))
             {
                 return;
@@ -440,10 +412,8 @@ namespace Crew.Bot
 
         private void Reach(Vector3 pos, Vector3 bodyGoal, Vector3 into)
         {
-            // Hands go where the shoulders will be when the body gets there.
             Vector3 goal = bodyGoal + Vector3.up * 0.55f;
             Vector3 shoulder = pos + Vector3.up * ShoulderHeight;
-            // Move the hand that's furthest from where it's going first (or a free hand).
             int first = Hands[0].Holding && Hands[1].Holding
                 ? (Vector3.Distance(Hands[0].Point, goal) >= Vector3.Distance(Hands[1].Point, goal) ? 0 : 1)
                 : Hands[0].Holding ? 1 : 0;
@@ -452,7 +422,7 @@ namespace Crew.Bot
                 int i = k == 0 ? first : 1 - first;
                 Hand hand = Hands[i];
                 Hand other = Hands[1 - i];
-                // Never let go with the last hand that's holding on.
+                // Never let go with the last hand that's holding on
                 if (hand.Holding && !other.Holding)
                 {
                     continue;
@@ -466,7 +436,7 @@ namespace Crew.Bot
                     {
                         return false;
                     }
-                    // Left hand stays left of the right one (roughly), so arms don't cross.
+                    // Left hand stays left of the right one, so arms don't cross
                     Vector3 right = Vector3.Cross(Vector3.up, into).normalized;
                     float side = Vector3.Dot(p - otherPoint, right);
                     if (other.Holding && (i == 0 ? side > 0.45f : side < -0.45f))
@@ -493,7 +463,6 @@ namespace Crew.Bot
             makeHoldCooldown = 2.5f;
             if (MakeHold(shoulder, goal, into))
             {
-                // The next reach finds it.
                 reachTimer = 0.4f;
             }
         }
@@ -519,7 +488,6 @@ namespace Crew.Bot
         {
             mantleT += dt / 0.55f;
             float t = Mathf.Clamp01(mantleT);
-            // Up first, then in over the edge.
             Vector3 up = new Vector3(mantleFrom.x, mantleTo.y, mantleFrom.z);
             pos = t < 0.6f ? Vector3.Lerp(mantleFrom, up, t / 0.6f) : Vector3.Lerp(up, mantleTo, (t - 0.6f) / 0.4f);
             Pitch = Mathf.MoveTowardsAngle(Pitch, 30f, 120f * dt);
@@ -530,8 +498,6 @@ namespace Crew.Bot
                 fallStartY = pos.y;
             }
         }
-
-        // ---------------------------------------------------------------- Moves
 
         private bool TryStartClimb(Vector3 pos, Vector3 goal, Vector3 into)
         {
@@ -718,12 +684,9 @@ namespace Crew.Bot
             return pos + Vector3.up * 0.2f + Facing() * 0.4f + Side(hand) * 0.22f;
         }
 
-        // ---------------------------------------------------------------- Physics queries
-
         private static int bodyMask = -1;
         private static int holdMask = -1;
 
-        /// <summary>What a player's body collides with.</summary>
         private static int BodyMask
         {
             get
@@ -745,7 +708,6 @@ namespace Crew.Bot
             }
         }
 
-        /// <summary>What a player's hands can reach for.</summary>
         private static int HoldMask
         {
             get
@@ -805,7 +767,6 @@ namespace Crew.Bot
             return nearest < float.MaxValue;
         }
 
-        /// <summary>Move with collision, sliding along what it hits. Returns how far it really went.</summary>
         private Vector3 MoveSlide(ref Vector3 pos, Vector3 delta, bool airborne = false)
         {
             Vector3 start = pos;
@@ -827,7 +788,6 @@ namespace Crew.Bot
                 delta = Vector3.ProjectOnPlane(delta - dir * go, hit.normal);
                 if (airborne && hit.normal.y > 0.6f && Velocity.y < 0f)
                 {
-                    // Landed: the next step finds the ground.
                     break;
                 }
             }
@@ -877,7 +837,6 @@ namespace Crew.Bot
             return nearest < float.MaxValue;
         }
 
-        /// <summary>Is there floor just ahead (and if not, how far down the next floor is)?</summary>
         private bool GroundAhead(Vector3 pos, Vector3 dir, float ahead, out float drop)
         {
             Vector3 probe = pos + dir * ahead;
@@ -889,7 +848,6 @@ namespace Crew.Bot
             return drop < 0.9f;
         }
 
-        /// <summary>Can it walk straight there: same level, nothing in the way, floor under every step.</summary>
         public bool CanWalkStraight(Vector3 from, Vector3 to)
         {
             Vector3 d = to - from;
@@ -903,7 +861,6 @@ namespace Crew.Bot
             {
                 return true;
             }
-            // Lifted a little so a low step or a bump in the floor isn't a wall.
             Vector3 lift = Vector3.up * 0.25f;
             if (CapsuleSweep(from + lift, d.normalized, d.magnitude, out _) && CapsuleSweep(from, d.normalized, d.magnitude, out _))
             {
@@ -930,7 +887,7 @@ namespace Crew.Bot
 
         private static readonly Collider[] overlap = new Collider[32];
 
-        /// <summary>Would the body fit here without touching the level?</summary>
+        // Would the body fit here without touching the level?
         public bool Fits(Vector3 center)
         {
             float half = HalfHeight - Radius;
@@ -948,7 +905,6 @@ namespace Crew.Bot
 
         private static CapsuleCollider probe;
 
-        /// <summary>Push the body out of anything it ended up inside (a door shut on it, a spawn too close).</summary>
         private void Depenetrate(ref Vector3 pos)
         {
             float half = HalfHeight - Radius;
@@ -968,7 +924,7 @@ namespace Crew.Bot
                 probe.height = RemoteBody.Height;
                 probe.direction = 1;
                 probe.isTrigger = true;
-                go.layer = 2; // Ignore Raycast
+                go.layer = 2;
             }
             for (int i = 0; i < n; i++)
             {
@@ -987,7 +943,7 @@ namespace Crew.Bot
                 }
                 catch (Exception)
                 {
-                    // Some colliders can't be tested this way; the sweeps still keep it out.
+                    // Some colliders can't be tested this way; the sweeps still keep it out
                 }
             }
         }
@@ -995,10 +951,6 @@ namespace Crew.Bot
         private static readonly float[] ReachUp = { 1.05f, 0.7f, 0.35f, 0f, -0.35f, -0.7f };
         private static readonly float[] ReachSide = { 0f, -0.35f, 0.35f, -0.7f, 0.7f };
 
-        /// <summary>
-        /// Finds the reachable hold (rays fanned over the wall, plus one at the goal) that gets closest to the
-        /// goal.
-        /// </summary>
         private bool FindHold(Vector3 shoulder, Vector3 goal, Vector3 into, float range, Func<Vector3, bool> accept, out HoldHit best)
         {
             best = default;

@@ -7,10 +7,7 @@ using UnityEngine;
 
 namespace Crew.Players
 {
-    /// <summary>
-    /// Shares item actions (swings, pitons, throws, shots, eating) so teammates' avatars act them out. Hooks the
-    /// game's own item code.
-    /// </summary>
+    // Shares item actions so teammates' avatars act them out
     public static class ActionSync
     {
         private static readonly AccessTools.FieldRef<HandItem_Melee, bool> IsCharging =
@@ -38,7 +35,6 @@ namespace Crew.Players
             }
         }
 
-        /// <summary>Tells the team the local player did <paramref name="action"/> with the item in <paramref name="hand"/>.</summary>
         public static void Send(int hand, PlayerAction action)
         {
             NetSession net = NetSession.Instance;
@@ -46,7 +42,6 @@ namespace Crew.Players
             {
                 return;
             }
-            // Automatic weapons can fire every frame; a few motions a second is all an arm can show.
             float now = Time.unscaledTime;
             if (action == lastAction[hand] && now - lastSent[hand] < 0.12f)
             {
@@ -86,7 +81,6 @@ namespace Crew.Players
         [HarmonyPatch]
         internal static class Patches
         {
-            /// <summary>Every item use starts here (the fire button on the hand holding it).</summary>
             [HarmonyPatch(typeof(HandItem), nameof(HandItem.TryUse))]
             [HarmonyPrefix]
             private static void TryUsePrefix(HandItem __instance, out bool __state)
@@ -109,14 +103,12 @@ namespace Crew.Players
                     switch (__instance)
                     {
                         case HandItem_Melee melee:
-                            // A plain swing is sent from StartUse; this only catches the start of a charge.
                             if (IsCharging(melee))
                             {
                                 Send(hand, PlayerAction.Charge);
                             }
                             break;
                         case HandItem_Shoot _:
-                            // Sent from Shoot, when it actually fires.
                             break;
                         case HandItem_Piton _:
                             if (!wasUsed)
@@ -166,7 +158,6 @@ namespace Crew.Players
                 });
             }
 
-            /// <summary>Q: the item is thrown, or set down where the player aims.</summary>
             [HarmonyPatch(typeof(Inventory), nameof(Inventory.DropItemFromHand))]
             [HarmonyPrefix]
             private static void DropPrefix(Inventory __instance, int h, out bool __state)
@@ -186,8 +177,6 @@ namespace Crew.Players
             [HarmonyPostfix]
             private static void DropPostfix(bool __result, int h, bool addtoInventory, bool pocket, bool __state)
             {
-                // Only a real drop into the world: not into the backpack or a pocket, and not with the
-                // inventory screen open (that moves it into the bag too).
                 if (__result && __state && !addtoInventory && !pocket && !Inventory.IsShowingInventory())
                 {
                     Safe(() => Send(h, PlayerAction.Toss));

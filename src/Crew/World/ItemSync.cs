@@ -7,26 +7,16 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Shared world items: each gets the same id on every PC (level, height, place). Pickups vanish for everyone;
-    /// drops and throws appear for everyone with the same contents, first grab wins. A level's only item of its
-    /// kind is one per player. Inventories and wallets are never shared.
-    /// </summary>
+    // Shared world items: each gets the same id on every PC
     public class ItemSync : MonoBehaviour
     {
         public static ItemSync Instance { get; private set; }
 
-        /// <summary>World items we know about, by network id, and back.</summary>
         private readonly Dictionary<string, Item_Object> byId = new Dictionary<string, Item_Object>();
         private readonly Dictionary<Item_Object, string> idOf = new Dictionary<Item_Object, string>();
-        /// <summary>Copies we made of teammates' drops: they appear even if the game's spawn rules would hide them.</summary>
+        // Copies we made of teammates' drops: they appear even if the game's spawn rules would hide them
         internal readonly HashSet<Item_Object> RemoteCopies = new HashSet<Item_Object>();
-        /// <summary>Our own drops still flying or rolling: once they stop, teammates' copies snap to the same spot.</summary>
         private readonly List<(string id, Item_Object obj, float time)> settling = new List<(string, Item_Object, float)>();
-        /// <summary>
-        /// Count of each item kind per level (or loose, with spots). A level's only item of its kind is a one-off:
-        /// everyone gets their own copy.
-        /// </summary>
         private readonly Dictionary<string, int> levelCounts = new Dictionary<string, int>();
         private readonly Dictionary<Item_Object, string> levelKeyOf = new Dictionary<Item_Object, string>();
         private readonly List<(string kind, Vector3 shared)> looseSpawns = new List<(string, Vector3)>();
@@ -34,26 +24,17 @@ namespace Crew.World
         private int dropCounter;
         private int runId;
 
-        /// <summary>
-        /// Who got each shared item, as the host decided. If two players grab at once, the first grab to reach the
-        /// host wins and the other copy goes away. Kept on every PC for host handover.
-        /// </summary>
         private readonly Dictionary<string, ulong> claims = new Dictionary<string, ulong>();
-        /// <summary>What the local player took, by id, until the host has decided who keeps it.</summary>
         private readonly Dictionary<string, Item> takenHere = new Dictionary<string, Item>();
 
         internal static bool Applying;
 
-        /// <summary>A save disk is going into a terminal: it's used up, not dropped for the team to see.</summary>
         internal static bool Inserting;
 
-        /// <summary>Items a personal machine (vendor, disk vendor) made for the local player only: never shared.</summary>
+        // Items a personal machine made for the local player only: never shared
         internal readonly HashSet<Item_Object> Personal = new HashSet<Item_Object>();
 
-        /// <summary>
-        /// Shared items a teammate took while their level wasn't built here yet. When the level builds here, they
-        /// must not show up again: grabbing one would only have it taken back out of your hand.
-        /// </summary>
+        // Shared items a teammate took while their level wasn't built here yet
         private readonly HashSet<string> takenAway = new HashSet<string>();
         private readonly List<(string kind, Vector3 shared)> takenAwayLoose = new List<(string, Vector3)>();
 
@@ -153,7 +134,6 @@ namespace Crew.World
             {
                 return;
             }
-            // Our copy rolled somewhere slightly different: put it where the dropper sees it.
             obj.transform.SetPositionAndRotation(pos, rot);
             Rigidbody rb = obj.GetComponent<Rigidbody>();
             if (rb != null && !rb.isKinematic)
@@ -188,9 +168,6 @@ namespace Crew.World
             }
         }
 
-        // ---------------------------------------------------------------- Level items
-
-        /// <summary>Called as an item spawns, while it still sits where the level put it.</summary>
         internal void OnItemSpawned(Item_Object obj)
         {
             if (obj == null || idOf.ContainsKey(obj) || Personal.Contains(obj))
@@ -202,8 +179,6 @@ namespace Crew.World
                 Register("lvl:" + ButtonSync.ObjectId(obj), obj);
                 return;
             }
-            // Spawned loose in the world (by a spawner or a creature, outside any level's hierarchy):
-            // the seeded spawn puts it at the same spot on every PC, so its kind and spot are its id.
             Register(PosId(obj), obj);
         }
 
@@ -219,7 +194,6 @@ namespace Crew.World
             return string.Format(System.Globalization.CultureInfo.InvariantCulture, "pos:{0}:{1:F1}:{2:F1}:{3:F1}", Kind(obj), p.x, p.y, p.z);
         }
 
-        /// <summary>A loose item's id can differ by a rounding step between PCs: find the same kind nearby.</summary>
         private Item_Object FindLoose(string id)
         {
             string[] parts = id.Split(':');
@@ -254,9 +228,6 @@ namespace Crew.World
             return best;
         }
 
-        /// <summary>
-        /// A teammate took this item before its level was built here: it goes away as it appears. True if it went.
-        /// </summary>
         internal bool RemoveIfTakenAway(Item_Object obj)
         {
             if (obj == null || RemoteCopies.Contains(obj) || !idOf.TryGetValue(obj, out string id)
@@ -290,7 +261,6 @@ namespace Crew.World
             return true;
         }
 
-        /// <summary>The world was rebuilt from a save (team disk revive): earlier pickups no longer apply.</summary>
         internal void ForgetTakenAway()
         {
             LevelDamage.Instance?.Forget();
@@ -298,7 +268,7 @@ namespace Crew.World
             takenAwayLoose.Clear();
         }
 
-        /// <summary>Called once an item has really appeared in the world (the game's spawn rules let it show).</summary>
+        // Called once an item has really appeared in the world
         internal void OnItemShown(Item_Object obj)
         {
             if (obj == null || RemoteCopies.Contains(obj) || levelKeyOf.ContainsKey(obj) || !idOf.ContainsKey(obj))
@@ -325,10 +295,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>
-        /// Needed by everyone, so each player always has their own to pick up: the flare gun and its ammo, and the handgun and
-        /// its ammo in the Nest (shooting is how you get through it).
-        /// </summary>
         private bool AlwaysOwn(Item_Object obj, string kind)
         {
             if (kind == "Item_Flaregun" || kind == "Item_Flaregun_Ammo" || OwnWeapon(kind))
@@ -338,10 +304,7 @@ namespace Crew.World
             return NestOwn(kind) && (nestGuns.Contains(obj) || InNest(obj));
         }
 
-        /// <summary>
-        /// Weapons from the Core update are one per player: picking one up never takes it away from a teammate
-        /// (the crossbow, flashgun, machine gun, piton grenades, bone rebar and the scissors artifact).
-        /// </summary>
+        // Weapons from the Core update are one per player: picking one up never takes it away from a teammate
         private static bool OwnWeapon(string kind)
         {
             return kind == "Item_Crossbow" || kind == "Item_Flashgun" || kind == "Item_Machinegun"
@@ -349,13 +312,11 @@ namespace Crew.World
                 || kind == "Item_Artifact_Scissors";
         }
 
-        /// <summary>In the Nest every player needs their own handgun and its ammo.</summary>
         private static bool NestOwn(string kind)
         {
             return kind.StartsWith("Item_Handgun", System.StringComparison.Ordinal) || kind == "Item_10mm_Ammo";
         }
 
-        /// <summary>Handguns and ammo that spawned in the Nest (remembered, since a picked-up item leaves its level).</summary>
         private readonly HashSet<Item_Object> nestGuns = new HashSet<Item_Object>();
 
         internal static bool InNest(Component c)
@@ -370,10 +331,6 @@ namespace Crew.World
             bool Has(string n) => n != null && n.IndexOf("Nest", System.StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        /// <summary>
-        /// Finds (disks, totems, artifacts, the handgun and its ammo) are one for the whole team even when
-        /// they're the only one around: whoever picks one up takes it away for everyone.
-        /// </summary>
         private static bool AlwaysShared(string kind)
         {
             return kind.StartsWith("Item_Floppy", System.StringComparison.Ordinal)
@@ -383,7 +340,6 @@ namespace Crew.World
                 || kind.IndexOf("Totem", System.StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
-        /// <summary>Was this the only item of its kind where it spawned?</summary>
         private bool IsOneOff(Item_Object obj, string id)
         {
             if (id.StartsWith("drop:", System.StringComparison.Ordinal))
@@ -416,9 +372,6 @@ namespace Crew.World
             return near <= 1;
         }
 
-        // ---------------------------------------------------------------- Picking up
-
-        /// <summary>The local player is taking this item out of the world.</summary>
         internal void OnLocalTake(Item item)
         {
             Item_Object obj = item?.GetDropObject();
@@ -432,7 +385,6 @@ namespace Crew.World
             Plugin.Log.LogInfo($"Picked up {item.prefabName} ({id})");
             if (!oneOff)
             {
-                // A one-off is everyone's own copy, so nobody else's grab can take it from us.
                 takenHere[id] = item;
             }
             if (NetSession.Instance.IsHost)
@@ -449,10 +401,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>
-        /// A bot (host only) picks up a world item: gone for everyone, like a player pickup. One-offs are left for
-        /// you. The object is kept switched off so the bot can drop or hand it over.
-        /// </summary>
         internal bool BotTake(Item_Object obj, SteamId bot)
         {
             if (!Live || !NetSession.Instance.IsHost || obj == null || !idOf.TryGetValue(obj, out string id)
@@ -471,14 +419,12 @@ namespace Crew.World
                 w.Write(false);
             });
             obj.gameObject.SetActive(false);
-            // It travels with the bot now, so the level it came from unloading mustn't take it.
             obj.transform.SetParent(null, true);
             DontDestroyOnLoad(obj.gameObject);
             Plugin.Log.LogInfo($"{NetSession.NameOf(bot)} picked up {obj.itemData?.prefabName} ({id})");
             return true;
         }
 
-        /// <summary>A bot drops an item it carried (it died, or you asked): it shows up for everyone, like your drops.</summary>
         internal void BotDrop(Item item, Vector3 localPos, Vector3 velocity)
         {
             Item_Object obj = item?.GetDropObject();
@@ -499,7 +445,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>Host: the first grab of a shared item keeps it; a later grab by someone else is undone.</summary>
         private void HostClaim(string id, SteamId taker, bool oneOff)
         {
             if (!oneOff && claims.TryGetValue(id, out ulong owner) && owner != taker.Value)
@@ -559,7 +504,6 @@ namespace Crew.World
             }
             if (takenHere.ContainsKey(id))
             {
-                // We grabbed it too, but later: the host sends us a denial for ours.
                 return;
             }
             ApplyPickup(id, oneOff);
@@ -594,7 +538,6 @@ namespace Crew.World
                 Plugin.Log.LogInfo("Teammate picked up an item that isn't here: " + id);
                 if (!oneOff && !id.StartsWith("drop:", System.StringComparison.Ordinal))
                 {
-                    // Its level isn't built here yet: once it is, the item mustn't be there to grab.
                     if (id.StartsWith("pos:", System.StringComparison.Ordinal))
                     {
                         RememberLooseTaken(id);
@@ -609,7 +552,6 @@ namespace Crew.World
             Item item = obj.itemData;
             if (IsOneOff(obj, id))
             {
-                // One per player: the teammate took theirs, this one is still yours.
                 Plugin.Log.LogInfo("Teammate took their copy of " + (item?.prefabName ?? obj.name) + " (" + id + "), yours stays");
                 return;
             }
@@ -617,7 +559,6 @@ namespace Crew.World
             RemoteCopies.Remove(obj);
             if (item != null && item.inventory != null)
             {
-                // Somehow it's already in our hands (we grabbed it at the same moment): keep ours.
                 return;
             }
             Plugin.Log.LogInfo("Teammate picked up " + (item?.prefabName ?? obj.name) + " (" + id + ")");
@@ -636,8 +577,6 @@ namespace Crew.World
                 takenAwayLoose.Add((string.Join(":", parts, 1, parts.Length - 4), new Vector3(x, y, z)));
             }
         }
-
-        // ---------------------------------------------------------------- Dropping
 
         internal void OnLocalDrop(Item item)
         {
@@ -667,7 +606,6 @@ namespace Crew.World
                 vel = rb.linearVelocity;
                 if (vel.sqrMagnitude < 0.01f && Camera.main != null)
                 {
-                    // The throw force applies on the next physics step; rebuild it.
                     vel = Camera.main.transform.forward * (item.dropVel + 2f);
                 }
             }
@@ -747,7 +685,6 @@ namespace Crew.World
     [HarmonyPatch]
     internal static class ItemSyncPatches
     {
-        // Record level items' ids before anything moves them.
         [HarmonyPatch(typeof(Item_Object), nameof(Item_Object.Start))]
         [HarmonyPrefix]
         private static void ItemStart(Item_Object __instance)
@@ -758,7 +695,7 @@ namespace Crew.World
             }
         }
 
-        // A teammate's drop always shows up, even where the spawn rules would hide that item.
+        // A teammate's drop always shows up, even where the spawn rules would hide that item
         [HarmonyPatch(typeof(Item_Object), nameof(Item_Object.Start))]
         [HarmonyPostfix]
         private static void ItemStartPostfix(Item_Object __instance)
@@ -777,7 +714,6 @@ namespace Crew.World
             }
         }
 
-        // Taking an item from the world, into a hand or straight into the bag.
         [HarmonyPatch(typeof(Inventory), nameof(Inventory.AddItemToHand), new[] { typeof(Item), typeof(ENT_Player.Hand) })]
         [HarmonyPrefix]
         private static void AddToHand(Inventory __instance, Item i)
@@ -798,7 +734,6 @@ namespace Crew.World
             }
         }
 
-        // Dropping or throwing into the world.
         [HarmonyPatch(typeof(Inventory), nameof(Inventory.DropItemIntoWorld))]
         [HarmonyPostfix]
         private static void Drop(Inventory __instance, Item item)
@@ -809,8 +744,7 @@ namespace Crew.World
             }
         }
 
-        // A disk going into a terminal or reader leaves the hand through a drop, then is used up: it was never
-        // put down, so teammates mustn't get a copy of it lying there.
+        // A disk inserted into a terminal drops first; don't give teammates a copy
         [HarmonyPatch(typeof(Item_InteractionModule_Floppy), nameof(Item_InteractionModule_Floppy.Interact))]
         [HarmonyPrefix]
         private static void FloppyInsertStart() => ItemSync.Inserting = true;
@@ -819,8 +753,7 @@ namespace Crew.World
         [HarmonyFinalizer]
         private static void FloppyInsertEnd() => ItemSync.Inserting = false;
 
-        // What a personal machine hands out (a bought disk, a vended item) is the buyer's alone. Each PC only buys
-        // for its own player, so these never get a shared id (two players' purchases would share one).
+        // What a personal machine hands out is the buyer's alone
         [HarmonyPatch(typeof(ENV_Vendor_Disk), nameof(ENV_Vendor_Disk.SpawnDisk))]
         [HarmonyPrefix]
         private static void DiskVendorBefore(ENV_Vendor_Disk __instance, out HashSet<Item_Object> __state) => __state = ItemsNear(__instance);
@@ -837,7 +770,6 @@ namespace Crew.World
         [HarmonyPostfix]
         private static void VendingAfter(ENV_VendingMachine __instance, HashSet<Item_Object> __state) => MarkPersonal(__instance, __state);
 
-        // The Core's item printer crafts for the player at it, with their own currency: what it prints is theirs.
         [HarmonyPatch(typeof(ENV_ItemPrinter), nameof(ENV_ItemPrinter.CreateItem))]
         [HarmonyPrefix]
         private static void PrinterBefore(out HashSet<Item_Object> __state)
@@ -864,8 +796,6 @@ namespace Crew.World
             }
         }
 
-        // The winter update's lost-and-found gives back items from your own earlier run, paid with your own
-        // roaches: what it puts out is yours alone, like the printer's.
         [HarmonyPatch(typeof(ENV_ItemRecoverer), nameof(ENV_ItemRecoverer.SpawnRecoveryItems))]
         [HarmonyPrefix]
         private static void RecovererBefore(out HashSet<Item_Object> __state) => PrinterBefore(out __state);
@@ -874,8 +804,6 @@ namespace Crew.World
         [HarmonyPostfix]
         private static void RecovererAfter(HashSet<Item_Object> __state) => PrinterAfter(__state);
 
-        // Artifact pedestals roll each player's own choice of artifacts on their PC: whatever is on yours is
-        // yours, even when a teammate rolled the same artifact on theirs.
         [HarmonyPatch(typeof(ENV_ArtifactDevice), "Start")]
         [HarmonyPostfix]
         private static void ArtifactDeviceAfter(ENV_ArtifactDevice __instance)
