@@ -41,9 +41,13 @@ namespace Crew.World
             public Quaternion TargetRot;
             public float LastHeard;
             public float NextFind;
+            public int Misses;
         }
 
         private readonly Dictionary<long, Follow> follows = new Dictionary<long, Follow>();
+
+        /// <summary>Every enemy this PC holds where another PC says it is, for cheap per-physics-step checks.</summary>
+        private static readonly HashSet<AIGameEntity> followed = new HashSet<AIGameEntity>();
 
         // Owners: a few creatures are tied to "the player" (vent hand, phage, tracker), so the host hands each to
         // the nearest living player's PC, which runs and streams it. The host runs the rest.
@@ -377,14 +381,20 @@ namespace Crew.World
                     {
                         continue;
                     }
-                    f.NextFind = Time.unscaledTime + 2f;
+                    // A miss scans every enemy in the scene. In the Nest the host streams many enemies this PC
+                    // never built, so back off on repeated misses and spread the retries over frames instead of
+                    // rescanning for all of them in the same frame every 2 seconds.
+                    f.NextFind = Time.unscaledTime + Mathf.Min(2f * (1 << Mathf.Min(f.Misses, 3)), 10f) + Random.value;
                     AIGameEntity found = EnemySync.Instance.Find(kind, spawn, now);
                     if (found == null || IsFollowed(found) || CreatureSync.Handles(found))
                     {
+                        f.Misses++;
                         continue;
                     }
+                    f.Misses = 0;
                     f.Enemy = found;
                     f.Body = found.GetComponent<Rigidbody>();
+                    followed.Add(found);
                     Plugin.Log.LogInfo($"Following {(fromHost ? "the host's" : NetSession.NameOf(origin) + "'s")} {kind}");
                 }
                 f.TargetShared = now;
@@ -394,17 +404,13 @@ namespace Crew.World
         }
 
         /// <summary>True when this PC holds its copy of this enemy where another PC says it is.</summary>
-        internal bool IsFollowed(AIGameEntity e)
-        {
-            foreach (Follow f in follows.Values)
-            {
-                if (f.Enemy == e)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
+        internal bool IsFollowed(AIGameEntity e) => e != null && followed.Contains(e);
+
+        /// <summary>
+        /// True when this PC's copy of this enemy is being held where another PC says it is, so its own flying
+        /// code should stay out of the way (see <see cref="FollowedFlierPatches"/>).
+        /// </summary>
+        internal static bool Held(Component c) => followed.Count > 0 && c is AIGameEntity e && followed.Contains(e);
 
         private void LateUpdate()
         {
@@ -431,6 +437,7 @@ namespace Crew.World
                     (done ?? (done = new List<long>())).Add(pair.Key);
                     continue;
                 }
+                followed.Add(f.Enemy);
                 if (f.Body != null && !f.Body.isKinematic)
                 {
                     f.Body.isKinematic = true;
@@ -458,6 +465,10 @@ namespace Crew.World
 
         private static void Release(Follow f)
         {
+            if (!ReferenceEquals(f.Enemy, null))
+            {
+                followed.Remove(f.Enemy);
+            }
             if (f.Body != null && f.MadeKinematic)
             {
                 f.Body.isKinematic = false;
@@ -472,6 +483,7 @@ namespace Crew.World
                 Release(f);
             }
             follows.Clear();
+            followed.Clear();
         }
     }
 

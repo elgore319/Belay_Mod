@@ -39,7 +39,7 @@ namespace Crew.World
         /// </summary>
         internal static bool Shareable(Component owner, params UnityEngine.Events.UnityEventBase[] events)
         {
-            M_Level level = owner != null ? owner.GetComponentInParent<M_Level>() : null;
+            M_Level level = DiverLink.LevelOf(owner); // a Hadal diver's controls count as its level's
             if (level == null || owner.GetComponentInParent<VoteTerminalMarker>() != null)
             {
                 return false; // Crew's vote terminals are each player's own
@@ -245,6 +245,10 @@ namespace Crew.World
         {
             Transform t = c.transform;
             M_Level level = t.GetComponentInParent<M_Level>();
+            if (level == null && DiverLink.StableId(c, out string diverId))
+            {
+                return diverId; // on a Hadal diver that left its level: same id as before it left
+            }
             Transform root = level != null ? level.transform : null;
             // Built root first in one buffer (called for every object in a scan, so no per-step strings).
             chain.Clear();

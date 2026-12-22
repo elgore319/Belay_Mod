@@ -48,8 +48,7 @@ namespace Crew.Rope
             var m = new Material(shader) { name = "Crew_Rope", color = Color.white, mainTexture = texture };
             if (m.HasProperty("_EmissionColor"))
             {
-                m.EnableKeyword("_EMISSION");
-                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                Crew.Players.Avatar.SelfLit.Enable(m);
                 m.SetTexture("_EmissionMap", texture);
                 m.SetColor("_EmissionColor", Color.white * SelfLight);
             }

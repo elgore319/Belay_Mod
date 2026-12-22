@@ -34,8 +34,10 @@ namespace Crew.World
 
         internal static bool Shared(UT_TriggerZone zone, out M_Level level)
         {
-            level = zone != null ? zone.GetComponentInParent<M_Level>() : null;
-            return zone != null && zone.runOnce && (InterludeGate.IsGatedRoom(level) || TeamSequence(zone));
+            level = DiverLink.LevelOf(zone);
+            // The Hadal diver's zones (pull to the tail, enter the dive, exit) carry each player on their own ride:
+            // sharing them marked them used on teammates' PCs without pulling anyone, which left them behind.
+            return zone != null && zone.runOnce && !DiverLink.OnDiver(zone) && (InterludeGate.IsGatedRoom(level) || TeamSequence(zone));
         }
 
         /// <summary>Level zones whose sequence everyone sees: (zone name, level name prefix).</summary>
@@ -51,7 +53,7 @@ namespace Crew.World
             {
                 return false;
             }
-            M_Level level = zone.GetComponentInParent<M_Level>();
+            M_Level level = DiverLink.LevelOf(zone);
             string levelName = level != null ? level.name : "";
             foreach (var (zoneName, levelPrefix) in TeamSequences)
             {

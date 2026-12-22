@@ -11,8 +11,13 @@ namespace Crew.World
     /// Each PC picks the next stretch of levels itself when its player gets near. The pick reads more than the
     /// seed: per-player stats and lifetime totals, run flags set by things only one player did, difficulty,
     /// best climb distance, and each region's own leftover level pool. So areas like the Nest could come out as
-    /// different tilesets on different PCs. Now the first PC to pick a stretch shares its pick (keyed by the
-    /// build's seed and its place in its map branch, which every PC shares), and every other PC builds that same stretch.
+    /// different tilesets on different PCs.
+    ///
+    /// The terrain a stretch gets is decided by whoever builds it first, and every other PC builds exactly that.
+    /// The host keeps the order: a teammate about to build a stretch nobody has built yet asks the host first and
+    /// waits for the answer (a fraction of a second), so two players reaching the same spot together can't each
+    /// pick their own. Builds are keyed by the build's seed, its place in its map branch and how many times the
+    /// map was rebuilt this run, which every PC shares. Disk-save reloads are shared the same way.
     /// </summary>
     public class LevelLists : MonoBehaviour
     {
@@ -26,11 +31,32 @@ namespace Crew.World
             public bool Pausing;
         }
 
+        /// <summary>The build running its first step right now (when the generator makes its list).</summary>
+        internal class BuildContext
+        {
+            public string Key;
+            public List<Entry> Team;
+            public List<Entry> Raw;
+            public int Depth;
+        }
+
+        internal static BuildContext Current;
+
+        /// <summary>How long a build waits for the host before going ahead with this PC's own pick.</summary>
+        private const float AskTimeout = 3f;
+        /// <summary>How long the host holds a stretch for the teammate it let pick it.</summary>
+        private const float GrantTimeout = 5f;
+
         private readonly Dictionary<string, List<Entry>> picks = new Dictionary<string, List<Entry>>();
+        private readonly Dictionary<string, float> pickedAt = new Dictionary<string, float>();
+        /// <summary>Host: stretches a teammate is picking right now, and when the host said go.</summary>
+        private readonly Dictionary<string, KeyValuePair<SteamId, float>> claims = new Dictionary<string, KeyValuePair<SteamId, float>>();
+        /// <summary>Client: stretches the host said this PC picks.</summary>
+        private readonly HashSet<string> granted = new HashSet<string>();
         private int runId;
 
-        /// <summary>Set when a build starts; the generator's next list is the one for this key.</summary>
-        internal static string ArmedKey;
+        /// <summary>Times the whole map was rebuilt this run (disk reloads); part of every build key.</summary>
+        internal static int Epoch;
 
         private void Awake()
         {
@@ -40,6 +66,8 @@ namespace Crew.World
         private void Start()
         {
             NetSession.Instance.On(PacketType.LevelList, HandleList);
+            NetSession.Instance.On(PacketType.LevelClaim, HandleClaim);
+            NetSession.Instance.On(PacketType.LevelGrant, HandleGrant);
             NetSession.Instance.OnPeerHello += CatchUp;
         }
 
@@ -49,8 +77,28 @@ namespace Crew.World
             if (net != null && net.InLobby && runId != net.CurrentRun.RunId)
             {
                 runId = net.CurrentRun.RunId;
-                picks.Clear();
+                // Keys carry the run's seed, so old picks can't be mistaken for new ones. Keep anything from the
+                // last few seconds: the new run's first picks can arrive before this PC sees the new run.
+                float cutoff = Time.unscaledTime - 15f;
+                var old = new List<string>();
+                foreach (KeyValuePair<string, float> pair in pickedAt)
+                {
+                    if (pair.Value < cutoff) old.Add(pair.Key);
+                }
+                foreach (string key in old)
+                {
+                    picks.Remove(key);
+                    pickedAt.Remove(key);
+                }
+                claims.Clear();
+                granted.Clear();
             }
+        }
+
+        private void Store(string key, List<Entry> list)
+        {
+            picks[key] = list;
+            pickedAt[key] = Time.unscaledTime;
         }
 
         /// <summary>
@@ -59,7 +107,7 @@ namespace Crew.World
         /// </summary>
         private void CatchUp(SteamId peer)
         {
-            if (picks.Count == 0)
+            if (picks.Count == 0 || !NetSession.Instance.IsHost)
             {
                 return;
             }
@@ -110,36 +158,173 @@ namespace Crew.World
             {
                 return;
             }
-            if (picks.ContainsKey(key))
+            NetSession net = NetSession.Instance;
+            if (net.IsHost)
             {
-                return; // already built (or picked) here; the first pick stands
+                // A teammate built a stretch. The first pick the host hears of stands; pass it on to everyone.
+                if (picks.TryGetValue(key, out List<Entry> first))
+                {
+                    if (!SameEntries(first, list))
+                    {
+                        Plugin.Log.LogWarning($"A teammate built {key} with different levels than the team's; sending them the team's");
+                        SendList(origin, key, first);
+                    }
+                    return;
+                }
+                Store(key, list);
+                claims.Remove(key);
+                SendList(null, key, list);
+                Plugin.Log.LogInfo($"Teammate picked {n} levels for build {key}; shared with the team");
+                return;
             }
-            picks[key] = list;
-            Plugin.Log.LogInfo($"Teammate picked {n} levels for build {key}; building the same here when we get there");
+            // From the host, whose word is final.
+            if (picks.TryGetValue(key, out List<Entry> had) && SameEntries(had, list))
+            {
+                return;
+            }
+            if (had != null)
+            {
+                Plugin.Log.LogWarning($"Build {key}: the team's levels differ from this PC's; using the team's from now on");
+            }
+            Store(key, list);
+            Plugin.Log.LogInfo($"Team picked {n} levels for build {key}; building the same here when we get there");
         }
 
-        /// <summary>The generator just made its list for the armed build: share it, or swap in the team's.</summary>
-        internal void OnList(string key, ref List<M_Level.LevelAssetHolder> list)
+        /// <summary>Host: a teammate is about to build a stretch and asks who picks it.</summary>
+        private void HandleClaim(SteamId origin, BinaryReader r)
         {
-            if (list == null)
+            string key = r.ReadString();
+            if (!NetSession.Instance.IsHost)
             {
                 return;
             }
             if (picks.TryGetValue(key, out List<Entry> team))
             {
-                List<M_Level.LevelAssetHolder> built = Build(team, list);
+                SendList(origin, key, team);
+                return;
+            }
+            if (claims.TryGetValue(key, out KeyValuePair<SteamId, float> claim) && claim.Key != origin
+                && Time.unscaledTime - claim.Value < GrantTimeout)
+            {
+                return; // someone else is picking it; everyone gets their pick when it comes in
+            }
+            claims[key] = new KeyValuePair<SteamId, float>(origin, Time.unscaledTime);
+            NetSession.Instance.SendTo(origin, PacketType.LevelGrant, w => w.Write(key));
+        }
+
+        private void HandleGrant(SteamId origin, BinaryReader r)
+        {
+            string key = r.ReadString();
+            if (origin == NetSession.Instance.HostId)
+            {
+                granted.Add(key);
+            }
+        }
+
+        /// <summary>True while this PC should hold off building the stretch.</summary>
+        private bool MustWait(string key)
+        {
+            if (picks.ContainsKey(key))
+            {
+                return false;
+            }
+            NetSession net = NetSession.Instance;
+            if (net == null || !net.InLobby)
+            {
+                return false;
+            }
+            if (net.IsHost)
+            {
+                return claims.TryGetValue(key, out KeyValuePair<SteamId, float> claim) && Time.unscaledTime - claim.Value < GrantTimeout;
+            }
+            return !granted.Contains(key);
+        }
+
+        private static readonly AccessTools.FieldRef<WorldLoader, bool> LoadingField = AccessTools.FieldRefAccess<WorldLoader, bool>("loading");
+        private static readonly AccessTools.FieldRef<WorldLoader, int> SeedField = AccessTools.FieldRefAccess<WorldLoader, int>("seed");
+
+        /// <summary>
+        /// Wraps one build: waits until it's known who picks this stretch, then runs the game's build with the
+        /// team's list swapped in (or shares this PC's pick if it's first).
+        /// </summary>
+        internal System.Collections.IEnumerator Run(System.Collections.IEnumerator inner, string key, WorldLoader loader)
+        {
+            int seed = SeedField(loader);
+            if (MustWait(key))
+            {
+                // Looks like a build in progress to the game, so it doesn't start this stretch twice meanwhile,
+                // and to anything waiting for the load (a disk reload) so it doesn't go ahead early.
+                LoadingField(loader) = true;
+                WorldLoader.isLoaded = false;
+                NetSession net = NetSession.Instance;
+                if (!net.IsHost)
+                {
+                    net.SendTo(net.HostId, PacketType.LevelClaim, w => w.Write(key));
+                }
+                float giveUp = Time.unscaledTime + AskTimeout;
+                while (MustWait(key) && Time.unscaledTime < giveUp && loader != null)
+                {
+                    yield return null;
+                }
+                if (loader == null)
+                {
+                    yield break;
+                }
+                if (MustWait(key))
+                {
+                    Plugin.Log.LogWarning($"No answer from the host about build {key}; building this PC's own pick");
+                }
+                SeedField(loader) = seed; // another build may have run meanwhile
+            }
+            granted.Remove(key);
+            picks.TryGetValue(key, out List<Entry> team);
+            var ctx = new BuildContext { Key = key, Team = team };
+            bool more;
+            Current = ctx;
+            try
+            {
+                more = inner.MoveNext();
+            }
+            finally
+            {
+                Current = null;
+            }
+            if (ctx.Team == null && ctx.Raw != null && !picks.ContainsKey(key))
+            {
+                Store(key, ctx.Raw);
+                SendList(null, key, ctx.Raw);
+                if (NetSession.Instance.IsHost) claims.Remove(key);
+            }
+            while (more)
+            {
+                yield return inner.Current;
+                more = inner.MoveNext();
+            }
+        }
+
+        /// <summary>The generator just made a list for the running build: note it, or swap in the team's.</summary>
+        internal static void OnList(BuildContext ctx, ref List<M_Level.LevelAssetHolder> list)
+        {
+            if (list == null)
+            {
+                return;
+            }
+            if (ctx.Team != null)
+            {
+                List<M_Level.LevelAssetHolder> built = Build(ctx.Team, list);
                 if (built == null)
                 {
-                    Plugin.Log.LogWarning($"Couldn't build the team's levels for build {key}; keeping this PC's own");
+                    Plugin.Log.LogWarning($"Couldn't build the team's levels for build {ctx.Key}; keeping this PC's own");
                     return;
                 }
-                if (!Same(team, list))
+                if (!Same(ctx.Team, list))
                 {
-                    Plugin.Log.LogInfo($"Build {key}: this PC picked {Names(list)}; using the team's {Names(built)}");
+                    Plugin.Log.LogInfo($"Build {ctx.Key}: this PC picked {Names(list)}; using the team's {Names(built)}");
                 }
                 list = built;
                 return;
             }
+            // Copied now: a disk reload edits the list in place after this. The last list made is the one used.
             var mine = new List<Entry>(list.Count);
             foreach (M_Level.LevelAssetHolder h in list)
             {
@@ -152,8 +337,18 @@ namespace Crew.World
                     Pausing = h.isPausingGeneration,
                 });
             }
-            picks[key] = mine;
-            SendList(null, key, mine);
+            ctx.Raw = mine;
+        }
+
+        private static bool SameEntries(List<Entry> a, List<Entry> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (!string.Equals(a[i].Level, b[i].Level, System.StringComparison.OrdinalIgnoreCase)
+                    || a[i].Region != b[i].Region || a[i].Subregion != b[i].Subregion) return false;
+            }
+            return true;
         }
 
         private static bool Same(List<Entry> team, List<M_Level.LevelAssetHolder> list)
@@ -241,16 +436,15 @@ namespace Crew.World
     internal static class LevelListPatches
     {
         /// <summary>
-        /// Runs once the build's coroutine is made (after the seed patch), before its first step: the next list
-        /// the generator makes belongs to this build. Builds from a paused list, a save or a preload are left
-        /// alone (they don't pick anything new).
+        /// Every build in a lobby run goes through LevelLists.Run. Runs after the seed patch. Builds from a
+        /// paused list (the rest of a stretch the team already picked) or from an explicit level list are left
+        /// alone: they don't pick anything new.
         /// </summary>
         [HarmonyPatch(typeof(WorldLoader), "GenerateLevels")]
         [HarmonyPostfix]
-        private static void Arm(WorldLoader.BranchInfo branch, WorldLoader.GenerationParameters genParams, int ___seed)
+        private static void Wrap(WorldLoader __instance, WorldLoader.BranchInfo branch, WorldLoader.GenerationParameters genParams, int ___seed, ref System.Collections.IEnumerator __result)
         {
-            LevelLists.ArmedKey = null;
-            if (!LevelLists.Active || ___seed == -1 || branch == null)
+            if (!LevelLists.Active || ___seed == -1 || branch == null || __result == null)
             {
                 return;
             }
@@ -258,12 +452,56 @@ namespace Crew.World
             {
                 return;
             }
-            if (genParams != null && (genParams.preloadLevels != null || genParams.saveLevels != null))
+            string key;
+            if (genParams != null && genParams.generationType == WorldLoader.GenerationParameters.GenerationType.saveLoad && genParams.saveLevels != null && genParams.saveLevels.Count > 0)
+            {
+                key = ___seed + "|save|" + SaveName(genParams);
+            }
+            else if (genParams != null && genParams.generationType == WorldLoader.GenerationParameters.GenerationType.generateUntilFound && genParams.preloadLevels != null && genParams.preloadLevels.Count > 0)
+            {
+                key = ___seed + "|find|" + SaveName(genParams);
+            }
+            else if (genParams != null && genParams.generationType == WorldLoader.GenerationParameters.GenerationType.replace && genParams.preloadLevels != null)
             {
                 return;
             }
-            int offset = 0; // the game no longer offsets the build seed
-            LevelLists.ArmedKey = unchecked(___seed + offset) + "|" + Patches.BranchKeys.BuildKey(branch);
+            else
+            {
+                key = ___seed + "|e" + LevelLists.Epoch + "|" + Patches.BranchKeys.BuildKey(branch);
+            }
+            __result = LevelLists.Instance.Run(__result, key, __instance);
+        }
+
+        private static string SaveName(WorldLoader.GenerationParameters genParams)
+        {
+            var names = new List<string>();
+            if (genParams.saveLevels != null)
+            {
+                foreach (WorldLoader.BranchInfo.LevelId id in genParams.saveLevels) names.Add(id?.level ?? "?");
+            }
+            if (genParams.preloadLevels != null)
+            {
+                foreach (M_Level.LevelAssetHolder h in genParams.preloadLevels) names.Add(h?.id ?? "?");
+            }
+            return string.Join(",", names) + "|e" + LevelLists.Epoch;
+        }
+
+        /// <summary>The whole map is about to be rebuilt (a disk reload): later builds get fresh keys.</summary>
+        [HarmonyPatch(typeof(WorldLoader), nameof(WorldLoader.RestartGenerationFromLevelList))]
+        [HarmonyPrefix]
+        private static void Rebuilt()
+        {
+            if (LevelLists.Active)
+            {
+                LevelLists.Epoch++;
+            }
+        }
+
+        [HarmonyPatch(typeof(WorldLoader), nameof(WorldLoader.Initialize))]
+        [HarmonyPrefix]
+        private static void NewWorld()
+        {
+            LevelLists.Epoch = 0;
         }
 
         private static readonly System.Reflection.FieldInfo PausedField = AccessTools.Field(typeof(WorldLoader.BranchInfo), "pausedLevelIDs");
@@ -271,24 +509,41 @@ namespace Crew.World
         private static object PausedIds(WorldLoader.BranchInfo branch) => PausedField?.GetValue(branch);
 
         [HarmonyPatch(typeof(M_Gamemode), nameof(M_Gamemode.GetGenerationList))]
+        [HarmonyPrefix]
+        private static void GamemodeEnter() => Enter();
+
+        [HarmonyPatch(typeof(M_Gamemode), nameof(M_Gamemode.GetGenerationList))]
         [HarmonyPostfix]
         private static void GamemodeList(ref List<M_Level.LevelAssetHolder> __result) => Take(ref __result);
+
+        [HarmonyPatch(typeof(M_GenerationBranch), nameof(M_GenerationBranch.GetGenerationList))]
+        [HarmonyPrefix]
+        private static void BranchEnter() => Enter();
 
         [HarmonyPatch(typeof(M_GenerationBranch), nameof(M_GenerationBranch.GetGenerationList))]
         [HarmonyPostfix]
         private static void BranchList(ref List<M_Level.LevelAssetHolder> __result) => Take(ref __result);
 
+        private static void Enter()
+        {
+            if (LevelLists.Current != null) LevelLists.Current.Depth++;
+        }
+
         private static void Take(ref List<M_Level.LevelAssetHolder> list)
         {
-            string key = LevelLists.ArmedKey;
-            LevelLists.ArmedKey = null;
-            if (key == null || !LevelLists.Active)
+            LevelLists.BuildContext ctx = LevelLists.Current;
+            if (ctx == null)
             {
                 return;
             }
+            if (--ctx.Depth > 0)
+            {
+                return; // a list made inside another generator's list; only the outer one is used
+            }
+            ctx.Depth = 0;
             try
             {
-                LevelLists.Instance.OnList(key, ref list);
+                LevelLists.OnList(ctx, ref list);
             }
             catch (System.Exception e)
             {

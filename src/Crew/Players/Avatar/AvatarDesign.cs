@@ -36,7 +36,7 @@ namespace Crew.Players.Avatar
         public const float PelvisHeight = 0.84f;
         public const float ShoulderHeight = 0.48f * TorsoStretch;   // above the pelvis
         public const float ShoulderWidth = 0.19f;   // half width
-        public const float NeckHeight = 0.56f * TorsoStretch;       // above the pelvis
+        public const float NeckHeight = 0.545f * TorsoStretch;       // above the pelvis
         public const float HipWidth = 0.088f;        // half width
         public const float UpperArm = 0.29f;
         public const float Forearm = 0.27f;
@@ -48,8 +48,8 @@ namespace Crew.Players.Avatar
         public const float TorsoStretch = 1.21f;
         /// <summary>Coats and anything else hanging below the waist shorten by this, to follow the shorter legs.</summary>
         public const float HemShrink = 0.8f;
-        /// <summary>Heads are a little smaller than they were modelled, like the suit's.</summary>
-        public const float HeadScale = 0.9f;
+        /// <summary>Heads are drawn a little bigger than they were modelled, so necks don't look long.</summary>
+        public const float HeadScale = 1.15f;
         /// <summary>Torso width and depth, and limb thickness, slimmed toward the suit's build.</summary>
         public static readonly Vector3 TorsoSlim = new Vector3(0.9f, 1f, 0.92f);
         public static readonly Vector3 LimbSlim = new Vector3(0.88f, 0.88f, 1f);

@@ -245,8 +245,7 @@ namespace Crew.Players.Avatar
             var material = new Material(shader) { name = "Crew_HandSkin", color = Color.white, mainTexture = texture };
             if (material.HasProperty("_EmissionColor"))
             {
-                material.EnableKeyword("_EMISSION");
-                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                SelfLit.Enable(material);
                 material.SetTexture("_EmissionMap", texture);
                 material.SetColor("_EmissionColor", Color.white * ClimberAvatar.SelfLight);
             }

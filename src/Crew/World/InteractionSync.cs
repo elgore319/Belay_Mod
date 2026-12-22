@@ -33,6 +33,7 @@ namespace Crew.World
             NetSession.Instance.On(PacketType.HoldInteract, (origin, r) => ApplyHold(r.ReadString(), (HoldKind)r.ReadByte()));
             NetSession.Instance.On(PacketType.LeverAngle, (origin, r) => ApplyLever(r.ReadString(), r.ReadSingle()));
             NetSession.Instance.On(PacketType.HandTouch, (origin, r) => ApplyHandTouch(r.ReadString()));
+            NetSession.Instance.On(PacketType.LeverSnap, (origin, r) => ApplyLeverSnap(r.ReadString(), r.ReadInt32()));
         }
 
         internal static bool Live => Instance != null && NetSession.InLobbyRun && !ButtonSync.Applying;
@@ -82,6 +83,77 @@ namespace Crew.World
             }
             Plugin.Log.LogInfo("Hand trigger: " + id);
             NetSession.Instance.Send(PacketType.HandTouch, w => w.Write(id));
+        }
+
+        /// <summary>Set while a teammate's lever snap is replayed here, so it isn't sent back.</summary>
+        internal static bool ApplyingSnap;
+
+        /// <summary>
+        /// The local player pulled a lever into one of its snap points. Streaming the angle alone wasn't enough:
+        /// a lever that springs back to its nearest snap when nobody holds it (the Hadal diver's summon lever)
+        /// never reached the snap on teammates' PCs, so its event only ran for the puller.
+        /// </summary>
+        internal void SendLeverSnap(CL_HoldLever lever, int index)
+        {
+            string id = ButtonSync.ObjectId(lever);
+            if (!ButtonSync.Shareable(lever, lever.snapPoints[index].onEntered))
+            {
+                Plugin.Log.LogInfo($"Lever snap kept local ({index}): {id}");
+                return;
+            }
+            Plugin.Log.LogInfo($"Lever snap {index}: {id}");
+            NetSession.Instance.Send(PacketType.LeverSnap, w =>
+            {
+                w.Write(id);
+                w.Write(index);
+            });
+        }
+
+        private void ApplyLeverSnap(string id, int index)
+        {
+            CL_HoldLever lever = IdLookup.Find<CL_HoldLever>(id, FindObjectsInactive.Include);
+            if (lever == null || lever.snapPoints == null || index < 0 || index >= lever.snapPoints.Length)
+            {
+                Plugin.Log.LogInfo($"Teammate pulled a lever that isn't loaded here ({index}): {id}");
+                return;
+            }
+            CL_HoldLever.SnapPoint snap = lever.snapPoints[index];
+            if (snap.isActive)
+            {
+                return; // already there
+            }
+            ApplyingSnap = true;
+            ButtonSync.Applying = true;
+            try
+            {
+                foreach (CL_HoldLever.SnapPoint other in lever.snapPoints)
+                {
+                    if (other != null && other != snap && other.isActive)
+                    {
+                        other.isActive = false;
+                        if (other.inactiveMaterial != null) other.SetMaterial(other.inactiveMaterial);
+                    }
+                }
+                snap.isActive = true;
+                lever.ForceAngle(snap.angle);
+                AudioManager.PlaySound(snap.enterSound, lever.transform.position);
+                if (snap.activeMaterial != null) snap.SetMaterial(snap.activeMaterial);
+                ButtonSync.RunShared(() => snap.onEntered?.Invoke(), snap.onEntered);
+                if (snap.lockOnEnter)
+                {
+                    lever.SetLocked(true);
+                }
+                Plugin.Log.LogInfo($"Teammate pulled a lever ({index}): {id}");
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning($"Teammate's lever pull failed here ({id}, {index}): {e.Message}");
+            }
+            finally
+            {
+                ApplyingSnap = false;
+                ButtonSync.Applying = false;
+            }
         }
 
         private void SendLever(CL_HoldLever lever)
@@ -303,6 +375,26 @@ namespace Crew.World
             if (!__state && __instance.hasFinished && InteractionSync.Live)
             {
                 InteractionSync.Instance.SendHold(__instance, InteractionSync.HoldKind.Finish);
+            }
+        }
+
+        // A lever reaching a snap point while the local player holds it.
+        [HarmonyPatch(typeof(CL_HoldLever.SnapPoint), nameof(CL_HoldLever.SnapPoint.OnEnterState))]
+        [HarmonyPrefix]
+        private static void SnapPrefix(CL_HoldLever.SnapPoint __instance, CL_HoldLever lever)
+        {
+            if (!InteractionSync.Live || InteractionSync.ApplyingSnap || lever == null || lever.snapPoints == null)
+            {
+                return;
+            }
+            if (Traverse.Create(lever).Field("hands").GetValue<System.Collections.IList>()?.Count > 0
+                && Traverse.Create(lever).Field("hasRunForAFrame").GetValue<bool>())
+            {
+                int index = System.Array.IndexOf(lever.snapPoints, __instance);
+                if (index >= 0)
+                {
+                    InteractionSync.Instance.SendLeverSnap(lever, index);
+                }
             }
         }
 

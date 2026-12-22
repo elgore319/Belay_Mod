@@ -162,7 +162,10 @@ namespace Crew.World
             kinds[key] = kind;
             // Only controls that carry the team on wait for the area vote. A lockdown sealing the hatch behind
             // (Silo to Pipeworks) just waits for everyone in the room.
-            if (kind == GateKind.Elevator || kind == GateKind.Gathered)
+            // The Abyss interlude's tram (Interior to Exterior, same level) and the Hadal diver lever (decided by its
+            // shortcut vote) aren't moving on to a new area: holding them for the area vote left the tram button dead.
+            bool inArea = all.Contains("tram") || all.Contains("hadal");
+            if ((kind == GateKind.Elevator || kind == GateKind.Gathered) && !inArea)
             {
                 wayOn.Add(key);
             }
@@ -221,6 +224,16 @@ namespace Crew.World
         private static UnityEngine.Events.UnityEventBase[] EventsOf(Component control)
         {
             if (control is CL_Button b) return new UnityEngine.Events.UnityEventBase[] { b.activeEvent };
+            if (control is CL_HoldLever lever && lever.snapPoints != null)
+            {
+                // A lever's real work is in its snap points (the Hadal diver's summon lever has none elsewhere).
+                var list = new List<UnityEngine.Events.UnityEventBase> { lever.activeEvent, lever.stopEvent, lever.finishEvent, lever.failEvent };
+                foreach (CL_HoldLever.SnapPoint sp in lever.snapPoints)
+                {
+                    if (sp != null) { list.Add(sp.onEntered); list.Add(sp.onExited); }
+                }
+                return list.ToArray();
+            }
             if (control is CL_HoldButton h) return new UnityEngine.Events.UnityEventBase[] { h.activeEvent, h.stopEvent, h.finishEvent, h.failEvent };
             return new UnityEngine.Events.UnityEventBase[0];
         }
@@ -254,7 +267,7 @@ namespace Crew.World
             {
                 return false;
             }
-            M_Level level = control.GetComponentInParent<M_Level>();
+            M_Level level = DiverLink.LevelOf(control);
             if (!IsGatedRoom(level) && !(control is CL_Button || control is CL_HoldButton ? IsGatheringControl(control, level) : false))
             {
                 return false;

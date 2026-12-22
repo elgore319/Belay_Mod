@@ -14,7 +14,7 @@ namespace Crew.World
     /// sitting at a terminal queues a vote for every undecided shortcut up to the next terminal. Picking the
     /// shortcut approves it, so it opens on every PC with the same seeded branch; picking the normal path blocks
     /// it. A vote ends when everyone has voted or after VoteSeconds; the shortcut needs more votes than the normal
-    /// path.
+    /// path. Until the team votes a shortcut through, it's held shut on every PC (ShortcutGate).
     /// </summary>
     public class ShortcutSync : MonoBehaviour
     {
@@ -30,6 +30,10 @@ namespace Crew.World
         internal static readonly HashSet<string> Opened = new HashSet<string>();
         /// <summary>Shortcuts the team voted to take at a terminal, not opened yet.</summary>
         internal static readonly HashSet<string> Approved = new HashSet<string>();
+        /// <summary>Shortcuts the team voted down: they stay shut for the run (also in Opened, as decided).</summary>
+        internal static readonly HashSet<string> VotedDown = new HashSet<string>();
+        /// <summary>This PC's own votes, shown on the vote terminal and changeable until the vote ends.</summary>
+        private static readonly Dictionary<string, bool> myVotes = new Dictionary<string, bool>();
 
         private const int TerminalLookAhead = 12;
 
@@ -111,6 +115,8 @@ namespace Crew.World
         /// <summary>A vote cast on a vote terminal: starts the team vote for that shortcut if none is running.</summary>
         internal void CastVote(string id, bool inFavour)
         {
+            myVotes[id] = inFavour;
+            Plugin.Log.LogInfo($"Voted for the {(inFavour ? "shortcut" : "normal path")}: {id}");
             NetSession net = NetSession.Instance;
             if (net.IsHost)
             {
@@ -124,6 +130,18 @@ namespace Crew.World
                     w.Write(inFavour);
                 });
             }
+        }
+
+        /// <summary>How this PC's player voted on a shortcut that's still undecided.</summary>
+        internal static bool MyVote(string id, out bool shortcut)
+        {
+            if (Instance != null && Instance.showVote && Instance.shownId == id)
+            {
+                ulong me = NetSession.LocalId.Value;
+                if (Instance.shownYesIds.Contains(me)) { shortcut = true; return true; }
+                if (Instance.shownNoIds.Contains(me)) { shortcut = false; return true; }
+            }
+            return myVotes.TryGetValue(id, out shortcut);
         }
 
         internal static bool IsDecided(string id, out bool shortcut)
@@ -201,8 +219,18 @@ namespace Crew.World
                 {
                     break; // the next terminal votes on its own shortcuts
                 }
-                foreach (UT_BranchGenerator g in l.GetComponentsInChildren<UT_BranchGenerator>(true))
+                var gens = new List<UT_BranchGenerator>(l.GetComponentsInChildren<UT_BranchGenerator>(true));
+                // The Hadal diver leaves its level when it spawns, taking its shortcut generator with it.
+                foreach (DEN_HadalDiver diver in DiverLink.DiversFrom(l))
                 {
+                    gens.AddRange(diver.GetComponentsInChildren<UT_BranchGenerator>(true));
+                }
+                foreach (UT_BranchGenerator g in gens)
+                {
+                    if (!ShortcutGate.IsVotable(g))
+                    {
+                        continue; // a level's main way on, not a shortcut
+                    }
                     string id = ButtonSync.ObjectId(g);
                     if ((includeDecided || !IsDecided(id, out _)) && !ids.Contains(id))
                     {
@@ -252,8 +280,8 @@ namespace Crew.World
                 }
                 if (!atTerminal)
                 {
-                    // Someone walked or fell into a shortcut the team hasn't turned down. It must exist now (some
-                    // are drops), so it opens for everyone and any vote on it is dropped.
+                    // Someone walked into a shortcut the team voted through (or a level's main way on). It must
+                    // exist now (some are drops), so it opens for everyone and any vote on it is dropped.
                     CancelVote(id);
                     HostSend(id, Outcome.Open, NetSession.NameOf(starter));
                     continue;
@@ -314,7 +342,7 @@ namespace Crew.World
         }
 
         /// <summary>
-        /// The local player walked or fell into a shortcut: build it here now, then have the host open it for
+        /// The local player walked into a shortcut the team picked (or a main way on): build it here now, then have the host open it for
         /// everyone (same seed).
         /// </summary>
         internal void OpenNow(UT_BranchGenerator generator)
@@ -557,9 +585,12 @@ namespace Crew.World
             {
                 return;
             }
+            myVotes.Remove(id);
+            ShortcutGate.Soon();
             if (outcome == Outcome.Approved)
             {
                 Approved.Add(id);
+                VotedDown.Remove(id);
                 UT_BranchGenerator approved = FindGenerator(id);
                 if (approved != null) BlockNormalPath(approved);
                 else lockLater[id] = false;
@@ -568,10 +599,11 @@ namespace Crew.World
             if (outcome == Outcome.Normal)
             {
                 Opened.Add(id); // the vote is over: this shortcut stays shut for the run
+                VotedDown.Add(id);
+                Approved.Remove(id);
                 UT_BranchGenerator g = FindGenerator(id);
                 if (g != null) BlockShortcut(g);
                 else lockLater[id] = true;
-                Approved.Remove(id);
                 return;
             }
             Open(id, starter);
@@ -579,11 +611,43 @@ namespace Crew.World
 
         private static readonly Dictionary<string, UT_BranchGenerator> generatorCache = new Dictionary<string, UT_BranchGenerator>();
 
+        /// <summary>
+        /// Shortcut generators saved from a Hadal diver that left without this PC's player (see KeepGenerator), by
+        /// their id from while they were on it.
+        /// </summary>
+        private static readonly Dictionary<string, UT_BranchGenerator> kept = new Dictionary<string, UT_BranchGenerator>();
+
+        /// <summary>
+        /// The diver is about to destroy itself here (nobody boarded on this PC). Its shortcut generator is the only
+        /// way to build the branch the team may ride into, so keep it, switched off, outside the diver.
+        /// </summary>
+        internal static void KeepGenerators(DEN_HadalDiver diver)
+        {
+            foreach (UT_BranchGenerator g in diver.GetComponentsInChildren<UT_BranchGenerator>(true))
+            {
+                string id = ButtonSync.ObjectId(g);
+                if (BuiltHere.Contains(id))
+                {
+                    continue;
+                }
+                kept[id] = g;
+                generatorCache[id] = g;
+                g.transform.SetParent(null, true);
+                g.gameObject.SetActive(false);
+                Plugin.Log.LogInfo("Kept the Hadal diver's shortcut loader after the diver left: " + id);
+            }
+        }
+
         private static UT_BranchGenerator FindGenerator(string id)
         {
             if (generatorCache.TryGetValue(id, out UT_BranchGenerator cached) && cached != null)
             {
                 return cached;
+            }
+            if (kept.TryGetValue(id, out UT_BranchGenerator saved) && saved != null)
+            {
+                generatorCache[id] = saved;
+                return saved;
             }
             UT_BranchGenerator found = FindGeneratorSlow(id);
             if (found != null)
@@ -611,12 +675,40 @@ namespace Crew.World
         /// </summary>
         private static readonly Dictionary<string, bool> lockLater = new Dictionary<string, bool>();
 
+        /// <summary>The team chose the normal path: the shortcut stays held shut for the run (see ShortcutGate).</summary>
         private static void BlockShortcut(UT_BranchGenerator g)
         {
-            if (!ShortcutDoors.LockSide(g, shortcutSide: true) && g.startTransform != null)
+            ShortcutGate.Ensure(ButtonSync.ObjectId(g), g, sealOnly: false);
+        }
+
+        /// <summary>The levers in a level that call the Hadal diver.</summary>
+        internal static List<CL_HoldLever> DiverLevers(M_Level level)
+        {
+            var found = new List<CL_HoldLever>();
+            if (level == null)
             {
-                PlaceBarrier(g.startTransform, g.currentLevel, "shortcut");
+                return found;
             }
+            foreach (CL_HoldLever lever in level.GetComponentsInChildren<CL_HoldLever>(true))
+            {
+                if (lever.snapPoints == null) continue;
+                bool summons = false;
+                foreach (CL_HoldLever.SnapPoint sp in lever.snapPoints)
+                {
+                    if (sp?.onEntered == null) continue;
+                    for (int i = 0; i < sp.onEntered.GetPersistentEventCount() && !summons; i++)
+                    {
+                        Object target = sp.onEntered.GetPersistentTarget(i);
+                        string name = target is Component c ? c.name : target is GameObject go ? go.name : "";
+                        summons = name.IndexOf("Hadal", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                    }
+                }
+                if (summons)
+                {
+                    found.Add(lever);
+                }
+            }
+            return found;
         }
 
         private void RetryLocks()
@@ -707,11 +799,11 @@ namespace Crew.World
         /// Only where nothing can be kept shut: seals the way with a solid plate across the spot's "up", dressed
         /// in the nearest wall's material and parented to the level. Same on every PC.
         /// </summary>
-        private static void PlaceBarrier(Transform at, M_Level level, string what)
+        internal static GameObject PlaceBarrier(Transform at, M_Level level, string what)
         {
             if (at == null)
             {
-                return;
+                return null;
             }
             GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
             wall.name = "Crew_Seal_" + what;
@@ -738,6 +830,7 @@ namespace Crew.World
                 }
             }
             Plugin.Log.LogInfo($"Sealed the {what} path at {at.name}" + (look != null ? $" ({look.name})" : " (no material found)"));
+            return wall;
         }
 
         /// <summary>The opaque material of the closest level surface around a spot.</summary>
@@ -781,6 +874,12 @@ namespace Crew.World
             if (player == null || player.dead)
             {
                 return true;
+            }
+            if (IsDiverLoader(g) && Riding(player))
+            {
+                // Still on this PC's own diver ride: building now would teleport them out of the slipway before
+                // the portal at the top, skipping its exit (the world stayed hidden). Their own exit builds it.
+                return false;
             }
             M_Level level = g.currentLevel != null ? g.currentLevel : g.GetComponentInParent<M_Level>();
             WorldLoader loader = WorldLoader.instance;
@@ -865,6 +964,10 @@ namespace Crew.World
                         Plugin.Log.LogInfo("The team opened a branch ahead of you; it builds here when you get there: " + id);
                     }
                     deferred[id] = starter;
+                    if (IsDiver(g) && pulling.Add(id))
+                    {
+                        StartCoroutine(PullAlong(id, starter));
+                    }
                     return;
                 }
                 deferred.Remove(id);
@@ -873,6 +976,12 @@ namespace Crew.World
                 {
                     // Block the normal way on, so nobody climbs into the part of the map the shortcut replaces.
                     BlockNormalPath(g);
+                }
+                if (!g.gameObject.activeInHierarchy && IsDiverLoader(g))
+                {
+                    // Switched off by its diver: Generate's branch switch runs as a coroutine, which needs it on.
+                    g.transform.SetParent(null, true);
+                    g.gameObject.SetActive(true);
                 }
                 Applying = true;
                 BuildSeed = Seed(id);
@@ -898,6 +1007,111 @@ namespace Crew.World
                 Plugin.Log.LogWarning("The team opened a shortcut that isn't loaded here yet (opens when it loads): " + id);
             }
             notLoadedYet[id] = starter;
+        }
+
+        private static bool IsDiver(UT_BranchGenerator g) => IsDiverLoader(g);
+
+        /// <summary>The Hadal diver's shortcut loader, on the diver or kept after it left.</summary>
+        internal static bool IsDiverLoader(UT_BranchGenerator g)
+        {
+            if (g == null) return false;
+            if (g.GetComponentInParent<DEN_HadalDiver>(true) != null) return true;
+            foreach (var pair in kept) if (pair.Value == g) return true;
+            return g.branch != null && g.branch.Exists(b => b != null && b.name.IndexOf("HadalDiver", System.StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        /// <summary>Diver shortcuts this PC is waiting on to pull its player along.</summary>
+        private static readonly HashSet<string> pulling = new HashSet<string>();
+
+        /// <summary>Longest we wait for this PC's own diver ride to finish before pulling the player along.</summary>
+        private const float RideGrace = 180f;
+
+        /// <summary>
+        /// The team rode the Hadal diver into its shortcut. A player still on their own copy of the ride gets there
+        /// themselves; anyone who missed it (left behind, or back from a revive) is brought into the new branch,
+        /// so the team isn't split between the shortcut and the normal path.
+        /// </summary>
+        private System.Collections.IEnumerator PullAlong(string id, string starter)
+        {
+            float start = Time.unscaledTime;
+            yield return new WaitForSecondsRealtime(4f);
+            while (!BuiltHere.Contains(id) && Time.unscaledTime - start < RideGrace)
+            {
+                ENT_Player p = ENT_Player.playerObject;
+                if (p != null && !p.dead && !Riding(p))
+                {
+                    break; // not on a diver: nothing will bring them there
+                }
+                yield return new WaitForSecondsRealtime(1f);
+            }
+            if (!BuiltHere.Contains(id))
+            {
+                UT_BranchGenerator g = FindGenerator(id);
+                if (g == null)
+                {
+                    pulling.Remove(id);
+                    Plugin.Log.LogWarning("Missed the team's Hadal diver ride, but the diver is gone here: " + id);
+                    yield break;
+                }
+                if (!g.gameObject.activeInHierarchy)
+                {
+                    // The diver switched its branch loader off when nobody boarded here ('noboard').
+                    g.transform.SetParent(null, true);
+                    g.gameObject.SetActive(true);
+                }
+                Plugin.Log.LogInfo("Missed the team's Hadal diver ride, building its branch here: " + id);
+                Open(id, starter, force: true);
+            }
+            // Let the branch build and switch over, then put the player at its start if they're not in it.
+            yield return new WaitForSecondsRealtime(0.6f);
+            float wait = Time.unscaledTime;
+            while (CL_GameManager.IsLoading() && Time.unscaledTime - wait < 30f)
+            {
+                yield return null;
+            }
+            yield return new WaitForSecondsRealtime(0.5f);
+            pulling.Remove(id);
+            ENT_Player player = ENT_Player.playerObject;
+            WorldLoader loader = WorldLoader.instance;
+            WorldLoader.BranchInfo branch = loader != null ? loader.currentBranch : null;
+            if (player == null || player.dead || branch == null || branch.levelTracker == null || branch.levelTracker.Count == 0)
+            {
+                yield break;
+            }
+            WorldLoader.LevelInfo here = WorldLoader.GetClosestLevelToPosition(player.transform.position);
+            if (here != null && here.branch == branch)
+            {
+                yield break; // already in the shortcut
+            }
+            M_Level first = branch.levelTracker[0]?.GetLevel();
+            if (first == null)
+            {
+                yield break;
+            }
+            first.SetAsCurrentLevel();
+            player.Teleport(first.GetSpawnPosition());
+            Plugin.Log.LogInfo("Brought into the team's Hadal diver shortcut: " + id);
+        }
+
+        /// <summary>On (or right by) a Hadal diver that's still swimming here.</summary>
+        private static bool Riding(ENT_Player p)
+        {
+            if (MapSync.LocalInChamber)
+            {
+                return true; // in the diver's slipway
+            }
+            foreach (DEN_HadalDiver d in FindObjectsByType<DEN_HadalDiver>(FindObjectsSortMode.None))
+            {
+                if (d == null) continue;
+                foreach (DEN_HadalDiver_Segment seg in d.segments)
+                {
+                    if (seg != null && Vector3.Distance(seg.transform.position, p.transform.position) < 25f)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         /// <summary>
@@ -1003,9 +1217,14 @@ namespace Crew.World
                 deferred.Clear();
                 ShortcutDoors.Clear();
                 Approved.Clear();
+                VotedDown.Clear();
+                myVotes.Clear();
+                ShortcutGate.Clear();
                 normalBlocked.Clear();
                 notLoadedYet.Clear();
                 lockLater.Clear();
+                pulling.Clear();
+                kept.Clear();
                 wantsOpen.Clear();
                 queue.Clear();
                 earlyVotes.Clear();
@@ -1026,11 +1245,39 @@ namespace Crew.World
                 showVote = false; // the host went quiet
             }
             ShortcutDoors.Tick();
+            ShortcutGate.Tick();
             KeepOffNormalPath();
             RetryNotLoaded();
         }
 
         // No on-screen vote overlay: voting only happens at the SHORTCUT VOTE terminal.
+
+        /// <summary>What the vote terminal calls a shortcut: its branch's name, e.g. "Hadal Diver", "Tangled Sink".</summary>
+        internal static string DisplayName(string id)
+        {
+            UT_BranchGenerator g = FindGenerator(id);
+            string raw = g != null && g.branch != null ? g.branch.Find(b => b != null)?.name : null;
+            if (string.IsNullOrEmpty(raw))
+            {
+                return "Shortcut";
+            }
+            string n = raw.Replace("(Clone)", "");
+            foreach (string cut in new[] { "BR_", "Shortcut_", "Campaign_Nest_", "Campaign_", "Habitation_", "CH_", "Endless_" })
+            {
+                if (n.StartsWith(cut)) n = n.Substring(cut.Length);
+            }
+            if (n.EndsWith("_Alt")) n = n.Substring(0, n.Length - 4);
+            if (n == "HadalDiverExit") n = "HadalDiver";
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < n.Length; i++)
+            {
+                char c = n[i];
+                if (c == '_') { sb.Append(' '); continue; }
+                if (i > 0 && char.IsUpper(c) && char.IsLower(n[i - 1])) sb.Append(' ');
+                sb.Append(c);
+            }
+            return sb.ToString().Trim();
+        }
 
         internal static int Seed(string id)
         {
@@ -1071,10 +1318,33 @@ namespace Crew.World
                 // Already built here: don't build a second branch.
                 return false;
             }
+            if (ShortcutSync.IsDiverLoader(__instance) && (ShortcutSync.VotedDown.Contains(id) || !ShortcutSync.Opened.Contains(id)))
+            {
+                // Someone is already riding the Hadal diver (its lever stays jammed unless the team voted for it, so this
+                // only happens if it was called before): they must still come out somewhere.
+                ShortcutSync.Instance.OpenNow(__instance);
+                return false;
+            }
+            if (ShortcutSync.VotedDown.Contains(id))
+            {
+                // The team voted for the normal path: this shortcut stays shut.
+                ShortcutGate.Refuse(__instance, id);
+                return false;
+            }
             if (ShortcutSync.Opened.Contains(id))
             {
                 // The team opened it and our player just got here: build our copy.
                 ShortcutSync.Instance.OpenHere(__instance);
+                return false;
+            }
+            bool picked = ShortcutGate.IsVotable(__instance)
+                ? ShortcutSync.Approved.Contains(id)
+                : !ShortcutGate.PartnerPicked(__instance);
+            if (!picked)
+            {
+                // Nobody has voted this shortcut through at a vote terminal (or the team picked the other way out
+                // of here): nothing is built, for anyone.
+                ShortcutGate.Refuse(__instance, id);
                 return false;
             }
             ShortcutSync.Instance.OpenNow(__instance);

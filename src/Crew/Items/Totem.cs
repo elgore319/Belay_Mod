@@ -276,7 +276,7 @@ namespace Crew.Items
             Material glow = slots[TotemLook.GlowSlot];
             if (glow.HasProperty("_EmissionColor"))
             {
-                glow.EnableKeyword("_EMISSION");
+                Crew.Players.Avatar.SelfLit.Enable(glow);
                 glow.SetColor("_EmissionColor", new Color(1f, 0.6f, 0.15f));
             }
             // Keep the disk's extra materials (its outline) after the totem's own.

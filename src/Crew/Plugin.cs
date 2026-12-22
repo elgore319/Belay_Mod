@@ -19,7 +19,7 @@ namespace Crew
         public const string Guid = "brasswhuckle.crew";
         public const string Name = "Crew";
         public const string DefaultUpdateRepo = "BrassWhuckle/Crew";
-        public const string Version = "0.9.2";
+        public const string Version = "0.9.8";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
