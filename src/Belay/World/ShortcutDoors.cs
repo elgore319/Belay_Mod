@@ -34,6 +34,19 @@ namespace Belay.World
 
         internal static bool IsLocked(UT_Door door) => door != null && locked.Contains(door);
 
+        /// <summary>Holds these shut until Unhold (a shortcut the team hasn't voted for yet, see ShortcutGate).</summary>
+        internal static void Hold(IEnumerable<UT_Door> doors, IEnumerable<Component> movers)
+        {
+            foreach (UT_Door d in doors) if (d != null) locked.Add(d);
+            foreach (Component m in movers) if (m != null) lockedMovers.Add(m);
+        }
+
+        internal static void Unhold(IEnumerable<UT_Door> doors, IEnumerable<Component> movers)
+        {
+            foreach (UT_Door d in doors) if (d != null) locked.Remove(d);
+            foreach (Component m in movers) if (m != null) lockedMovers.Remove(m);
+        }
+
         internal static bool IsLocked(Component mover) => mover != null && lockedMovers.Contains(mover);
 
         /// <summary>Don't swing a door shut on someone standing in it.</summary>
@@ -604,6 +617,59 @@ namespace Belay.World
                 Plugin.Log.LogWarning("Couldn't follow a shortcut's wiring: " + e.Message);
             }
             return chain;
+        }
+
+        /// <summary>The components whose events fire this generator.</summary>
+        internal static List<Component> FiringComponents(UT_BranchGenerator g, M_Level level)
+        {
+            var list = new List<Component>();
+            try
+            {
+                foreach (var p in Firing(g, level))
+                {
+                    if (!list.Contains(p.Key)) list.Add(p.Key);
+                }
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't read what fires a shortcut: " + e.Message);
+            }
+            return list;
+        }
+
+        /// <summary>The generators this component's events build, directly or a couple of calls on.</summary>
+        internal static List<UT_BranchGenerator> GeneratorsReached(Component from)
+        {
+            var found = new List<UT_BranchGenerator>();
+            try
+            {
+                var visited = new HashSet<Component> { from };
+                var frontier = new List<UnityEventBase>(EventsOf(from));
+                for (int hop = 0; hop <= Hops && frontier.Count > 0; hop++)
+                {
+                    var next = new List<UnityEventBase>();
+                    foreach (UnityEventBase ev in frontier)
+                    {
+                        foreach (var call in Calls(ev))
+                        {
+                            if (call.Target is UT_BranchGenerator g && call.Method == nameof(UT_BranchGenerator.Generate))
+                            {
+                                if (!found.Contains(g)) found.Add(g);
+                            }
+                            else if (visited.Add(call.Target) && call.Target is MonoBehaviour)
+                            {
+                                next.AddRange(EventsOf(call.Target));
+                            }
+                        }
+                    }
+                    frontier = next;
+                }
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't follow a fissure's wiring: " + e.Message);
+            }
+            return found;
         }
 
         /// <summary>For the report: what fires this generator.</summary>

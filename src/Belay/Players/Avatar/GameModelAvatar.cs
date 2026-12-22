@@ -278,7 +278,8 @@ namespace Belay.Players.Avatar
             }
             if (spec.Height > 0f && high > low)
             {
-                float scale = spec.Height * PlayerSize.Scale / (high - low);
+                // Shrunk with the climber, so heads sit at the player's camera instead of above it.
+                float scale = spec.Height * PlayerSize.Scale * (ClimberAvatar.ShrinkToCamera / 0.83f) / (high - low);
                 model.localScale = Vector3.one * scale;
                 low = root.position.y + (low - root.position.y) * scale;
             }
