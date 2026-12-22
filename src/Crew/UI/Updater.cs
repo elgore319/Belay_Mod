@@ -134,13 +134,6 @@ namespace Crew.UI
             }
         }
 
-        /// <summary>Compares two Crew versions ("0.6.21", "v0.6.21"); 0 when either can't be read.</summary>
-        public static int Compare(string a, string b)
-        {
-            if (!TryParse(a, out var va) || !TryParse(b, out var vb)) return 0;
-            return va.CompareTo(vb);
-        }
-
         /// <summary>Restarts the game through Steam so the downloaded update loads.</summary>
         public static void RestartGame()
         {
@@ -226,7 +219,7 @@ namespace Crew.UI
                 {
                     seen++;
                     string assetUrl = m.Groups[1].Value.Replace("\\/", "/");
-                    if (!TryParse(Uri.UnescapeDataString(m.Groups[2].Value), out var v)) continue;
+                    if (!Versions.TryParse(Uri.UnescapeDataString(m.Groups[2].Value), out var v)) continue;
                     if (bestVer == null || v > bestVer) { bestVer = v; bestUrl = assetUrl; }
                 }
                 Plugin.Log.LogInfo($"Update check: {seen} release DLLs listed, newest {(bestVer != null ? bestVer.ToString() : "none")}, you have {installed}");
@@ -237,7 +230,7 @@ namespace Crew.UI
                     yield break;
                 }
 
-                TryParse(installed, out var current);
+                Versions.TryParse(installed, out var current);
                 if (bestVer == null || current == null || bestVer <= current)
                 {
                     if (before == UpdateState.Ready) { State = UpdateState.Ready; yield break; }
@@ -350,18 +343,6 @@ namespace Crew.UI
             State = UpdateState.Failed;
             Message = message;
             Plugin.Log.LogWarning(message);
-        }
-
-        private static bool TryParse(string tag, out Version v)
-        {
-            v = null;
-            if (string.IsNullOrEmpty(tag)) return false;
-            string s = tag.Trim().TrimStart('v', 'V');
-            int dash = s.IndexOfAny(new[] { '-', '+' });
-            if (dash >= 0) s = s.Substring(0, dash);
-            if (!Version.TryParse(s, out var parsed)) return false;
-            v = new Version(parsed.Major, parsed.Minor, Math.Max(parsed.Build, 0));
-            return true;
         }
     }
 }

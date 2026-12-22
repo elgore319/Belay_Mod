@@ -18,3 +18,14 @@ Rules:
 - Never run the release before the version bump is merged, or the release will report the old version.
 - A tag can't be reused. If a release goes wrong, move to the next version number.
 - `release/Crew.dll` is committed because GitHub's runners can't compile Crew: it builds against the game's DLLs, which must never be committed.
+
+## Thunderstore and Nexus Mods
+
+Mod sites get a separate build with no self-updater, because both sites forbid mods that download updates themselves. Mod managers (Thunderstore) or the player (Nexus) update it instead. The version mismatch notice still shows in lobbies.
+
+1. Build it from the same commit as `release/Crew.dll`: `dotnet build src/Crew -c Release -p:ModSite=true`. The output goes to `src/Crew/bin/Release-ModSite/Crew.dll`, so it never mixes with the normal build.
+2. Run `installer/make-mod-site-packages.sh X.Y.Z src/Crew/bin/Release-ModSite/Crew.dll dist-sites`. It refuses a DLL that still has the updater, and makes `Crew-X.Y.Z-thunderstore.zip`, `Crew-X.Y.Z-nexus-installer.zip` and `Crew-X.Y.Z-nexus-mod-only.zip`.
+3. Upload by hand: the Thunderstore zip to the team's Thunderstore page, the Nexus zips with `installer/mod-sites/NEXUS.md` as the upload sheet. Package text lives in `installer/mod-sites/` (`OVERVIEW.md` is the shared description).
+
+Keep `BepInEx-BepInExPack` in `installer/mod-sites/thunderstore/manifest.json` at the version listed on the White Knuckle Thunderstore page.
+

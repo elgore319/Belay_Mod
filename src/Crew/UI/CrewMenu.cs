@@ -246,6 +246,9 @@ namespace Crew.UI
         /// <summary>Update-available popup on the main and pause menus (in play the updater shows a notice).</summary>
         private void DrawUpdatePopup()
         {
+#if MOD_SITE
+            return;
+#else
             Updater up = Updater.Instance;
             if (up == null || up.PopupDismissed) return;
             bool ready = up.State == Updater.UpdateState.Ready;
@@ -268,6 +271,7 @@ namespace Crew.UI
             {
                 up.PopupDismissed = true;
             }
+#endif
         }
 
         private void DrawHud()
@@ -673,11 +677,14 @@ namespace Crew.UI
             GUILayout.Label($"Network updates per second: {Plugin.SendRate.Value}");
             Plugin.SendRate.Value = Mathf.RoundToInt(GUILayout.HorizontalSlider(Plugin.SendRate.Value, 10, 30));
             GUILayout.Space(6);
+#if !MOD_SITE
             DrawUpdates();
             GUILayout.Space(6);
+#endif
             GUILayout.Label("Settings are saved in BepInEx/config/" + Plugin.Guid + ".cfg", CrewTheme.Hint ?? GUI.skin.label);
         }
 
+#if !MOD_SITE
         private void DrawUpdates()
         {
             var up = Updater.Instance;
@@ -701,6 +708,7 @@ namespace Crew.UI
             }
             GUILayout.EndHorizontal();
         }
+#endif
 
         private void DrawKeyBinding(string label, ConfigEntry<KeyCode> entry)
         {

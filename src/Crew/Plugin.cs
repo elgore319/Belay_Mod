@@ -54,13 +54,17 @@ namespace Crew
             VoteNoKey = Config.Bind("Votes", "VoteNoKey", KeyCode.F2, "Vote no when a teammate wants to take a shortcut.");
             SpectateNextKey = Config.Bind("Revive", "SpectateNextKey", KeyCode.Tab, "While dead, switch which teammate you watch.");
             SendRate = Config.Bind("Network", "SendRate", 20, "Player state updates sent per second.");
+#if !MOD_SITE
             AutoUpdate = Config.Bind("Updates", "AutoUpdate", true, "Install new Crew releases when the game starts, and check for new ones every 10 minutes while it runs.");
+#endif
             BotPovKey = Config.Bind("Test Bot", "PovWindowKey", KeyCode.F8, "Shows or hides the test bot's point-of-view window.");
             TestClientAutopilotKey = Config.Bind("Test Bot", "TestClientAutopilotKey", KeyCode.F9, "In the test client window: switch between following you automatically and playing it yourself.");
             BotFollowDelay = Config.Bind("Test Bot", "FollowDelay", 2f, "Seconds the test client window trails behind you when it follows you.");
             SolidTeammates = Config.Bind("Teammates", "SolidTeammates", true, "Teammates are solid: you bump into them, can stand on them, grip them to climb them, and lift them while you stand or hold the wall.");
             SyncProps = Config.Bind("World", "SyncProps", true, "Boxes and other loose physics objects move the same for everyone.");
+#if !MOD_SITE
             UpdateRepo = Config.Bind("Updates", "UpdateRepo", DefaultUpdateRepo, "GitHub repo (owner/name) whose releases Crew updates from.");
+#endif
 
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Plugin).Assembly);
@@ -125,10 +129,12 @@ namespace Crew
                 // Second copy of the game for solo testing: never self-update, never write saves.
                 Bot.TestClient.Install(gameObject, harmony);
             }
+#if !MOD_SITE
             else
             {
                 gameObject.AddComponent<Updater>();
             }
+#endif
             gameObject.AddComponent<Bot.TestBot>();
 
             Log.LogInfo($"{Name} {Version} loaded");
