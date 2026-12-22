@@ -34,6 +34,7 @@ namespace Crew.UI
         private void Awake()
         {
             Instance = this;
+            useGUILayout = false;
         }
 
         private void Start()

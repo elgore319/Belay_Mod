@@ -18,6 +18,9 @@ namespace Crew.World
         private const float RetargetEvery = 0.5f;
         private float nextRetarget;
 
+        private static readonly AccessTools.FieldRef<DEN_SimpleChaseKiller, Queue<Vector3>> TrackPositions =
+            AccessTools.FieldRefAccess<DEN_SimpleChaseKiller, Queue<Vector3>>("playerTrackPositions");
+
         private static bool Live => NetSession.InLobbyRun;
 
         private void Update()
@@ -51,7 +54,7 @@ namespace Crew.World
                     if (pick != null && pick != chaser.target)
                     {
                         chaser.target = pick;
-                        Traverse.Create(chaser).Field("playerTrackPositions").GetValue<Queue<Vector3>>()?.Clear();
+                        TrackPositions(chaser)?.Clear();
                         Plugin.Log.LogInfo($"{EnemySync.KindOf(chaser)} is after {TeethSync.Who(pick)}");
                     }
                 }
