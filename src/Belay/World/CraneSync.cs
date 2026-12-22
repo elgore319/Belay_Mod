@@ -40,24 +40,12 @@ namespace Belay.World
             NetSession.Instance.On(PacketType.CraneState, Handle);
         }
 
-        private static readonly AccessTools.FieldRef<CL_HoldButton, List<ENT_Player.Hand>> Hands = AccessTools.FieldRefAccess<CL_HoldButton, List<ENT_Player.Hand>>("hands");
-
-        // Only this player's own hands get added to a hold button, so a replayed hold doesn't count.
-        private static bool HoldingControls(VEH_Crane crane)
-        {
-            M_Level level = crane.GetComponentInParent<M_Level>();
-            Transform root = level != null ? level.transform : crane.transform.root;
-            foreach (CL_HoldButton b in root.GetComponentsInChildren<CL_HoldButton>())
-            {
-                List<ENT_Player.Hand> hands = Hands(b);
-                if (hands != null && hands.Count > 0) return true;
-            }
-            return false;
-        }
+        // Set while this player's own hand presses or lets go of a hold button (not a teammate's replay).
+        internal static bool LocalPress;
 
         internal static void LocalInput(VEH_Crane crane)
         {
-            if (crane != null && (driving.ContainsKey(crane) || HoldingControls(crane)))
+            if (crane != null && (LocalPress || driving.ContainsKey(crane)))
             {
                 driving[crane] = Time.unscaledTime;
                 following.Remove(crane);
@@ -78,7 +66,7 @@ namespace Belay.World
             }
             nextSend = Time.unscaledTime + SendInterval;
             var done = new List<VEH_Crane>();
-            foreach (var pair in driving)
+            foreach (var pair in new List<KeyValuePair<VEH_Crane, float>>(driving))
             {
                 VEH_Crane crane = pair.Key;
                 if (crane == null)
@@ -166,6 +154,22 @@ namespace Belay.World
     [HarmonyPatch(typeof(VEH_Crane))]
     internal static class CranePatches
     {
+        [HarmonyPatch(typeof(CL_HoldButton), nameof(CL_HoldButton.Interact), new[] { typeof(Clickable.InteractionInfo) })]
+        [HarmonyPrefix]
+        private static void PressStart() => CraneSync.LocalPress = true;
+
+        [HarmonyPatch(typeof(CL_HoldButton), nameof(CL_HoldButton.Interact), new[] { typeof(Clickable.InteractionInfo) })]
+        [HarmonyFinalizer]
+        private static void PressEnd() => CraneSync.LocalPress = false;
+
+        [HarmonyPatch(typeof(CL_HoldButton), nameof(CL_HoldButton.StopInteract))]
+        [HarmonyPrefix]
+        private static void LetGoStart() => CraneSync.LocalPress = true;
+
+        [HarmonyPatch(typeof(CL_HoldButton), nameof(CL_HoldButton.StopInteract))]
+        [HarmonyFinalizer]
+        private static void LetGoEnd() => CraneSync.LocalPress = false;
+
         [HarmonyPatch(nameof(VEH_Crane.SetTurn))]
         [HarmonyPrefix]
         private static void Turn(VEH_Crane __instance)

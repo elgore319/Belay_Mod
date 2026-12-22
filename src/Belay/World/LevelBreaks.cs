@@ -79,8 +79,13 @@ namespace Belay.World
             {
                 Apply<UT_ItemInteractor>(origin, id, slot =>
                 {
-                    slot.interactEvent?.Invoke(null);
-                    if (slot.disableOnInteract) slot.gameObject.SetActive(false);
+                    usedInteractors.RemoveWhere(u => u == null);
+                    if (slot.disableOnInteract && !usedInteractors.Add(slot))
+                    {
+                        return; // already used here
+                    }
+                    ButtonSync.RunShared(() => slot.interactEvent?.Invoke(null), slot.interactEvent);
+                    if (slot.disableOnInteract) slot.DisableObject();
                 }, inactive: true); // some only switch on while the player holds an item up to them
                 return;
             }
@@ -95,6 +100,9 @@ namespace Belay.World
                 slot.hasBeenPressed = true;
             });
         }
+
+        // One use per slot each run: a teammate's replay never fires a slot twice.
+        internal static readonly System.Collections.Generic.HashSet<UT_ItemInteractor> usedInteractors = new System.Collections.Generic.HashSet<UT_ItemInteractor>();
 
         // Rides the item-slot packet so older versions just ignore it.
         internal const string InteractorMark = "\u0001interactor";
@@ -148,7 +156,7 @@ namespace Belay.World
         [HarmonyPrefix]
         private static void Interactor(UT_ItemInteractor __instance, Clickable.InteractionInfo info)
         {
-            if (!LevelBreaks.Live || LevelBreaks.Personal(__instance))
+            if (!LevelBreaks.Live || LevelBreaks.Personal(__instance) || !ButtonSync.Shareable(__instance, __instance.interactEvent))
             {
                 return;
             }
@@ -162,6 +170,10 @@ namespace Belay.World
                 if (__instance.allowBlockedInteraction
                     && ((__instance.interactWhiteList != null && __instance.interactWhiteList.Count > 0 && !item.HasTagInList(__instance.interactWhiteList))
                         || (__instance.interactBlockList != null && __instance.interactBlockList.Count > 0 && item.HasTagInList(__instance.interactBlockList))))
+                {
+                    return;
+                }
+                if (__instance.disableOnInteract && !LevelBreaks.usedInteractors.Add(__instance))
                 {
                     return;
                 }
