@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using Belay.Net;
-using Belay.Players;
-using Belay.Revive;
+using Crew.Net;
+using Crew.Players;
+using Crew.Revive;
 using Steamworks;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
     public enum BotMode
     {
@@ -1322,7 +1322,7 @@ namespace Belay.Bot
                 }
                 System.Diagnostics.Process.Start(start);
                 testClientLaunched = Time.unscaledTime;
-                Plugin.Log.LogInfo("Started a Belay test client: " + exe);
+                Plugin.Log.LogInfo("Started a Crew test client: " + exe);
             }
             catch (System.Exception e)
             {

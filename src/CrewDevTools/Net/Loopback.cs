@@ -7,7 +7,7 @@ using System.Net.Sockets;
 using Steamworks;
 using UnityEngine;
 
-namespace Belay.Net
+namespace Crew.Net
 {
     public class LoopbackLink : TestLink
     {
@@ -36,7 +36,7 @@ namespace Belay.Net
             udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
             DisableConnReset(udp);
             peer = new IPEndPoint(IPAddress.Loopback, Port);
-            Plugin.Log.LogInfo("Belay test client: connecting to the host on 127.0.0.1:" + Port);
+            Plugin.Log.LogInfo("Crew test client: connecting to the host on 127.0.0.1:" + Port);
         }
 
         public override bool StartListening()
@@ -50,12 +50,12 @@ namespace Belay.Net
                 udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, Port));
                 DisableConnReset(udp);
                 peer = null;
-                Plugin.Log.LogInfo("Belay: listening for a local test client on 127.0.0.1:" + Port);
+                Plugin.Log.LogInfo("Crew: listening for a local test client on 127.0.0.1:" + Port);
                 return true;
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning("Belay: can't listen for a test client: " + e.Message);
+                Plugin.Log.LogWarning("Crew: can't listen for a test client: " + e.Message);
                 udp = null;
                 return false;
             }
@@ -107,7 +107,7 @@ namespace Belay.Net
             }
             catch (Exception e)
             {
-                Plugin.Log.LogDebug("Belay loopback send failed: " + e.Message);
+                Plugin.Log.LogDebug("Crew loopback send failed: " + e.Message);
             }
         }
 
@@ -155,7 +155,7 @@ namespace Belay.Net
                     if (peer == null || !peer.Equals(from))
                     {
                         peer = from;
-                        Plugin.Log.LogInfo("Belay: local test client connected from port " + from.Port);
+                        Plugin.Log.LogInfo("Crew: local test client connected from port " + from.Port);
                     }
                 }
                 lastHeard = Time.unscaledTime;

@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using Belay.Players;
-using Belay.World;
+using Crew.Players;
+using Crew.World;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
     internal static class BotItems
     {

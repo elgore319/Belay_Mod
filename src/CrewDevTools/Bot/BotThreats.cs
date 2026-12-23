@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using Belay.Players;
+using Crew.Players;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
     internal static class BotThreats
     {

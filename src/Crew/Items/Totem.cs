@@ -1,0 +1,396 @@
+using System;
+using System.Collections.Generic;
+using Crew.Net;
+using Crew.Players.Avatar;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Crew.Items
+{
+    public static class Totem
+    {
+        public const string Id = "Crew_Totem";
+        public const int Price = 4;
+
+        // The game's save disks, the ones a totem can stand in for
+        private static readonly HashSet<string> SaveDisks = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Item_Floppy_T1", "Item_Floppy_T2", "Item_Floppy_T3",
+        };
+
+        internal static bool CoOp => NetSession.Instance != null && NetSession.Instance.InLobby;
+
+        internal static bool IsTotem(Item item) => item != null && IsTotem(item.prefabName);
+
+        internal static bool IsTotem(string prefabName) => string.Equals(prefabName, Id, StringComparison.OrdinalIgnoreCase);
+
+        internal static void Define()
+        {
+            CoopItems.Define(new CoopItems.Definition
+            {
+                Id = Id,
+                DisplayName = "Totem",
+                Template = io => string.Equals(io.itemData.prefabName, "Item_Floppy_T1", StringComparison.OrdinalIgnoreCase),
+                Fallback = io => (io.itemData.prefabName ?? "").StartsWith("Item_Floppy", StringComparison.OrdinalIgnoreCase),
+                SetupItem = SetupItem,
+                SetupHand = SetupHand,
+                Price = Price,
+                Chance = 1f,
+            });
+        }
+
+        private static void SetupItem(Item_Object io)
+        {
+            Item data = io.itemData;
+            data.itemTag = "totem";
+            data.itemTags = new List<string> { "totem" };
+            data.data = new List<string>();
+            data.dataModules = new List<Item_Data>();
+            data.worth = Price;
+            CoopItems.Find(Id).ButtonSprite = HandSprite();
+        }
+
+        private static void SetupHand(HandItem hand)
+        {
+            hand.interactionModules?.RemoveAll(m => m is Item_InteractionModule_Floppy);
+        }
+
+        [HarmonyPatch(typeof(ENV_RoachTrader), "Start")]
+        private static class ShopkeeperPatch
+        {
+            [HarmonyPrefix]
+            private static void Prefix(ENV_RoachTrader __instance)
+            {
+                try
+                {
+                    CoopItems.Definition def = CoopItems.Find(Id);
+                    if (!CoOp || def?.Prefab == null || __instance.roachTradeGroups == null)
+                    {
+                        return;
+                    }
+                    foreach (ENV_RoachTrader.RoachTradeGroup group in __instance.roachTradeGroups)
+                    {
+                        if (group?.trades == null || group.trades.Count == 0 || group.trades.Exists(t => t != null && t.item == def.Prefab))
+                        {
+                            continue;
+                        }
+                        group.trades.Add(new ENV_RoachTrader.RoachTradeGroup.Trade
+                        {
+                            spawnSettings = new SpawnTable.SpawnSettings(),
+                            item = def.Prefab,
+                        });
+                    }
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning("Couldn't give the shopkeeper a totem: " + e.Message);
+                }
+            }
+        }
+
+        private static bool BecomesTotem(Item_Object obj)
+        {
+            if (!CoOp || obj == null || obj.itemData == null || obj.itemData.hasBeenPickedUp
+                || !SaveDisks.Contains(obj.itemData.prefabName ?? ""))
+            {
+                return false;
+            }
+            if (obj.GetComponentInParent<M_Level>() == null || World.ItemSync.Instance == null
+                || World.ItemSync.Instance.RemoteCopies.Contains(obj) || World.ItemSync.Instance.Personal.Contains(obj))
+            {
+                return false;
+            }
+            Transform parent = obj.transform.parent;
+            if (parent != null && (parent.GetComponentInChildren<ENV_Vendor_Disk>(true) != null
+                || parent.GetComponentInChildren<ENV_VendingMachine>(true) != null))
+            {
+                return false;
+            }
+            string key = NetSession.Instance.CurrentRun.Seed + "|" + World.ButtonSync.ObjectId(obj);
+            uint hash = 2166136261;
+            foreach (char c in key)
+            {
+                hash = (hash ^ c) * 16777619;
+            }
+            return (hash & 1) == 0;
+        }
+
+        [HarmonyPatch(typeof(Item_Object), nameof(Item_Object.Start))]
+        private static class FoundInWorldPatch
+        {
+            [HarmonyPrefix]
+            [HarmonyPriority(Priority.First)]
+            private static void Prefix(Item_Object __instance)
+            {
+                try
+                {
+                    CoopItems.Definition def = CoopItems.Find(Id);
+                    if (def?.Prefab == null || !Players.WorldSpace.Ready || !BecomesTotem(__instance))
+                    {
+                        return;
+                    }
+                    __instance.itemData = def.Prefab.itemData.GetClone();
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning("Couldn't place a totem: " + e.Message);
+                }
+            }
+        }
+
+        private static Mesh totemMesh;
+        private static Texture2D[] slotTextures;
+        private static readonly Dictionary<Material, Material[]> materialsFor = new Dictionary<Material, Material[]>();
+
+        internal static void Wear(Item_Object obj)
+        {
+            try
+            {
+                if (obj == null || !IsTotem(obj.itemData))
+                {
+                    return;
+                }
+                WorldSkin skin = obj.GetComponent<WorldSkin>();
+                if (skin != null)
+                {
+                    skin.Apply();
+                    return;
+                }
+                MeshFilter filter = null;
+                foreach (MeshFilter f in obj.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (f.sharedMesh != null && f.GetComponent<MeshRenderer>() != null)
+                    {
+                        filter = f;
+                        break;
+                    }
+                }
+                if (filter == null)
+                {
+                    return;
+                }
+                skin = obj.gameObject.AddComponent<WorldSkin>();
+                skin.Setup(filter, obj.GetComponent<BoxCollider>());
+                skin.Apply();
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't show a totem: " + e.Message);
+            }
+        }
+
+        internal static Mesh TotemMesh()
+        {
+            if (totemMesh != null)
+            {
+                return totemMesh;
+            }
+            var kit = new MeshKit(TotemLook.SlotCount);
+            TotemLook.Build(kit, new Vector3(0, -TotemLook.Height * 0.5f, 0), Vector3.up, Vector3.forward);
+            Mesh mesh = kit.ToMesh("Crew_Totem");
+            // One more submesh holding every triangle, for the game's outline material
+            var all = new List<int>();
+            foreach (List<int> sub in kit.Submeshes)
+            {
+                all.AddRange(sub);
+            }
+            mesh.subMeshCount = TotemLook.SlotCount + 1;
+            mesh.SetTriangles(all, TotemLook.SlotCount);
+            mesh.RecalculateBounds();
+            totemMesh = mesh;
+            return mesh;
+        }
+
+        private static Texture2D[] SlotTextures()
+        {
+            if (slotTextures != null)
+            {
+                return slotTextures;
+            }
+            PixelTextures.Recipe[] recipes = TotemLook.Recipes();
+            slotTextures = new Texture2D[recipes.Length];
+            for (int i = 0; i < recipes.Length; i++)
+            {
+                var texture = new Texture2D(PixelTextures.Size, PixelTextures.Size, TextureFormat.RGBA32, false)
+                {
+                    name = "Crew_Totem_" + i,
+                    filterMode = FilterMode.Point,
+                    wrapMode = TextureWrapMode.Repeat,
+                };
+                texture.SetPixels32(PixelTextures.Generate(recipes[i], 401 + i * 7));
+                texture.Apply(false, true);
+                slotTextures[i] = texture;
+            }
+            return slotTextures;
+        }
+
+        internal static Material[] MaterialsFor(Material[] original)
+        {
+            Material sheet = original != null && original.Length > 0 ? original[0] : null;
+            if (sheet != null && materialsFor.TryGetValue(sheet, out Material[] cached))
+            {
+                return cached;
+            }
+            Texture2D[] textures = SlotTextures();
+            var slots = new List<Material>();
+            if (sheet != null && sheet.HasProperty("_MainTex"))
+            {
+                for (int i = 0; i < textures.Length; i++)
+                {
+                    var m = new Material(sheet) { name = "Crew_Totem_" + i, mainTexture = textures[i] };
+                    m.mainTextureScale = Vector2.one;
+                    m.mainTextureOffset = Vector2.zero;
+                    slots.Add(m);
+                }
+            }
+            else
+            {
+                slots.AddRange(ClimberAvatar.MakeItemMaterials(TotemLook.Recipes(), -1));
+            }
+            Material glow = slots[TotemLook.GlowSlot];
+            if (glow.HasProperty("_EmissionColor"))
+            {
+                Crew.Players.Avatar.SelfLit.Enable(glow);
+                glow.SetColor("_EmissionColor", new Color(1f, 0.6f, 0.15f));
+            }
+            for (int i = 1; original != null && i < original.Length; i++)
+            {
+                slots.Add(original[i]);
+            }
+            Material[] result = slots.ToArray();
+            if (sheet != null)
+            {
+                materialsFor[sheet] = result;
+            }
+            return result;
+        }
+
+        internal class WorldSkin : MonoBehaviour
+        {
+            private MeshFilter filter;
+            private MeshRenderer renderer;
+            private Material[] originalMaterials;
+            private BoxCollider box;
+            internal bool Worn { get; private set; }
+
+            internal void Setup(MeshFilter f, BoxCollider collider)
+            {
+                filter = f;
+                renderer = f.GetComponent<MeshRenderer>();
+                originalMaterials = renderer.sharedMaterials;
+                box = collider;
+            }
+
+            internal void Apply()
+            {
+                if (Worn || filter == null || renderer == null)
+                {
+                    return;
+                }
+                Worn = true;
+                filter.sharedMesh = TotemMesh();
+                renderer.sharedMaterials = MaterialsFor(originalMaterials);
+                if (box != null)
+                {
+                    Bounds local = filter.sharedMesh.bounds;
+                    Matrix4x4 toRoot = box.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                    var b = new Bounds(toRoot.MultiplyPoint3x4(local.center), Vector3.zero);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        Vector3 corner = local.center + Vector3.Scale(local.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                        b.Encapsulate(toRoot.MultiplyPoint3x4(corner));
+                    }
+                    box.center = b.center;
+                    box.size = b.size;
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(Item_Object), nameof(Item_Object.Start))]
+        private static class ItemObjectStartPatch
+        {
+            [HarmonyPostfix]
+            private static void Postfix(Item_Object __instance)
+            {
+                Wear(__instance);
+            }
+        }
+
+        private static Sprite handSprite;
+
+        internal static Sprite HandSprite()
+        {
+            if (handSprite != null)
+            {
+                return handSprite;
+            }
+            int n = TotemLook.SpriteSize;
+            var texture = new Texture2D(n, n, TextureFormat.RGBA32, false)
+            {
+                name = "Crew_Totem_Hand",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+            };
+            texture.SetPixels32(TotemLook.DrawSprite());
+            texture.Apply(false, true);
+            handSprite = Sprite.Create(texture, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), TotemLook.SpritePixelsPerUnit);
+            handSprite.name = "Crew_Totem_Hand";
+            return handSprite;
+        }
+
+        internal class HandSkin : MonoBehaviour
+        {
+            private SpriteRenderer sprite;
+
+            internal void Setup(SpriteRenderer r)
+            {
+                sprite = r;
+            }
+
+            private void LateUpdate()
+            {
+                if (sprite == null)
+                {
+                    return;
+                }
+                Sprite want = HandSprite();
+                if (sprite.sprite != want)
+                {
+                    sprite.sprite = want;
+                }
+            }
+        }
+
+        [HarmonyPatch(typeof(HandItem), nameof(HandItem.Initialize))]
+        private static class HandItemPatch
+        {
+            [HarmonyPostfix]
+            private static void Postfix(HandItem __instance, Item i)
+            {
+                try
+                {
+                    if (!IsTotem(i))
+                    {
+                        return;
+                    }
+                    foreach (SpriteRenderer r in __instance.GetComponentsInChildren<SpriteRenderer>(true))
+                    {
+                        if (r.sprite == null || r.GetComponent<Hand_SpriteController>() != null
+                            || r.sprite.name.IndexOf("Floppy", StringComparison.OrdinalIgnoreCase) < 0)
+                        {
+                            continue;
+                        }
+                        if (r.GetComponent<HandSkin>() == null)
+                        {
+                            r.gameObject.AddComponent<HandSkin>().Setup(r);
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning("Couldn't show a held totem: " + e.Message);
+                }
+            }
+        }
+    }
+}

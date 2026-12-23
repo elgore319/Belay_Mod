@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
-using Belay.Net;
-using Belay.Players;
+using Crew.Net;
+using Crew.Players;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
     public class TestClient : MonoBehaviour
     {

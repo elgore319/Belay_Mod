@@ -1,14 +1,14 @@
 using System.Collections.Generic;
 using System.Linq;
-using Belay.Net;
+using Crew.Net;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Belay.Dev
+namespace Crew.Dev
 {
     internal static class TilesetPicker
     {
-        public const string LobbyKey = "belay_dev_tiles_off";
+        public const string LobbyKey = "crew_dev_tiles_off";
 
         private static readonly HashSet<string> localOff = new HashSet<string>();
         private static Vector2 scroll;

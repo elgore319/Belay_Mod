@@ -1,16 +1,16 @@
 using BepInEx;
 using BepInEx.Configuration;
-using Belay.Net;
+using Crew.Net;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Belay
+namespace Crew
 {
     [BepInPlugin(Guid, Name, Version)]
     [BepInDependency(Plugin.Guid, BepInDependency.DependencyFlags.HardDependency)]
     public class DevPack : BaseUnityPlugin
     {
-        public const string Guid = "elgore319.crew.devtools";
+        public const string Guid = "brasswhuckle.crew.devtools";
         public const string Name = "Crew Dev Tools";
         public const string Version = "1.0.0";
 

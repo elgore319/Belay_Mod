@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using Belay.Players;
+using Crew.Players;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
     public class BotPov : MonoBehaviour
     {
@@ -159,7 +159,7 @@ namespace Belay.Bot
             }
             if (cam == null)
             {
-                var go = new GameObject("Belay_BotPovCamera");
+                var go = new GameObject("Crew_BotPovCamera");
                 DontDestroyOnLoad(go);
                 cam = go.AddComponent<Camera>();
                 copiedFrom = null;
@@ -186,7 +186,7 @@ namespace Belay.Bot
             if (texture == null)
             {
                 Vector2Int size = Resolutions[quality];
-                texture = new RenderTexture(size.x, size.y, 24) { name = "Belay_BotPov", antiAliasing = 1 };
+                texture = new RenderTexture(size.x, size.y, 24) { name = "Crew_BotPov", antiAliasing = 1 };
                 texture.Create();
             }
             cam.targetDisplay = 0;

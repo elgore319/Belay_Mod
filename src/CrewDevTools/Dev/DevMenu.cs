@@ -1,10 +1,10 @@
 using HarmonyLib;
 using System.Collections.Generic;
-using Belay.Players;
+using Crew.Players;
 using Steamworks;
 using UnityEngine;
 
-namespace Belay.Dev
+namespace Crew.Dev
 {
     internal static class DevMenu
     {
@@ -391,9 +391,9 @@ namespace Belay.Dev
         private void OnGUI()
         {
             GUISkin previous = GUI.skin;
-            if (UI.BelayTheme.Skin != null)
+            if (UI.CrewTheme.Skin != null)
             {
-                GUI.skin = UI.BelayTheme.Skin;
+                GUI.skin = UI.CrewTheme.Skin;
             }
             try
             {
@@ -412,8 +412,8 @@ namespace Belay.Dev
         private void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            page = GUILayout.Toolbar(page, Pages, UI.BelayTheme.Tab ?? GUI.skin.button);
-            if (GUILayout.Button("X", UI.BelayTheme.Tab ?? GUI.skin.button, GUILayout.Width(32)))
+            page = GUILayout.Toolbar(page, Pages, UI.CrewTheme.Tab ?? GUI.skin.button);
+            if (GUILayout.Button("X", UI.CrewTheme.Tab ?? GUI.skin.button, GUILayout.Width(32)))
             {
                 SetOpen(false);
             }

@@ -1,0 +1,706 @@
+using System.Collections;
+using System.Collections.Generic;
+using Crew.Net;
+using UnityEngine;
+
+namespace Crew.World
+{
+    public class VoteTerminalMarker : MonoBehaviour
+    {
+        public M_Level Level;
+        public bool ByShortcut;
+    }
+
+    public class VoteTerminal : MonoBehaviour
+    {
+        public static VoteTerminal Instance { get; private set; }
+
+        private const float ScanInterval = 2f;
+
+        private static readonly Dictionary<M_Level, VoteTerminalMarker> placed = new Dictionary<M_Level, VoteTerminalMarker>();
+        private static OS_DiskData emptyDisk;
+        private float nextScan;
+        private int runId;
+
+        private void Awake()
+        {
+            Instance = this;
+        }
+
+        internal static bool Is(OS_Manager os)
+        {
+            return os != null && os.worldInterface != null && os.worldInterface.GetComponentInParent<VoteTerminalMarker>() != null;
+        }
+
+        internal static List<(M_Level level, Vector3 seat)> AllPlaced()
+        {
+            var list = new List<(M_Level, Vector3)>();
+            foreach (KeyValuePair<M_Level, VoteTerminalMarker> pair in placed)
+            {
+                if (pair.Key == null || pair.Value == null)
+                {
+                    continue;
+                }
+                OS_Computer_Interface t = pair.Value.GetComponentInChildren<OS_Computer_Interface>(true);
+                Vector3 seat = t != null && t.playerPosition != null ? t.playerPosition.position : pair.Value.transform.position + Vector3.up;
+                list.Add((pair.Key, seat));
+            }
+            return list;
+        }
+
+        internal static bool HasFor(M_Level level)
+        {
+            return level != null && placed.TryGetValue(level, out var m) && m != null;
+        }
+
+        internal static bool HasAreaVoteFor(M_Level level)
+        {
+            return level != null && placed.TryGetValue(level, out var m) && m != null && !m.ByShortcut;
+        }
+
+        // The level's own game terminal, or null
+        internal static bool CanOffer(M_Level level)
+        {
+            if (level == null || HasFor(level) || (template != null && !noSpot.Contains(level)))
+            {
+                return true;
+            }
+            WorldLoader.BranchInfo branch = WorldLoader.instance != null ? WorldLoader.instance.GetBranchOfLevel(level) : null;
+            int at = branch?.levelTracker != null ? branch.levelTracker.FindIndex(l => l != null && l.GetLevel() == level) : -1;
+            if (at < 0)
+            {
+                return true;
+            }
+            for (int i = at; i >= 0 && i > at - ShortcutSync.TerminalLookAhead; i--)
+            {
+                M_Level l = branch.levelTracker[i]?.GetLevel();
+                if (l != null && (GameTerminalIn(l) != null || HasFor(l)))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        internal static OS_Computer_Interface GameTerminalIn(M_Level level)
+        {
+            if (terminalCache.TryGetValue(level, out var known))
+            {
+                if (known.terminal != null)
+                {
+                    return known.terminal;
+                }
+                if (!known.hadOne && Time.unscaledTime < known.recheckAt)
+                {
+                    return null;
+                }
+            }
+            OS_Computer_Interface found = null;
+            foreach (OS_Computer_Interface t in level.GetComponentsInChildren<OS_Computer_Interface>(true))
+            {
+                if (t != null && t.GetComponentInParent<VoteTerminalMarker>() == null)
+                {
+                    found = t;
+                    break;
+                }
+            }
+            if (terminalCache.Count > 256)
+            {
+                terminalCache.Clear();
+            }
+            terminalCache[level] = (found, found != null, Time.unscaledTime + 10f);
+            return found;
+        }
+
+        private static readonly Dictionary<M_Level, (OS_Computer_Interface terminal, bool hadOne, float recheckAt)> terminalCache =
+            new Dictionary<M_Level, (OS_Computer_Interface, bool, float)>();
+
+        // Places this level's vote terminal copy now if it should have one
+        internal static void EnsureFor(M_Level level)
+        {
+            if (Instance == null || level == null || HasFor(level) || !ShortcutSync.Live || !level.gameObject.activeInHierarchy)
+            {
+                return;
+            }
+            OS_Computer_Interface anchor = GameTerminalIn(level);
+            if (anchor == null || !Wants(level))
+            {
+                return;
+            }
+            Instance.Place(level, anchor);
+        }
+
+        private static bool Wants(M_Level level)
+        {
+            return ShortcutSync.ShortcutsAfter(level, true).Count > 0 || (InterludeGate.IsGatedRoom(level) && InterludeGate.HasWayOn(level));
+        }
+
+        private void Update()
+        {
+            NetSession net = NetSession.Instance;
+            if (net == null || !net.InLobby)
+            {
+                return;
+            }
+            if (runId != net.CurrentRun.RunId)
+            {
+                runId = net.CurrentRun.RunId;
+                placed.Clear();
+                DropTemplate();
+            }
+            if (!ShortcutSync.Live || Time.unscaledTime < nextScan || WorldLoader.instance == null)
+            {
+                return;
+            }
+            nextScan = Time.unscaledTime + ScanInterval;
+            try
+            {
+                Scan();
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Vote terminal scan failed: " + e.Message);
+            }
+        }
+
+        private void Scan()
+        {
+            WorldLoader.BranchInfo branch = WorldLoader.instance.GetCurrentBranch();
+            if (branch == null || branch.levelTracker == null)
+            {
+                return;
+            }
+            foreach (WorldLoader.LevelInfo info in branch.levelTracker)
+            {
+                M_Level level = info?.GetLevel();
+                if (level == null || !level.gameObject.activeInHierarchy|| HasFor(level))
+                {
+                    continue;
+                }
+                OS_Computer_Interface anchor = GameTerminalIn(level);
+                if (anchor == null)
+                {
+                    List<UT_BranchGenerator> undecided = ShortcutGate.UndecidedIn(level);
+                    if (undecided.Count > 0)
+                    {
+                        PlaceStandalone(level, undecided);
+                    }
+                    continue;
+                }
+                if (template == null)
+                {
+                    CaptureTemplate(PropRoot(anchor, level), anchor);
+                }
+                if (!Wants(level))
+                {
+                    continue;
+                }
+                Place(level, anchor);
+            }
+        }
+
+        private static Transform PropRoot(OS_Computer_Interface anchor, M_Level level)
+        {
+            Transform root = anchor.transform;
+            for (Transform t = anchor.transform; t != null && t != level.transform; t = t.parent)
+            {
+                if (t.name.StartsWith("Prop_"))
+                {
+                    root = t;
+                }
+            }
+            return root;
+        }
+
+        private static Bounds BoundsOf(Transform root)
+        {
+            bool any = false;
+            var b = new Bounds(root.position, Vector3.zero);
+            foreach (Collider c in root.GetComponentsInChildren<Collider>())
+            {
+                if (c.isTrigger || !c.enabled) continue;
+                if (!any) { b = c.bounds; any = true; }
+                else b.Encapsulate(c.bounds);
+            }
+            if (!any)
+            {
+                foreach (Renderer r in root.GetComponentsInChildren<Renderer>())
+                {
+                    if (!any) { b = r.bounds; any = true; }
+                    else b.Encapsulate(r.bounds);
+                }
+            }
+            if (!any || b.size.sqrMagnitude < 0.01f) b = new Bounds(root.position + Vector3.up, new Vector3(1.2f, 2f, 1f));
+            return b;
+        }
+
+        private struct Spot
+        {
+            public Vector3 Position;
+            public Quaternion Rotation;
+            public Vector3 Shift;
+            public string What;
+        }
+
+        private static GameObject template;
+        private static GameObject templateHolder;
+        private static Vector3 templateMin, templateMax, templateSeat;
+        private static readonly HashSet<M_Level> noSpot = new HashSet<M_Level>();
+
+        private static void DropTemplate()
+        {
+            if (templateHolder != null)
+            {
+                Destroy(templateHolder);
+            }
+            templateHolder = null;
+            template = null;
+            noSpot.Clear();
+        }
+
+        private static void CaptureTemplate(Transform root, OS_Computer_Interface anchor)
+        {
+            try
+            {
+                Bounds b = BoundsOf(root);
+                Quaternion inv = Quaternion.Inverse(root.rotation);
+                Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z);
+                    Vector3 local = inv * (corner - root.position);
+                    min = Vector3.Min(min, local);
+                    max = Vector3.Max(max, local);
+                }
+                Vector3 seat = anchor.playerPosition != null ? anchor.playerPosition.position : b.center + root.forward * 1f;
+                templateSeat = inv * (seat - root.position);
+                templateMin = min;
+                templateMax = max;
+                templateHolder = new GameObject("Crew_VoteTerminalTemplate");
+                templateHolder.SetActive(false);
+                DontDestroyOnLoad(templateHolder);
+                template = Instantiate(root.gameObject, templateHolder.transform);
+                template.name = root.name;
+                Plugin.Log.LogInfo($"Kept a copy of {root.name} to place vote terminals in levels without a terminal");
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't keep a terminal copy for vote terminals: " + e.Message);
+                DropTemplate();
+            }
+        }
+
+        private void PlaceStandalone(M_Level level, List<UT_BranchGenerator> shortcuts)
+        {
+            if (template == null || noSpot.Contains(level))
+            {
+                return;
+            }
+            var centers = new List<Vector3>();
+            foreach (UT_BranchGenerator g in shortcuts)
+            {
+                if (g != null && g.GetComponentInParent<M_Level>() == level) centers.Add(g.transform.position);
+            }
+            try
+            {
+                centers.Add(level.spawnPosition != null ? level.GetSpawnPosition()
+                    : level.GetLevelEntrance() != null ? level.GetLevelEntrance().position + Vector3.up : level.transform.position);
+            }
+            catch
+            {
+            }
+            Vector3 seatFlat = Vector3.ProjectOnPlane(templateSeat, Vector3.up);
+            float seatYaw = seatFlat.sqrMagnitude > 0.001f ? Mathf.Atan2(seatFlat.x, seatFlat.z) * Mathf.Rad2Deg : 0f;
+            bool found = false;
+            Vector3 bestPos = Vector3.zero;
+            Quaternion bestRot = Quaternion.identity;
+            int bestHits = int.MaxValue;
+            foreach (Vector3 center in centers)
+            {
+                foreach (float r in new[] { 2f, 3f, 4.5f })
+                {
+                    for (int a = 0; a < 8; a++)
+                    {
+                        float ang = a * 45f;
+                        Vector3 dir = Quaternion.Euler(0f, ang, 0f) * Vector3.forward;
+                        Vector3 probe = center + dir * r;
+                        if (!Physics.Raycast(probe + Vector3.up * 1.5f, Vector3.down, out RaycastHit floor, 4f, ~0, QueryTriggerInteraction.Ignore))
+                        {
+                            continue;
+                        }
+                        if (Vector3.Angle(floor.normal, Vector3.up) > 20f || Counts(floor.collider, new HashSet<Collider>()) == false)
+                        {
+                            continue;
+                        }
+                        float face = Mathf.Atan2(-dir.x, -dir.z) * Mathf.Rad2Deg;
+                        Quaternion rot = Quaternion.Euler(0f, face - seatYaw, 0f);
+                        Vector3 pos = floor.point - Vector3.up * templateMin.y;
+                        int hits = StandaloneBlockers(pos, rot);
+                        if (hits < bestHits)
+                        {
+                            bestHits = hits;
+                            bestPos = pos;
+                            bestRot = rot;
+                            found = true;
+                        }
+                        if (hits == 0) break;
+                    }
+                    if (bestHits == 0) break;
+                }
+                if (bestHits == 0) break;
+            }
+            if (!found || bestHits > 2)
+            {
+                noSpot.Add(level);
+                Plugin.Log.LogWarning($"No spot for a vote terminal in {level.name} ({(found ? bestHits + " things in the way" : "no floor")}); its shortcut can be voted on at an earlier terminal");
+                return;
+            }
+            template.SetActive(false);
+            GameObject copy = Instantiate(template, bestPos, bestRot, level.transform);
+            copy.name = "Crew_VoteTerminal";
+            Vector3 mid = bestPos + bestRot * ((templateMin + templateMax) * 0.5f);
+            Vector3 size = templateMax - templateMin;
+            MakeStandOut(copy, new Bounds(mid, size), Vector3.zero);
+            var marker = copy.AddComponent<VoteTerminalMarker>();
+            marker.Level = level;
+            marker.ByShortcut = true;
+            foreach (OS_Computer_Interface t in copy.GetComponentsInChildren<OS_Computer_Interface>(true))
+            {
+                t.computerID = "";
+                t.desktopData = EmptyDisk();
+            }
+            copy.SetActive(true);
+            placed[level] = marker;
+            Plugin.Log.LogInfo($"Placed a vote terminal by the shortcut in {level.name} at {bestPos}" + (bestHits > 0 ? $" (touching {bestHits} things: no clear spot)" : ""));
+        }
+
+        private static int StandaloneBlockers(Vector3 pos, Quaternion rot)
+        {
+            var hit = new HashSet<Collider>();
+            var none = new HashSet<Collider>();
+            Vector3 mid = pos + rot * ((templateMin + templateMax) * 0.5f);
+            Vector3 half = (templateMax - templateMin) * 0.5f;
+            half = new Vector3(half.x * 0.8f, Mathf.Max(0.1f, half.y - 0.25f), half.z * 0.8f);
+            foreach (Collider c in Physics.OverlapBox(mid + Vector3.up * 0.15f, half, rot, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Counts(c, none)) hit.Add(c);
+            }
+            Vector3 seat = pos + rot * templateSeat;
+            seat.y = pos.y + templateMin.y;
+            foreach (Collider c in Physics.OverlapCapsule(seat + Vector3.up * 0.4f, seat + Vector3.up * 1.4f, 0.3f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Counts(c, none)) hit.Add(c);
+            }
+            Vector3 eye = seat + Vector3.up * 1.5f;
+            Vector3 dir = mid + Vector3.up * 0.3f - eye;
+            foreach (RaycastHit h in Physics.SphereCastAll(eye, 0.15f, dir.normalized, Mathf.Max(0.01f, dir.magnitude - 0.3f), ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Counts(h.collider, none)) hit.Add(h.collider);
+            }
+            int n = hit.Count;
+            if (!Physics.Raycast(seat + Vector3.up * 0.5f, Vector3.down, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                n++;
+            }
+            return n;
+        }
+
+        private void Place(M_Level level, OS_Computer_Interface anchor)
+        {
+            Transform root = PropRoot(anchor, level);
+            Bounds bounds = BoundsOf(root);
+            Vector3 right = Vector3.ProjectOnPlane(root.right, Vector3.up).normalized;
+            Transform stand = anchor.playerPosition;
+            if (stand != null)
+            {
+                Vector3 facing = Vector3.ProjectOnPlane(bounds.center - stand.position, Vector3.up);
+                if (facing.sqrMagnitude > 0.01f)
+                {
+                    right = Vector3.Cross(Vector3.up, facing.normalized);
+                }
+            }
+            if (right.sqrMagnitude < 0.01f) right = Vector3.right;
+            Vector3 sideA = Vector3.ProjectOnPlane(root.right, Vector3.up).normalized;
+            Vector3 sideB = Vector3.ProjectOnPlane(root.forward, Vector3.up).normalized;
+            Vector3 side = Mathf.Abs(Vector3.Dot(sideA, right)) >= Mathf.Abs(Vector3.Dot(sideB, right)) ? sideA : sideB;
+            if (side.sqrMagnitude > 0.01f)
+            {
+                right = Vector3.Dot(side, right) >= 0f ? side : -side;
+            }
+            float width = Mathf.Clamp(Mathf.Abs(bounds.size.x * right.x) + Mathf.Abs(bounds.size.z * right.z), 0.8f, 3f);
+            var spots = new List<Spot>();
+            foreach (float k in new[] { 1f, 1.3f, 1.6f, -1f, -1.3f, -1.6f, 2.2f, -2.2f })
+            {
+                Vector3 shift = right * (width + 0.25f) * k;
+                spots.Add(new Spot { Position = root.position + shift, Rotation = root.rotation, Shift = shift, What = k > 0 ? "right of" : "left of" });
+            }
+            var own = new HashSet<Collider>(root.GetComponentsInChildren<Collider>());
+            Spot best = spots[0];
+            int bestHits = int.MaxValue;
+            foreach (Spot spot in spots)
+            {
+                int hits = Blockers(bounds, spot.Shift, own) + ViewBlockers(bounds, stand, spot.Shift, own);
+                if (hits < bestHits)
+                {
+                    best = spot;
+                    bestHits = hits;
+                }
+                if (hits == 0)
+                {
+                    break;
+                }
+            }
+            GameObject copy = Instantiate(root.gameObject, best.Position, best.Rotation, root.parent);
+            copy.name = "Crew_VoteTerminal";
+            MakeStandOut(copy, bounds, best.Shift);
+            var marker = copy.AddComponent<VoteTerminalMarker>();
+            marker.Level = level;
+            foreach (OS_Computer_Interface t in copy.GetComponentsInChildren<OS_Computer_Interface>(true))
+            {
+                t.computerID = "";
+                t.desktopData = EmptyDisk();
+            }
+            placed[level] = marker;
+            Plugin.Log.LogInfo($"Placed a vote terminal {best.What} {root.name} in {level.name} at {best.Position}" + (bestHits > 0 ? $" (touching {bestHits} things: no clear spot)" : ""));
+        }
+
+        // Counts solid things blocking the seat or the view of the screen
+        private static int ViewBlockers(Bounds bounds, Transform stand, Vector3 shift, HashSet<Collider> own)
+        {
+            if (stand == null)
+            {
+                return 0;
+            }
+            var hit = new HashSet<Collider>();
+            Vector3 seat = stand.position + shift;
+            foreach (Collider c in Physics.OverlapCapsule(seat + Vector3.up * 0.4f, seat + Vector3.up * 1.4f, 0.3f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Counts(c, own)) hit.Add(c);
+            }
+            Vector3 eye = seat + Vector3.up * 1.5f;
+            Vector3 screen = bounds.center + shift + Vector3.up * 0.3f;
+            Vector3 dir = screen - eye;
+            foreach (RaycastHit h in Physics.SphereCastAll(eye, 0.15f, dir.normalized, dir.magnitude, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Counts(h.collider, own)) hit.Add(h.collider);
+            }
+            return hit.Count;
+        }
+
+        private static bool Counts(Collider c, HashSet<Collider> own)
+        {
+            if (c == null || own.Contains(c) || c.attachedRigidbody != null)
+            {
+                return false;
+            }
+            if (ENT_Player.playerObject != null && c.transform.IsChildOf(ENT_Player.playerObject.transform))
+            {
+                return false;
+            }
+            return c.GetComponentInParent<Players.RemoteBody>() == null && c.GetComponentInParent<Players.RemotePlayer>() == null;
+        }
+
+        // How many solid things a copy of the prop moved by shift would overlap, plus one if it has no floor
+        private static int Blockers(Bounds bounds, Vector3 shift, HashSet<Collider> own)
+        {
+            int hits = 0;
+            Vector3 center = bounds.center + shift + Vector3.up * 0.15f;
+            Vector3 half = new Vector3(bounds.extents.x * 0.8f, Mathf.Max(0.1f, bounds.extents.y - 0.25f), bounds.extents.z * 0.8f);
+            foreach (Collider c in Physics.OverlapBox(center, half, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (c == null || own.Contains(c) || c.attachedRigidbody != null)
+                {
+                    continue;
+                }
+                if (ENT_Player.playerObject != null && c.transform.IsChildOf(ENT_Player.playerObject.transform))
+                {
+                    continue;
+                }
+                if (c.GetComponentInParent<Players.RemoteBody>() != null || c.GetComponentInParent<Players.RemotePlayer>() != null)
+                {
+                    continue;
+                }
+                hits++;
+            }
+            Vector3 foot = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z) + shift;
+            if (!Physics.Raycast(foot + Vector3.up * 0.5f, Vector3.down, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                hits++;
+            }
+            return hits;
+        }
+
+        private static OS_DiskData EmptyDisk()
+        {
+            if (emptyDisk == null)
+            {
+                emptyDisk = ScriptableObject.CreateInstance<OS_DiskData>();
+                emptyDisk.name = "Crew Vote";
+                emptyDisk.diskName = "VOTE";
+                emptyDisk.id = "crew-vote";
+                emptyDisk.type = OS_DiskData.DiskDataType.standard;
+                emptyDisk.files = new List<OS_Filesystem.FileInfo>();
+                emptyDisk.diskDataSelectors = new List<OS_DiskData.DiskDataSelector>();
+                emptyDisk.randomDisks = new List<OS_DiskData>();
+            }
+            return emptyDisk;
+        }
+
+        internal void OnSatDown(OS_Manager os)
+        {
+            StartCoroutine(ShowChoices(os));
+        }
+
+        private IEnumerator ShowChoices(OS_Manager os)
+        {
+            yield return new WaitForSecondsRealtime(0.6f);
+            if (os == null || os.messageManager == null || !os.canControl)
+            {
+                yield break;
+            }
+            VoteTerminalMarker marker = os.worldInterface.GetComponentInParent<VoteTerminalMarker>();
+            M_Level room = marker != null ? marker.Level : ShortcutSync.LevelOf(os);
+            if (AreaVote.Holds(room))
+            {
+                string mine = AreaVote.Instance != null && AreaVote.Instance.MyVote(room, out bool moveOn)
+                    ? $"\nYour vote: {(moveOn ? "MOVE ON" : "NOT YET")}. Pick again to change it."
+                    : "";
+                Show(os, "TEAM VOTE\n\nMove on to the next area?" + mine,
+                    "Move on", () => { AreaVote.Instance?.Cast(room, true); AskShortcuts(os, room); },
+                    "Not yet", () => { AreaVote.Instance?.Cast(room, false); AskShortcuts(os, room); });
+                yield break;
+            }
+            AskShortcuts(os, room);
+        }
+
+        private void AskShortcuts(OS_Manager os, M_Level room)
+        {
+            if (os == null || os.messageManager == null || !os.canControl)
+            {
+                return;
+            }
+            List<string> all = ShortcutSync.ShortcutsAfter(room, true);
+            var open = all.FindAll(id => !ShortcutSync.IsDecided(id, out _));
+            if (open.Count == 0)
+            {
+                string text = all.Count == 0
+                    ? "SHORTCUT VOTE\n\nThere's no shortcut ahead to vote on yet."
+                    : "SHORTCUT VOTE\n\nEvery shortcut ahead is decided:\n" + Decisions(all);
+                if (all.Count == 0 && InterludeGate.IsGatedRoom(room))
+                {
+                    text = AreaVote.HasPassed(room) ? "TEAM VOTE\n\nThe team is moving on." : "TEAM VOTE\n\nVote sent.";
+                }
+                Show(os, text, "OK", null, null, null);
+                return;
+            }
+            Ask(os, open, 0);
+        }
+
+        private static string Decisions(List<string> ids)
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < ids.Count; i++)
+            {
+                ShortcutSync.IsDecided(ids[i], out bool shortcut);
+                sb.Append($"{ShortcutSync.DisplayName(ids[i]).ToUpperInvariant()}: {(shortcut ? "team takes the shortcut" : "team takes the normal path")}\n");
+            }
+            return sb.ToString();
+        }
+
+        private void Ask(OS_Manager os, List<string> ids, int index)
+        {
+            if (os == null || !os.canControl)
+            {
+                return;
+            }
+            if (index >= ids.Count)
+            {
+                var sb = new System.Text.StringBuilder("SHORTCUT VOTE\n\nVote sent. Your votes:\n");
+                foreach (string voted in ids)
+                {
+                    if (ShortcutSync.IsDecided(voted, out bool taken))
+                    {
+                        sb.Append($"{ShortcutSync.DisplayName(voted).ToUpperInvariant()}: team takes the {(taken ? "shortcut" : "normal path")}\n");
+                    }
+                    else if (ShortcutSync.MyVote(voted, out bool myPick))
+                    {
+                        sb.Append($"{ShortcutSync.DisplayName(voted).ToUpperInvariant()}: {(myPick ? "shortcut" : "normal path")}\n");
+                    }
+                }
+                sb.Append("Sit down again to change a vote.");
+                Show(os, sb.ToString(), "OK", null, null, null);
+                return;
+            }
+            string id = ids[index];
+            string which = ids.Count > 1 ? $"Shortcut {index + 1} of {ids.Count} ahead." : "There's a shortcut ahead.";
+            string mine = ShortcutSync.MyVote(id, out bool shortcut)
+                ? $"Your vote: {(shortcut ? "SHORTCUT" : "NORMAL PATH")}. Pick again to change it."
+                : "You haven't voted on this one yet.";
+            Show(os, $"SHORTCUT VOTE\n\n{which}\nShortcut: {ShortcutSync.DisplayName(id).ToUpperInvariant()}\n{mine}\nWhich way should the team go?",
+                "Shortcut", () => { ShortcutSync.Instance?.CastVote(id, true); Ask(os, ids, index + 1); },
+                "Normal path", () => { ShortcutSync.Instance?.CastVote(id, false); Ask(os, ids, index + 1); });
+        }
+
+        private static void Show(OS_Manager os, string text, string main, System.Action onMain, string other, System.Action onOther)
+        {
+            try
+            {
+                var packet = new Message_Manager.Message_Packet
+                {
+                    type = "default",
+                    message = text,
+                    closeText = main,
+                    closeFunction = onMain,
+                    screenPos = Vector2.zero,
+                };
+                if (onOther != null)
+                {
+                    packet.aText = other;
+                    packet.optionAFunction = onOther;
+                }
+                os.messageManager.CreateMessage(packet);
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't show the vote on the terminal: " + e.Message);
+            }
+        }
+
+        private static readonly Color Amber = new Color(1f, 0.62f, 0.2f);
+
+        // Amber-tinted body and a warm glow, so the vote terminal reads as different from the game's
+        private static void MakeStandOut(GameObject copy, Bounds bounds, Vector3 shift)
+        {
+            try
+            {
+                foreach (Renderer r in copy.GetComponentsInChildren<Renderer>(true))
+                {
+                    foreach (Material m in r.materials)
+                    {
+                        if (m == null) continue;
+                        if (m.HasProperty("_Color")) m.color = Color.Lerp(m.color, m.color * Amber * 1.4f, 0.75f);
+                        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Color.Lerp(m.GetColor("_BaseColor"), Amber, 0.5f));
+                        if (m.HasProperty("_EmissionColor"))
+                        {
+                            m.EnableKeyword("_EMISSION");
+                            m.SetColor("_EmissionColor", Amber * 0.25f);
+                        }
+                    }
+                }
+                var glow = new GameObject("Crew_VoteGlow");
+                glow.transform.SetParent(copy.transform, false);
+                glow.transform.position = bounds.center + shift + Vector3.up * (bounds.extents.y + 0.3f);
+                Light light = glow.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = Amber;
+                light.range = 3.5f;
+                light.intensity = 1.6f;
+                light.shadows = LightShadows.None;
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't tint the vote terminal: " + e.Message);
+            }
+        }
+    }
+}

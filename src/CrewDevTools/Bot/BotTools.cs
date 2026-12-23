@@ -1,9 +1,9 @@
 using System.Reflection;
-using Belay.Players;
+using Crew.Players;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
     internal static class BotTools
     {
