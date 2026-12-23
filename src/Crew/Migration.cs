@@ -27,10 +27,13 @@ namespace Crew
         /// <summary>Runs first thing in Plugin.Awake, before any setting is bound.</summary>
         public static void Run(ConfigFile config)
         {
+#if !MOD_SITE
+            // Mod managers install into their own folder and profile, so mod-site builds have nothing to move.
             Step("plugin", MovePlugin);
             Step("settings", () => MoveSettings(config));
             Step("launch updater", () => SetAside(Path.Combine(Paths.PatcherPluginPath, OldName)));
             Step("cache", MoveCache);
+#endif
         }
 
         private static void Step(string what, Action action)

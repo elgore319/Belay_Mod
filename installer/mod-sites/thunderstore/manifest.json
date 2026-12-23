@@ -1,0 +1,9 @@
+{
+  "name": "Crew",
+  "version_number": "{VERSION}",
+  "website_url": "https://github.com/BrassWhuckle/Crew",
+  "description": "Seamless co-op for up to 8 climbers. Unofficial fan mod, not affiliated with Dark Machine Games or DreadXP.",
+  "dependencies": [
+    "BepInEx-BepInExPack-5.4.2305"
+  ]
+}

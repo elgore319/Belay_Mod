@@ -53,6 +53,10 @@ Without an install, copy the game DLLs into `lib/` at the repo root (`lib/White 
 
 `BepInEx\config\brasswhuckle.crew.cfg`: menu key, default rope length, rope visibility, network send rate.
 
+## Made with AI
+
+Crew's code, models and packaging were written with the help of Claude, an AI model by Anthropic. The team designed, directed and playtested everything. The DLLs say so in their `AI_Assisted_Creation` and `AI_Model_Vendor` assembly metadata.
+
 ## Downloads and license
 
 Releases: https://github.com/BrassWhuckle/Crew/releases (download page: https://tinkerwithwandsanywhere.com).
