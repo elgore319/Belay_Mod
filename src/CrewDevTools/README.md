@@ -1,6 +1,6 @@
 # Crew Dev Tools (dev pack)
 
-Team-only add-on for Crew. Releases don't include it: the Release workflow ships `release/Belay.dll` alone, and that DLL has no dev tools in it.
+Team-only add-on for Crew. Releases don't include it: the Release workflow ships `release/Crew.dll` alone, and that DLL has no dev tools in it.
 
 What it adds:
 
@@ -23,7 +23,7 @@ This builds Crew too. Output: `src/CrewDevTools/bin/Release/CrewDevTools.dll`.
 
 Easiest: run `devpack/Install Crew Dev Tools.bat` (it finds the game and copies the prebuilt `devpack/CrewDevTools.dll`). Then tick **Dev menu** at the bottom left of the main menu; Ctrl + Shift + F9 does nothing until it's ticked (setting `[Dev Menu] Enabled`).
 
-By hand: copy `CrewDevTools.dll` to `BepInEx\plugins\CrewDevTools\CrewDevTools.dll`, next to Crew (`BepInEx\plugins\Belay\Belay.dll`). Delete it to go back to the plain release. Its settings live in `BepInEx\config\elgore319.crew.devtools.cfg`.
+By hand: copy `CrewDevTools.dll` to `BepInEx\plugins\CrewDevTools\CrewDevTools.dll`, next to Crew (`BepInEx\plugins\Crew\Crew.dll`). Delete it to go back to the plain release. Its settings live in `BepInEx\config\brasswhuckle.crew.devtools.cfg`.
 
 When you change the dev pack or bump Crew, rebuild it and copy the DLL to `devpack/CrewDevTools.dll`. The auto-updater only updates Crew. After Crew updates, rebuild the dev pack from that release's commit; it logs a warning when the Crew version it was built for doesn't match.
 
@@ -32,4 +32,4 @@ When you change the dev pack or bump Crew, rebuild it and copy the DLL to `devpa
 - `Net/DevHooks.cs` (in Crew): menu-open flag and bot hurt/knock/bring-along hooks. Empty without the pack.
 - `Net/TestLink.cs` (in Crew): inert test client link; the pack swaps in `LoopbackLink` with `NetSession.UseTestLink`.
 - Local bots still register through `NetSession.AddLocalBot`, so Crew's systems treat them as teammates.
-- A copy started with `-belay-testclient` never self-updates, even without the pack.
+- A copy started with `-crew-testclient` never self-updates, even without the pack.

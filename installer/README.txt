@@ -16,8 +16,7 @@ PLAY
 UPDATES
 Crew updates itself: new releases download when the game starts and apply after a restart.
 You can switch this off in the Crew menu > Settings.
-Crew used to be called Not Alone, Tethered, and before that Belay. Its files keep the old name (BepInEx\plugins\Belay\Belay.dll)
-so existing installs, settings and updates keep working.
+Installing over an older build of the mod moves your settings over and removes the old files.
 
 UNINSTALL
 Double-click "Uninstall Crew.bat". It removes Crew only and leaves BepInEx and other mods alone.

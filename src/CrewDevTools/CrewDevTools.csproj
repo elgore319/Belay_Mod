@@ -9,7 +9,7 @@
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>CrewDevTools</AssemblyName>
-    <RootNamespace>Belay</RootNamespace>
+    <RootNamespace>Crew</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -52,7 +52,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Belay\Belay.csproj" Private="false" />
+    <ProjectReference Include="..\Crew\Crew.csproj" Private="false" />
   </ItemGroup>
 
   <Target Name="DeployToGame" AfterTargets="Build" Condition="'$(DeployToGame)' == 'true'">

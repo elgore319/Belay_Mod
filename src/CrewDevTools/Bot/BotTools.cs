@@ -1,9 +1,9 @@
 using System.Reflection;
-using Belay.Players;
+using Crew.Players;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
     /// <summary>
     /// Climbing tools a bot carries: with no hold in reach it hammers in a piton or throws a rebar, just like you

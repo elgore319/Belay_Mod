@@ -2,15 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
-using Belay.Net;
-using Belay.Players;
+using Crew.Net;
+using Crew.Players;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
     /// <summary>
-    /// Runs in the second game copy (-belay-testclient): a real client with its own world, so any difference from
+    /// Runs in the second game copy (-crew-testclient): a real client with its own world, so any difference from
     /// your window is a desync. Follows you on autopilot by default (toggle with the autopilot key). Shares your
     /// Steam account, so it never saves anything and is muted.
     /// </summary>

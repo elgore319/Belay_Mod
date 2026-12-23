@@ -1,9 +1,9 @@
 using System;
-using Belay.Players;
+using Crew.Players;
 using Steamworks;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
     /// <summary>How a climbing bot paces itself.</summary>
     public enum BotStyle
@@ -960,7 +960,7 @@ namespace Belay.Bot
             }
             if (probe == null)
             {
-                var go = new GameObject("Belay_BotProbe");
+                var go = new GameObject("Crew_BotProbe");
                 UnityEngine.Object.DontDestroyOnLoad(go);
                 go.transform.position = new Vector3(0f, -100000f, 0f);
                 probe = go.AddComponent<CapsuleCollider>();
