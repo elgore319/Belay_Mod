@@ -26,6 +26,7 @@ namespace Crew.Players
         }
 
         private readonly Dictionary<SteamId, HeldLight[]> lights = new Dictionary<SteamId, HeldLight[]>();
+        private readonly List<SteamId> scratch = new List<SteamId>();
         private float nextLightSend;
         private bool sentLit;
 
@@ -224,7 +225,9 @@ namespace Crew.Players
                 return;
             }
             float now = Time.unscaledTime;
-            foreach (SteamId id in new List<SteamId>(lights.Keys))
+            scratch.Clear();
+            scratch.AddRange(lights.Keys);
+            foreach (SteamId id in scratch)
             {
                 HeldLight[] pair = lights[id];
                 RemotePlayer remote = null;

@@ -24,6 +24,7 @@ namespace Crew.Players
         }
 
         private readonly Dictionary<SteamId, Grab> grabs = new Dictionary<SteamId, Grab>();
+        private readonly List<SteamId> scratch = new List<SteamId>();
         private static Material lineMaterial;
 
         private void Start()
@@ -130,7 +131,9 @@ namespace Crew.Players
             {
                 return;
             }
-            foreach (SteamId id in new List<SteamId>(grabs.Keys))
+            scratch.Clear();
+            scratch.AddRange(grabs.Keys);
+            foreach (SteamId id in scratch)
             {
                 Grab g = grabs[id];
                 if (!Live || g.Victim == null || g.Victim.Latest.Dead || g.Line == null || (g.Enemy != null && g.Enemy.dead))

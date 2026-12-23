@@ -37,6 +37,29 @@ namespace Crew.Rope
         /// <summary>For the HUD: who you're hauling, or who's hauling you.</summary>
         public string PullStatus { get; private set; } = "";
 
+        private int statusKind;
+        private string statusName;
+        private bool statusFlag;
+        private KeyCode statusKey;
+        private string statusText = "";
+
+        // Rebuilds the status text only when its parts change.
+        private void SetStatus(int kind, string name, bool flag)
+        {
+            KeyCode key = Plugin.RopePullKey.Value;
+            if (kind != statusKind || name != statusName || flag != statusFlag || key != statusKey)
+            {
+                statusKind = kind;
+                statusName = name;
+                statusFlag = flag;
+                statusKey = key;
+                statusText = kind == 1 ? name + " is pulling you up" + (flag ? " (let go to be pulled)" : "")
+                    : kind == 2 ? "Pulling " + name + " up"
+                    : $"[{key}] pull {name} up";
+            }
+            PullStatus = statusText;
+        }
+
         private float nextPullSend;
         private SteamId pulledBy;
         private float pulledUntil;
@@ -93,7 +116,7 @@ namespace Crew.Rope
             }
             if (Time.unscaledTime < pulledUntil)
             {
-                PullStatus = NetSession.NameOf(pulledBy) + " is pulling you up" + (player.IsHanging() ? " (let go to be pulled)" : "");
+                SetStatus(1, NetSession.NameOf(pulledBy), player.IsHanging());
                 return;
             }
             if (!GrippingWall(player))
@@ -115,7 +138,7 @@ namespace Crew.Rope
             }
             if (Input.GetKey(Plugin.RopePullKey.Value))
             {
-                PullStatus = "Pulling " + below.DisplayName + " up";
+                SetStatus(2, below.DisplayName, false);
                 if (Time.unscaledTime >= nextPullSend)
                 {
                     nextPullSend = Time.unscaledTime + 0.1f;
@@ -124,7 +147,7 @@ namespace Crew.Rope
             }
             else
             {
-                PullStatus = $"[{Plugin.RopePullKey.Value}] pull {below.DisplayName} up";
+                SetStatus(3, below.DisplayName, false);
             }
         }
 

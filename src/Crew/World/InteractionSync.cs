@@ -23,6 +23,10 @@ namespace Crew.World
         private readonly Dictionary<string, Component> lookup = new Dictionary<string, Component>();
         private float nextLeverSend;
 
+        private static readonly AccessTools.FieldRef<CL_HoldLever, float> LeverAngle = AccessTools.FieldRefAccess<CL_HoldLever, float>("currentAngle");
+        internal static readonly AccessTools.FieldRef<CL_HoldLever, bool> LeverRanThisFrame = AccessTools.FieldRefAccess<CL_HoldLever, bool>("hasRunForAFrame");
+        internal static readonly AccessTools.FieldRef<UT_HandTrigger, bool> HandHasRun = AccessTools.FieldRefAccess<UT_HandTrigger, bool>("hasRun");
+
         private void Awake()
         {
             Instance = this;
@@ -242,7 +246,7 @@ namespace Crew.World
             {
                 return;
             }
-            float angle = Traverse.Create(lever).Field("currentAngle").GetValue<float>();
+            float angle = LeverAngle(lever);
             lastSentAngle[lever] = angle;
             string id = ButtonSync.ObjectId(lever);
             NetSession.Instance.Send(PacketType.LeverAngle, w =>
@@ -268,7 +272,7 @@ namespace Crew.World
             heldLevers.RemoveWhere(l => l == null);
             foreach (CL_HoldLever lever in heldLevers)
             {
-                float angle = Traverse.Create(lever).Field("currentAngle").GetValue<float>();
+                float angle = LeverAngle(lever);
                 if (!lastSentAngle.TryGetValue(lever, out float last) || Mathf.Abs(last - angle) > 0.5f)
                 {
                     SendLever(lever);
@@ -362,15 +366,14 @@ namespace Crew.World
                 Plugin.Log.LogInfo("Teammate touched a hand trigger that isn't loaded here: " + id);
                 return;
             }
-            var hasRun = Traverse.Create(trigger).Field("hasRun");
-            if (hasRun.GetValue<bool>())
+            if (HandHasRun(trigger))
             {
                 return;
             }
             ButtonSync.Applying = true;
             try
             {
-                hasRun.SetValue(true);
+                HandHasRun(trigger) = true;
                 ButtonSync.RunShared(() => trigger.onEnter?.Invoke(trigger.transform), trigger.onEnter);
             }
             catch (System.Exception e)
@@ -469,7 +472,7 @@ namespace Crew.World
                 return;
             }
             if (Traverse.Create(lever).Field("hands").GetValue<System.Collections.IList>()?.Count > 0
-                && Traverse.Create(lever).Field("hasRunForAFrame").GetValue<bool>())
+                && InteractionSync.LeverRanThisFrame(lever))
             {
                 int index = System.Array.IndexOf(lever.snapPoints, __instance);
                 if (index >= 0)
@@ -484,14 +487,14 @@ namespace Crew.World
         [HarmonyPrefix]
         private static void HandPrefix(UT_HandTrigger __instance, out bool __state)
         {
-            __state = __instance.runOnce && !Traverse.Create(__instance).Field("hasRun").GetValue<bool>();
+            __state = __instance.runOnce && !InteractionSync.HandHasRun(__instance);
         }
 
         [HarmonyPatch(typeof(UT_HandTrigger), "OnTriggerEnter")]
         [HarmonyPostfix]
         private static void HandPostfix(UT_HandTrigger __instance, bool __state)
         {
-            if (__state && Traverse.Create(__instance).Field("hasRun").GetValue<bool>() && InteractionSync.Live)
+            if (__state && InteractionSync.HandHasRun(__instance) && InteractionSync.Live)
             {
                 InteractionSync.Instance.SendHandTouch(__instance);
             }
