@@ -114,7 +114,7 @@ namespace Belay.World
         private static List<SteamId> Voters()
         {
             List<SteamId> all = NetSession.Instance.MemberIds()
-                .Where(id => Bot.TestBot.Instance == null || !Bot.TestBot.Instance.IsBot(id)).ToList();
+                .Where(id => !NetSession.Instance.IsLocalBot(id)).ToList();
             List<SteamId> living = all.Where(id =>
             {
                 if (id == NetSession.LocalId)

@@ -61,7 +61,7 @@ namespace Belay.Bot
             // Keeps the game from recording stats or scores for this copy.
             CommandConsole.hasCheated = true;
 
-            if (Input.GetKeyDown(Plugin.TestClientAutopilotKey.Value))
+            if (Input.GetKeyDown(DevPack.TestClientAutopilotKey.Value))
             {
                 Autopilot = !Autopilot;
                 if (!Autopilot)
@@ -118,7 +118,7 @@ namespace Belay.Bot
 
         private void Fly(ENT_Player player, RemotePlayer host)
         {
-            float delay = Mathf.Max(0.25f, Plugin.BotFollowDelay.Value);
+            float delay = Mathf.Max(0.25f, DevPack.BotFollowDelay.Value);
             float oldest = trail[0].Time;
             float newest = trail[trail.Count - 1].Time;
             Vector3 hostShared = host.Latest.Position;
@@ -221,7 +221,7 @@ namespace Belay.Bot
         {
             NetSession net = NetSession.Instance;
             string text = "CREW TEST CLIENT   " + net.Status + "   Autopilot: " + (Autopilot ? "ON" : "OFF")
-                + " [" + Plugin.TestClientAutopilotKey.Value + "]";
+                + " [" + DevPack.TestClientAutopilotKey.Value + "]";
             var style = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold };
             GUI.color = new Color(1f, 0.85f, 0.25f);
             GUI.Label(new Rect(10f, 8f, Screen.width - 20f, 26f), text, style);

@@ -162,7 +162,7 @@ namespace Belay.World
                 {
                     continue;
                 }
-                if (Bot.TestBot.Instance != null && Bot.TestBot.Instance.IsBot(remote.SteamId))
+                if (NetSession.Instance.IsLocalBot(remote.SteamId))
                 {
                     continue;
                 }
