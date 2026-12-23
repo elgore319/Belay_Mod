@@ -479,18 +479,26 @@ namespace Crew.Net
         /// </summary>
         private void WarnVersion(string theirs, string who, bool joined)
         {
-            bool theyAreNewer = !string.IsNullOrEmpty(theirs) && UI.Updater.Compare(theirs, Plugin.Version) > 0;
+            bool theyAreNewer = !string.IsNullOrEmpty(theirs) && UI.Versions.Compare(theirs, Plugin.Version) > 0;
             string them = string.IsNullOrEmpty(theirs) ? "an older version of Crew" : "Crew " + theirs;
             string head = joined ? "Version mismatch: " : "Can't join: ";
+#if MOD_SITE
+            string fix = theyAreNewer
+                ? "Update Crew in your mod manager."
+                : char.ToUpperInvariant(who[0]) + who.Substring(1) + " needs to update Crew.";
+#else
             string fix = theyAreNewer
                 ? "Updating, then restart."
                 : char.ToUpperInvariant(who[0]) + who.Substring(1) + " needs to restart to update.";
+#endif
             Plugin.Log.LogWarning($"Crew version mismatch: {who} has {them}, you have {Plugin.Version}");
             Run.RunFlow.Instance?.ShowNotice($"{head}{who} has {them}, you have {Plugin.Version}. {fix}", 12f);
+#if !MOD_SITE
             if (theyAreNewer && Plugin.AutoUpdate.Value)
             {
                 UI.Updater.Instance?.UpdateNow();
             }
+#endif
         }
 
         private void CheckMemberVersions(Lobby lobby)
