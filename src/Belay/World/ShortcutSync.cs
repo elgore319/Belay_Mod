@@ -14,7 +14,7 @@ namespace Belay.World
     /// sitting at a terminal queues a vote for every undecided shortcut up to the next terminal. Picking the
     /// shortcut approves it, so it opens on every PC with the same seeded branch; picking the normal path blocks
     /// it. A vote ends when everyone has voted or after VoteSeconds; the shortcut needs more votes than the normal
-    /// path.
+    /// path. Until the team votes a shortcut through, it's held shut on every PC (ShortcutGate).
     /// </summary>
     public class ShortcutSync : MonoBehaviour
     {
@@ -30,6 +30,10 @@ namespace Belay.World
         internal static readonly HashSet<string> Opened = new HashSet<string>();
         /// <summary>Shortcuts the team voted to take at a terminal, not opened yet.</summary>
         internal static readonly HashSet<string> Approved = new HashSet<string>();
+        /// <summary>Shortcuts the team voted down: they stay shut for the run (also in Opened, as decided).</summary>
+        internal static readonly HashSet<string> VotedDown = new HashSet<string>();
+        /// <summary>This PC's own votes, shown on the vote terminal and changeable until the vote ends.</summary>
+        private static readonly Dictionary<string, bool> myVotes = new Dictionary<string, bool>();
 
         private const int TerminalLookAhead = 12;
 
@@ -111,6 +115,8 @@ namespace Belay.World
         /// <summary>A vote cast on a vote terminal: starts the team vote for that shortcut if none is running.</summary>
         internal void CastVote(string id, bool inFavour)
         {
+            myVotes[id] = inFavour;
+            Plugin.Log.LogInfo($"Voted for the {(inFavour ? "shortcut" : "normal path")}: {id}");
             NetSession net = NetSession.Instance;
             if (net.IsHost)
             {
@@ -124,6 +130,18 @@ namespace Belay.World
                     w.Write(inFavour);
                 });
             }
+        }
+
+        /// <summary>How this PC's player voted on a shortcut that's still undecided.</summary>
+        internal static bool MyVote(string id, out bool shortcut)
+        {
+            if (Instance != null && Instance.showVote && Instance.shownId == id)
+            {
+                ulong me = NetSession.LocalId.Value;
+                if (Instance.shownYesIds.Contains(me)) { shortcut = true; return true; }
+                if (Instance.shownNoIds.Contains(me)) { shortcut = false; return true; }
+            }
+            return myVotes.TryGetValue(id, out shortcut);
         }
 
         internal static bool IsDecided(string id, out bool shortcut)
@@ -209,6 +227,10 @@ namespace Belay.World
                 }
                 foreach (UT_BranchGenerator g in gens)
                 {
+                    if (!ShortcutGate.IsVotable(g))
+                    {
+                        continue; // a level's main way on, not a shortcut
+                    }
                     string id = ButtonSync.ObjectId(g);
                     if ((includeDecided || !IsDecided(id, out _)) && !ids.Contains(id))
                     {
@@ -258,8 +280,8 @@ namespace Belay.World
                 }
                 if (!atTerminal)
                 {
-                    // Someone walked or fell into a shortcut the team hasn't turned down. It must exist now (some
-                    // are drops), so it opens for everyone and any vote on it is dropped.
+                    // Someone walked into a shortcut the team voted through (or a level's main way on). It must
+                    // exist now (some are drops), so it opens for everyone and any vote on it is dropped.
                     CancelVote(id);
                     HostSend(id, Outcome.Open, NetSession.NameOf(starter));
                     continue;
@@ -320,7 +342,7 @@ namespace Belay.World
         }
 
         /// <summary>
-        /// The local player walked or fell into a shortcut: build it here now, then have the host open it for
+        /// The local player walked into a shortcut the team picked (or a main way on): build it here now, then have the host open it for
         /// everyone (same seed).
         /// </summary>
         internal void OpenNow(UT_BranchGenerator generator)
@@ -563,9 +585,12 @@ namespace Belay.World
             {
                 return;
             }
+            myVotes.Remove(id);
+            ShortcutGate.Soon();
             if (outcome == Outcome.Approved)
             {
                 Approved.Add(id);
+                VotedDown.Remove(id);
                 UT_BranchGenerator approved = FindGenerator(id);
                 if (approved != null) BlockNormalPath(approved);
                 else lockLater[id] = false;
@@ -574,10 +599,11 @@ namespace Belay.World
             if (outcome == Outcome.Normal)
             {
                 Opened.Add(id); // the vote is over: this shortcut stays shut for the run
+                VotedDown.Add(id);
+                Approved.Remove(id);
                 UT_BranchGenerator g = FindGenerator(id);
                 if (g != null) BlockShortcut(g);
                 else lockLater[id] = true;
-                Approved.Remove(id);
                 return;
             }
             Open(id, starter);
@@ -649,26 +675,19 @@ namespace Belay.World
         /// </summary>
         private static readonly Dictionary<string, bool> lockLater = new Dictionary<string, bool>();
 
+        /// <summary>The team chose the normal path: the shortcut stays held shut for the run (see ShortcutGate).</summary>
         private static void BlockShortcut(UT_BranchGenerator g)
         {
-            if (IsDiverLoader(g))
-            {
-                // The team chose the normal path: the lever that calls the Hadal diver jams, like it does in
-                // Iron Knuckle mode. Nothing else here belongs to the diver (the tram doors are the way in).
-                LockDiverLevers(g.currentLevel);
-                return;
-            }
-            if (!ShortcutDoors.LockSide(g, shortcutSide: true) && g.startTransform != null)
-            {
-                PlaceBarrier(g.startTransform, g.currentLevel, "shortcut");
-            }
+            ShortcutGate.Ensure(ButtonSync.ObjectId(g), g, sealOnly: false);
         }
 
-        private static void LockDiverLevers(M_Level level)
+        /// <summary>The levers in a level that call the Hadal diver.</summary>
+        internal static List<CL_HoldLever> DiverLevers(M_Level level)
         {
+            var found = new List<CL_HoldLever>();
             if (level == null)
             {
-                return;
+                return found;
             }
             foreach (CL_HoldLever lever in level.GetComponentsInChildren<CL_HoldLever>(true))
             {
@@ -686,10 +705,10 @@ namespace Belay.World
                 }
                 if (summons)
                 {
-                    lever.SetLocked(true);
-                    Plugin.Log.LogInfo("Team took the normal path: locked the Hadal diver lever " + ButtonSync.ObjectId(lever));
+                    found.Add(lever);
                 }
             }
+            return found;
         }
 
         private void RetryLocks()
@@ -780,11 +799,11 @@ namespace Belay.World
         /// Only where nothing can be kept shut: seals the way with a solid plate across the spot's "up", dressed
         /// in the nearest wall's material and parented to the level. Same on every PC.
         /// </summary>
-        private static void PlaceBarrier(Transform at, M_Level level, string what)
+        internal static GameObject PlaceBarrier(Transform at, M_Level level, string what)
         {
             if (at == null)
             {
-                return;
+                return null;
             }
             GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
             wall.name = "Belay_Seal_" + what;
@@ -811,6 +830,7 @@ namespace Belay.World
                 }
             }
             Plugin.Log.LogInfo($"Sealed the {what} path at {at.name}" + (look != null ? $" ({look.name})" : " (no material found)"));
+            return wall;
         }
 
         /// <summary>The opaque material of the closest level surface around a spot.</summary>
@@ -992,7 +1012,7 @@ namespace Belay.World
         private static bool IsDiver(UT_BranchGenerator g) => IsDiverLoader(g);
 
         /// <summary>The Hadal diver's shortcut loader, on the diver or kept after it left.</summary>
-        private static bool IsDiverLoader(UT_BranchGenerator g)
+        internal static bool IsDiverLoader(UT_BranchGenerator g)
         {
             if (g == null) return false;
             if (g.GetComponentInParent<DEN_HadalDiver>(true) != null) return true;
@@ -1197,6 +1217,9 @@ namespace Belay.World
                 deferred.Clear();
                 ShortcutDoors.Clear();
                 Approved.Clear();
+                VotedDown.Clear();
+                myVotes.Clear();
+                ShortcutGate.Clear();
                 normalBlocked.Clear();
                 notLoadedYet.Clear();
                 lockLater.Clear();
@@ -1222,6 +1245,7 @@ namespace Belay.World
                 showVote = false; // the host went quiet
             }
             ShortcutDoors.Tick();
+            ShortcutGate.Tick();
             KeepOffNormalPath();
             RetryNotLoaded();
         }
@@ -1294,10 +1318,33 @@ namespace Belay.World
                 // Already built here: don't build a second branch.
                 return false;
             }
+            if (ShortcutSync.IsDiverLoader(__instance) && (ShortcutSync.VotedDown.Contains(id) || !ShortcutSync.Opened.Contains(id)))
+            {
+                // Someone is already riding the Hadal diver (its lever stays jammed unless the team voted for it, so this
+                // only happens if it was called before): they must still come out somewhere.
+                ShortcutSync.Instance.OpenNow(__instance);
+                return false;
+            }
+            if (ShortcutSync.VotedDown.Contains(id))
+            {
+                // The team voted for the normal path: this shortcut stays shut.
+                ShortcutGate.Refuse(__instance, id);
+                return false;
+            }
             if (ShortcutSync.Opened.Contains(id))
             {
                 // The team opened it and our player just got here: build our copy.
                 ShortcutSync.Instance.OpenHere(__instance);
+                return false;
+            }
+            bool picked = ShortcutGate.IsVotable(__instance)
+                ? ShortcutSync.Approved.Contains(id)
+                : !ShortcutGate.PartnerPicked(__instance);
+            if (!picked)
+            {
+                // Nobody has voted this shortcut through at a vote terminal (or the team picked the other way out
+                // of here): nothing is built, for anyone.
+                ShortcutGate.Refuse(__instance, id);
                 return false;
             }
             ShortcutSync.Instance.OpenNow(__instance);
