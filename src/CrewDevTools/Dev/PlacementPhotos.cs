@@ -54,7 +54,7 @@ namespace Crew.Dev
                 }
                 autoLevels = levelQueue.Count > 0;
             }
-            if (!autoLevels)
+            if (!autoLevels || levelsFinished)
             {
                 return;
             }
@@ -86,6 +86,7 @@ namespace Crew.Dev
         }
 
         private bool autoLevels;
+        private bool levelsFinished;
 
         private IEnumerator ShootThenNext()
         {
@@ -98,7 +99,7 @@ namespace Crew.Dev
             }
             else
             {
-                autoLevels = false;
+                levelsFinished = true;
             }
         }
 
@@ -116,6 +117,8 @@ namespace Crew.Dev
             args?.Clear();
             args?.Add(name);
             CL_GameManager.gamemode = tester;
+            // A new run each time, or the team's level list from the last load is reused
+            Run.RunFlow.Instance?.HostStartingRun(tester);
             levelLoading = true;
             levelArrived = -1f;
             Plugin.Log.LogInfo("[Dev] Photo tour: loading " + name);
