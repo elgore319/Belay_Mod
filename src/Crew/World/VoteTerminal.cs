@@ -555,7 +555,7 @@ namespace Crew.World
                     }
                     if (bestScore == 0) break;
                 }
-                Plugin.Log.LogInfo($"Vote terminal in {level.name}: beside the terminal is cramped, tried {walls} spots on the wall across the room");
+                Plugin.Log.LogInfo($"Vote terminal in {level.name}: beside the terminal is cramped, tried {walls} spots on the wall across the room (best so far {best.What}, score {bestScore}: {bestWhy})");
             }
             GameObject copy = Instantiate(root.gameObject, best.Position, best.Rotation, root.parent);
             copy.name = "Crew_VoteTerminal";
@@ -631,13 +631,13 @@ namespace Crew.World
             int solid = PlaceCheck.Overlaps(center, half, Quaternion.identity, own);
             if (solid > 0)
             {
-                score += 10 * solid;
+                score += 25 * solid;
                 reasons.Add($"{solid} things in the way");
             }
             int props = PlaceCheck.PropsOverlapping(level, new Bounds(center, half * 2f), null);
             if (props > 0)
             {
-                score += 10 * props;
+                score += 25 * props;
                 reasons.Add($"{props} props in the way");
             }
             if (hadWall)
@@ -655,24 +655,24 @@ namespace Crew.World
                 Vector3 seat = bounds.center + seatOff.Value + shift + Vector3.up * lift;
                 if (PlaceCheck.Overlaps(seat + Vector3.up * 0.25f, new Vector3(0.28f, 0.6f, 0.28f), Quaternion.identity, own) > 0)
                 {
-                    score += 8;
+                    score += 15;
                     reasons.Add("no room to sit");
                 }
                 if (PlaceCheck.NearDoor(level, seat, 1.4f))
                 {
-                    score += 8;
+                    score += 12;
                     reasons.Add("seat in a doorway");
                 }
                 int view = ViewBlockers(bounds, seat, shift + Vector3.up * lift, own);
                 if (view > 0)
                 {
-                    score += 6 * view;
+                    score += 30 * view;
                     reasons.Add("screen blocked");
                 }
             }
             if (PlaceCheck.NearDoor(level, center, 1.6f))
             {
-                score += 8;
+                score += 12;
                 reasons.Add("in a doorway");
             }
             why = string.Join(", ", reasons);
