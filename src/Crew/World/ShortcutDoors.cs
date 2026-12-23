@@ -28,6 +28,7 @@ namespace Crew.World
             lockedMovers.Clear();
             holdCount.Clear();
             sideLocked.Clear();
+            toShow.Clear();
         }
 
         internal static bool IsLocked(UT_Door door) => door != null && locked.Contains(door);
@@ -71,11 +72,12 @@ namespace Crew.World
 
         internal static void Tick()
         {
-            if (locked.Count == 0 || Time.unscaledTime < nextTick)
+            if ((locked.Count == 0 && toShow.Count == 0) || Time.unscaledTime < nextTick)
             {
                 return;
             }
             nextTick = Time.unscaledTime + 0.25f;
+            ShowWhenClear();
             locked.RemoveWhere(d => d == null);
             foreach (UT_Door d in locked)
             {
@@ -245,6 +247,11 @@ namespace Crew.World
                 "Scripting/Elevator/Elevator_Fakeout/Door_Elevator_01.01",
                 "Scripting/Elevator/Elevator_Fakeout/Door_Grate_01",
             },
+            // The big rollup door into the shaft; the Rotten Duct is through the prison door beside the terminal
+            ["M3_Habitation_Shaft_Intro"] = new[]
+            {
+                "M3_Shaft_Intro/Level_Hull/Rollup_Door_Big",
+            },
         };
 
         private static bool HoldShutByName(M_Level level)
@@ -263,7 +270,14 @@ namespace Crew.World
                     Plugin.Log.LogWarning($"Main path door not found in {level.name}: {path}");
                     continue;
                 }
-                if (t.GetComponent<HoldShut>() == null)
+                UT_Door door = t.GetComponent<UT_Door>();
+                if (door != null)
+                {
+                    // A real door just stops opening and shuts itself once the doorway is clear
+                    locked.Add(door);
+                    sideLocked.Add(door);
+                }
+                else if (t.GetComponent<HoldShut>() == null)
                 {
                     t.gameObject.AddComponent<HoldShut>();
                 }
@@ -273,12 +287,75 @@ namespace Crew.World
             return any;
         }
 
+        private static readonly HashSet<GameObject> toShow = new HashSet<GameObject>();
+
+        // The level's own blockers the shortcut's trigger switches on (the Habitation labs' vent blockers)
+        private static bool ShowGameBlockers(UT_BranchGenerator g, M_Level level)
+        {
+            var closes = new List<UT_Door>();
+            var blockers = new List<GameObject>();
+            Wiring.SideEffects(g, level, closes, blockers);
+            foreach (GameObject b in blockers)
+            {
+                ShortcutGate.LetShow(b);
+                toShow.Add(b);
+                Plugin.Log.LogInfo($"Closing the main way with the level's own blocker in {level.name}: {b.name}");
+            }
+            return blockers.Count > 0;
+        }
+
+        private static void ShowWhenClear()
+        {
+            if (toShow.Count == 0)
+            {
+                return;
+            }
+            toShow.RemoveWhere(b => b == null || b.activeSelf);
+            foreach (GameObject b in toShow.ToList())
+            {
+                Bounds area = new Bounds(b.transform.position, Vector3.zero);
+                foreach (Renderer r in b.GetComponentsInChildren<Renderer>(true)) area.Encapsulate(r.bounds);
+                area.Expand(1.5f);
+                if (SomeoneIn(area))
+                {
+                    continue;
+                }
+                b.SetActive(true);
+                toShow.Remove(b);
+            }
+        }
+
+        private static bool SomeoneIn(Bounds area)
+        {
+            ENT_Player me = ENT_Player.playerObject;
+            if (me != null && !me.dead && area.Contains(me.transform.position))
+            {
+                return true;
+            }
+            if (Players.PlayerSync.Instance != null)
+            {
+                foreach (Players.RemotePlayer remote in Players.PlayerSync.Instance.Remotes.Values)
+                {
+                    if (remote != null && !remote.Latest.Dead && area.Contains(remote.LocalPosition))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         internal static bool LockSide(UT_BranchGenerator g, bool shortcutSide)
         {
             M_Level level = g != null ? (g.currentLevel ?? g.GetComponentInParent<M_Level>()) : null;
-            if (!shortcutSide && level != null && HoldShutByName(level))
+            if (!shortcutSide && level != null)
             {
-                return true;
+                bool byName = HoldShutByName(level);
+                bool byGame = ShowGameBlockers(g, level);
+                if (byName || byGame)
+                {
+                    return true;
+                }
             }
             Sides sides = Analyze(g, level);
             List<UT_Door> doors = shortcutSide ? sides.ShortcutDoors : sides.MainDoors;
@@ -613,6 +690,41 @@ namespace Crew.World
                 Plugin.Log.LogWarning("Couldn't follow a shortcut's wiring: " + e.Message);
             }
             return chain;
+        }
+
+        // What the shortcut's own trigger shuts as it fires: doors it closes and blockers it switches on
+        internal static void SideEffects(UT_BranchGenerator g, M_Level level, List<UT_Door> closes, List<GameObject> blockers)
+        {
+            if (g == null || level == null)
+            {
+                return;
+            }
+            try
+            {
+                foreach (var p in Firing(g, level))
+                {
+                    UnityEventBase ev = p.Value;
+                    int n = ev.GetPersistentEventCount();
+                    for (int i = 0; i < n; i++)
+                    {
+                        Object target = ev.GetPersistentTarget(i);
+                        string method = ev.GetPersistentMethodName(i);
+                        if (method == nameof(UT_Door.Close) && target is UT_Door d && !closes.Contains(d))
+                        {
+                            closes.Add(d);
+                        }
+                        else if (method == "SetActive" && target is GameObject go && go.name.IndexOf("Blocker", System.StringComparison.OrdinalIgnoreCase) >= 0
+                            && go.GetComponentInChildren<Collider>(true) != null && !blockers.Contains(go))
+                        {
+                            blockers.Add(go);
+                        }
+                    }
+                }
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't read what a shortcut shuts: " + e.Message);
+            }
         }
 
         internal static List<Component> FiringComponents(UT_BranchGenerator g, M_Level level)

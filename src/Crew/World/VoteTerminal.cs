@@ -596,6 +596,12 @@ namespace Crew.World
                 score += 10 * solid;
                 reasons.Add($"{solid} things in the way");
             }
+            int props = PlaceCheck.PropsOverlapping(level, new Bounds(center, half * 2f), null);
+            if (props > 0)
+            {
+                score += 10 * props;
+                reasons.Add($"{props} props in the way");
+            }
             if (hadWall)
             {
                 Vector3 newFoot = foot + Vector3.up * lift;
