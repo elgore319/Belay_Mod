@@ -327,7 +327,7 @@ namespace Crew.Dev
 
         private static System.Reflection.MethodInfo encode;
 
-        private static byte[] Png(Texture2D tex)
+        internal static byte[] Png(Texture2D tex)
         {
             if (encode == null)
             {
