@@ -4,10 +4,6 @@ using System.Linq;
 
 namespace Belay.Net
 {
-    /// <summary>
-    /// The host's current run, in lobby data for late joiners. Format:
-    /// "runId;seed;gamemodeName;setting1,setting2".
-    /// </summary>
     public struct RunInfo
     {
         public int RunId;

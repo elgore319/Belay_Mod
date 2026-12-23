@@ -7,22 +7,13 @@ using UnityEngine;
 
 namespace Belay.World
 {
-    /// <summary>
-    /// Moving to the next area takes a team vote at the room's vote terminal (see VoteTerminal): whatever carries
-    /// the team on (elevator button, etc., not the lockdown) does nothing until more than half the living players
-    /// vote yes. Doors stay free. No on-screen text, bots don't count, and the host counts votes; results hold for
-    /// the run.
-    /// </summary>
     public class AreaVote : MonoBehaviour
     {
         public static AreaVote Instance { get; private set; }
 
-        /// <summary>Rooms the team voted to leave this run (by room id).</summary>
         private static readonly HashSet<string> passed = new HashSet<string>();
 
-        // Host: who voted which way, per room.
         private readonly Dictionary<string, Dictionary<ulong, bool>> votes = new Dictionary<string, Dictionary<ulong, bool>>();
-        // Everyone: our own votes, sent again if the host changes.
         private readonly Dictionary<string, bool> mine = new Dictionary<string, bool>();
         private int runId;
         private SteamId lastHost;
@@ -47,19 +38,16 @@ namespace Belay.World
 
         internal static string RoomId(M_Level level) => level != null ? ButtonSync.ObjectId(level) : null;
 
-        /// <summary>The team has voted to leave this room (or it doesn't take a vote).</summary>
         internal static bool HasPassed(M_Level level)
         {
             return level == null || passed.Contains(RoomId(level));
         }
 
-        /// <summary>This room holds the team until it votes to move on.</summary>
         internal static bool Holds(M_Level level)
         {
             return level != null && InterludeGate.IsGatedRoom(level) && VoteTerminal.HasAreaVoteFor(level) && !HasPassed(level);
         }
 
-        /// <summary>How this PC's player voted on leaving this room.</summary>
         internal bool MyVote(M_Level level, out bool moveOn)
         {
             moveOn = false;
@@ -110,7 +98,6 @@ namespace Belay.World
             HostCheck();
         }
 
-        /// <summary>Living players, not bots. If everyone is dead, everyone counts.</summary>
         private static List<SteamId> Voters()
         {
             List<SteamId> all = NetSession.Instance.MemberIds()
@@ -121,7 +108,7 @@ namespace Belay.World
                 {
                     return ENT_Player.playerObject == null || !ENT_Player.playerObject.dead;
                 }
-                // A teammate who left, or stopped sending (quit or crashed), no longer holds the vote up.
+                // A teammate who left, or stopped sending, no longer holds the vote up
                 return PlayerSync.Instance.Remotes.TryGetValue(id, out RemotePlayer remote) && remote != null && remote.Present && !remote.Latest.Dead;
             }).ToList();
             return living.Count > 0 ? living : all;
@@ -190,7 +177,6 @@ namespace Belay.World
             }
             if (lastHost.Value != 0 && lastHost != net.HostId)
             {
-                // A new host doesn't have the old one's count: everyone sends their votes again.
                 foreach (var pair in mine)
                 {
                     if (!passed.Contains(pair.Key)) Send(pair.Key, pair.Value);
@@ -200,7 +186,6 @@ namespace Belay.World
             lastHost = net.HostId;
             if (net.IsHost && Time.unscaledTime >= nextCheck)
             {
-                // Someone dying or leaving can tip a vote.
                 nextCheck = Time.unscaledTime + 1f;
                 HostCheck();
             }

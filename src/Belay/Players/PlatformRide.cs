@@ -4,13 +4,9 @@ using UnityEngine;
 
 namespace Belay.Players
 {
-    /// <summary>
-    /// Elevators move on every PC on their own and never match exactly, so riders send their position in the
-    /// moving floor's space and each PC places them on its own copy.
-    /// </summary>
+    // Riders send positions relative to the moving floor, since elevators never match exactly
     internal static class PlatformRide
     {
-        /// <summary>How long after the floor last moved it still counts as a moving floor (seconds).</summary>
         private const float MovingGrace = 3f;
         private const float RayLength = 2.5f;
 
@@ -22,7 +18,6 @@ namespace Belay.Players
         private static readonly Dictionary<string, Transform> resolved = new Dictionary<string, Transform>();
         private static readonly Dictionary<string, float> failedAt = new Dictionary<string, float>();
 
-        /// <summary>Every frame: what are we standing on, and is it moving?</summary>
         public static void TrackLocal()
         {
             Transform now = FindGround();
@@ -62,7 +57,6 @@ namespace Belay.Players
             {
                 return null;
             }
-            // Level geometry only: not a teammate's body or a loose prop.
             if (hit.collider.GetComponentInParent<M_Level>() == null || hit.collider.attachedRigidbody != null && !hit.collider.attachedRigidbody.isKinematic)
             {
                 return null;
@@ -70,7 +64,6 @@ namespace Belay.Players
             return hit.collider.transform;
         }
 
-        /// <summary>When we're riding a moving floor, add our position in its space to the outgoing state.</summary>
         public static void FillLocal(ref Net.PlayerState state)
         {
             ENT_Player player = ENT_Player.playerObject;
@@ -84,7 +77,6 @@ namespace Belay.Players
             state.PlatformRightHand = ground.InverseTransformPoint(WorldSpace.ToLocal(state.RightHand));
         }
 
-        /// <summary>Our own copy of a teammate's moving floor, or null when it isn't loaded here.</summary>
         public static Transform Resolve(string id)
         {
             if (string.IsNullOrEmpty(id))
@@ -113,7 +105,6 @@ namespace Belay.Players
             return found;
         }
 
-        /// <summary>Walk an id from ButtonSync.ObjectId ("Level@height/3Child/0Floor") back to the object.</summary>
         private static Transform Find(string id)
         {
             int slash = id.IndexOf('/');
@@ -126,8 +117,7 @@ namespace Belay.Players
             string levelName = at >= 0 ? head.Substring(0, at) : head;
             int.TryParse(at >= 0 ? head.Substring(at + 1) : "0", out int height);
             string[] parts = id.Substring(slash + 1).Split('/');
-            // Same level name at the closest height first (a level that itself moves, like a lift shaft,
-            // won't be at the exact height the rider saw).
+            // Same level name at the closest height first
             var levels = new List<M_Level>();
             foreach (M_Level level in Object.FindObjectsByType<M_Level>(FindObjectsSortMode.None))
             {

@@ -7,11 +7,6 @@ using UnityEngine;
 
 namespace Belay.World
 {
-    /// <summary>
-    /// Random world events (weather, spawns, announcements) were rolled by CL_EventManager on each PC separately.
-    /// In a lobby only the host rolls and sends each event to the others, who start it with the same seed.
-    /// Scripted level events stay per PC. A PC without that level yet starts the event once it has one.
-    /// </summary>
     public class WorldEvents : MonoBehaviour
     {
         public static WorldEvents Instance { get; private set; }
@@ -54,7 +49,6 @@ namespace Belay.World
             }
         }
 
-        /// <summary>Host: tell everyone which events this roll started.</summary>
         internal void OnHostStarted(List<SessionEvent> started)
         {
             foreach (SessionEvent e in started)
@@ -108,13 +102,13 @@ namespace Belay.World
         {
             if (!InLobby || CL_EventManager.currentLevel == null || LoadGuard.Busy)
             {
-                return false; // not in a level yet, or still building the map: try again soon
+                return false;
             }
             Dictionary<string, SessionEvent> current = CurrentDict();
             Dictionary<string, SessionEvent> previous = PreviousDict();
             if (current != null && current.ContainsKey(id))
             {
-                return true; // already running here
+                return true;
             }
             SessionEvent asset = Find(id);
             if (asset == null)
@@ -189,7 +183,7 @@ namespace Belay.World
     [HarmonyPatch(typeof(CL_EventManager), nameof(CL_EventManager.CheckEventList))]
     internal static class WorldEventRollPatch
     {
-        /// <summary>Clients don't roll: they get the host's events.</summary>
+        // Clients don't roll: they get the host's events
         [HarmonyPrefix]
         private static bool Prefix(ref List<SessionEvent> __result)
         {

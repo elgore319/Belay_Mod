@@ -6,15 +6,10 @@ using UnityEngine;
 
 namespace Belay.World
 {
-    /// <summary>
-    /// An interlude elevator with some of the team aboard won't leave until every living player is on, quietly.
-    /// Empty elevators are never held. Every PC checks for its own copy. Covers UT_PathMover and UT_Platform.
-    /// </summary>
     public class ElevatorHold : MonoBehaviour
     {
         public static ElevatorHold Instance { get; private set; }
 
-        /// <summary>Set while Belay releases a held start, so the patches let it through.</summary>
         internal static bool Releasing;
 
         private const float AboardSlack = 1f;
@@ -29,7 +24,6 @@ namespace Belay.World
 
         internal static bool Live => Instance != null && !Releasing && NetSession.InLobbyRun;
 
-        /// <summary>Returns false (hold it) when this mover should wait for the team before starting.</summary>
         internal bool OnStart(Component mover, Transform car, System.Action start)
         {
             M_Level level = mover.GetComponentInParent<M_Level>();
@@ -50,7 +44,6 @@ namespace Belay.World
             return false;
         }
 
-        /// <summary>True when someone is aboard but not every living player is.</summary>
         private static bool ShouldWait(M_Level level, Transform car, out List<string> missing)
         {
             Bounds bounds;
@@ -79,7 +72,6 @@ namespace Belay.World
             return anyoneAboard && missing.Count > 0;
         }
 
-        /// <summary>The space the car takes up: its solid colliders, a little bigger.</summary>
         private static bool CarBounds(Transform car, out Bounds bounds)
         {
             bounds = default;
@@ -103,7 +95,6 @@ namespace Belay.World
             if (any)
             {
                 bounds.Expand(AboardSlack * 2f);
-                // Room to stand on the floor.
                 bounds.Encapsulate(bounds.max + Vector3.up * 2f);
             }
             return any;

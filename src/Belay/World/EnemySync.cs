@@ -8,11 +8,6 @@ using UnityEngine;
 
 namespace Belay.World
 {
-    /// <summary>
-    /// Shared enemies: hits add up across PCs and a death on one PC is a death on all. Enemies are matched by kind
-    /// and spawn spot, falling back to the nearest of that kind near the hit. Roaches are left alone (they're your
-    /// own money).
-    /// </summary>
     public class EnemySync : MonoBehaviour
     {
         public static EnemySync Instance { get; private set; }
@@ -59,10 +54,8 @@ namespace Belay.World
 
         internal void Track(AIGameEntity enemy) => Register(enemy);
 
-        /// <summary>Where this enemy spawned, in shared space.</summary>
         internal Vector3 SpawnOf(AIGameEntity enemy) => Register(enemy).SpawnShared;
 
-        /// <summary>Every live enemy this PC knows about.</summary>
         internal IEnumerable<AIGameEntity> Known()
         {
             foreach (AIGameEntity e in entries.Keys)
@@ -85,7 +78,7 @@ namespace Belay.World
             return entry;
         }
 
-        /// <summary>The same enemy here: same kind, spawned at (nearly) the same spot, or else nearest to where it was.</summary>
+        // The same enemy here: same kind, spawned at the same spot, or else nearest to where it was
         internal AIGameEntity Find(string kind, Vector3 spawnShared, Vector3 nowShared)
         {
             AIGameEntity bySpawn = null, byNow = null;
@@ -124,7 +117,6 @@ namespace Belay.World
             {
                 return bySpawn ?? byNow;
             }
-            // Not tracked yet here: look through every enemy that's loaded.
             AIGameEntity best = null;
             float bestDist = 6f;
             foreach (AIGameEntity candidate in FindObjectsByType<AIGameEntity>(FindObjectsSortMode.None))
@@ -159,8 +151,6 @@ namespace Belay.World
             w.WriteVector(WorldSpace.ToShared(e.Enemy.transform.position));
         }
 
-        // ---------------------------------------------------------------- Local events
-
         internal void OnLocalHurt(AIGameEntity enemy, float healthAfter)
         {
             Entry e = Register(enemy);
@@ -182,10 +172,6 @@ namespace Belay.World
             });
         }
 
-        /// <summary>
-        /// Enemies whose hit does more than damage (turret knocked over, phage stunned, tracker scared, vent thing
-        /// driven back, the Teeth and the Face driven off): the hit is replayed on every PC.
-        /// </summary>
         internal void OnLocalHit(AIGameEntity enemy, Damageable.DamageInfo info)
         {
             Entry e = Register(enemy);
@@ -224,7 +210,7 @@ namespace Belay.World
                 type = type,
                 position = WorldSpace.ToLocal(at),
                 tags = new List<string>(),
-                // Something to run from: the hit's spot is the teammate, but the game wants an entity.
+                // Something to run from: the hit's spot is the teammate, but the game wants an entity
                 sourceEntity = ENT_Player.playerObject,
             };
             Applying = true;
@@ -241,8 +227,6 @@ namespace Belay.World
                 Applying = false;
             }
         }
-
-        // ---------------------------------------------------------------- Teammates
 
         private void HandleHurt(SteamId origin, BinaryReader r)
         {
@@ -294,7 +278,6 @@ namespace Belay.World
             }
         }
 
-        /// <summary>Kill type sent when a thief hopper grabbed a teammate: it's in their inventory now, so it just goes.</summary>
         internal const string ThiefTook = "belay-thief";
 
         private static void KillHere(AIGameEntity enemy, string type)
@@ -324,13 +307,10 @@ namespace Belay.World
     [HarmonyPatch]
     internal static class EnemySyncPatches
     {
-        // Remember where each enemy spawned, before it moves.
         [HarmonyPatch(typeof(GameEntity), nameof(GameEntity.Start))]
         [HarmonyPrefix]
         private static void EntityStart(GameEntity __instance)
         {
-            // Levels generated as the run loads start their enemies before the player exists, so this
-            // doesn't wait for the world to be ready (the world offset is still zero then).
             if (EnemySync.Instance != null && !EnemySync.Applying && NetSession.Instance != null && NetSession.Instance.InLobby
                 && EnemySync.Tracked(__instance))
             {
@@ -345,7 +325,6 @@ namespace Belay.World
             __state = __instance != null ? Traverse.Create(__instance).Field("health").GetValue<float>() : 0f;
         }
 
-        /// <summary>Share hits the local player dealt; the kill itself goes out through Kill.</summary>
         [HarmonyPatch(typeof(GameEntity), nameof(GameEntity.Damage))]
         [HarmonyPostfix]
         private static void DamagePostfix(GameEntity __instance, Damageable.DamageInfo info, float __state)
@@ -364,7 +343,6 @@ namespace Belay.World
             }
         }
 
-        // A few enemies override Kill without calling the base one, so they're patched too.
         [HarmonyPatch(typeof(GameEntity), nameof(GameEntity.Kill), new[] { typeof(string), typeof(Damageable.DamageInfo) })]
         [HarmonyPrefix]
         private static void KillPrefix(GameEntity __instance, string type)
@@ -383,7 +361,6 @@ namespace Belay.World
         }
     }
 
-    /// <summary>Enemies whose Damage doesn't go through GameEntity.Damage: their hits are replayed on every PC.</summary>
     [HarmonyPatch]
     internal static class EnemyHitOverridePatches
     {
@@ -397,7 +374,6 @@ namespace Belay.World
             yield return AccessTools.Method(typeof(DEN_Hunter), nameof(DEN_Hunter.Damage), args);
             yield return AccessTools.Method(typeof(DEN_Teeth), nameof(DEN_Teeth.Damage), args);
             yield return AccessTools.Method(typeof(DEN_Face), nameof(DEN_Face.Damage), args);
-            // Core update: androids and drones (basic denizens), the gantry turret and the pseudopod.
             foreach (System.Type t in new[] { typeof(DEN_BasicDenizen), typeof(DEN_GantryTurret), typeof(DEN_Pseudopod) })
             {
                 System.Reflection.MethodInfo m = AccessTools.DeclaredMethod(t, "Damage", args);
@@ -463,11 +439,6 @@ namespace Belay.World
         }
     }
 
-    /// <summary>
-    /// The winter update's thief hopper jumps on a player and turns into an item in their inventory. Every PC has
-    /// its own copy, so the others kept a live thief that could grab them too. When it grabs you, it's gone for
-    /// everyone else.
-    /// </summary>
     [HarmonyPatch(typeof(DEN_Hopper_Thief), nameof(DEN_Hopper_Thief.Attach))]
     internal static class ThiefHopperPatch
     {

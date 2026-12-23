@@ -3,10 +3,6 @@ using UnityEngine;
 
 namespace Belay.UI
 {
-    /// <summary>
-    /// While the menu is open in a run, mouse moves don't turn the camera and clicks don't grab. Held grips stay
-    /// held. A focused text box also keeps keys from the player.
-    /// </summary>
     [HarmonyPatch]
     internal static class MenuInputPatches
     {

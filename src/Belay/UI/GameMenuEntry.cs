@@ -7,16 +7,10 @@ using UnityEngine.UI;
 
 namespace Belay.UI
 {
-    /// <summary>
-    /// Adds a CREW entry to the game's main and pause menus: a copy of one of its buttons with the game
-    /// behaviour stripped and the click wired to the mod menu. The originals are untouched. Without a button
-    /// column the corner button in <see cref="BelayMenu"/> is drawn instead.
-    /// </summary>
     public class GameMenuEntry : MonoBehaviour
     {
         private const string EntryName = "Belay Menu Entry";
 
-        // Game components a button may keep (hover/select visuals only). Everything else is removed from the copy.
         private static readonly HashSet<string> LookOnly = new HashSet<string>
         {
             "UI_AnimateOnSelect", "UI_OutlineOnSelect", "UI_CopyColor", "UI_CopySelectedColor",
@@ -38,11 +32,9 @@ namespace Belay.UI
         private bool loggedMainFail;
         private bool loggedPauseFail;
 
-        /// <summary>True while one of our entries is on screen, so the corner button isn't needed.</summary>
         internal static bool Showing =>
             (mainEntry != null && mainEntry.activeInHierarchy) || (pauseEntry != null && pauseEntry.activeInHierarchy);
 
-        /// <summary>True once the menu that's open now has failed to take an entry, so the corner button stays.</summary>
         internal static bool GaveUp { get; private set; }
 
         private void Update()
@@ -134,7 +126,6 @@ namespace Belay.UI
             }
         }
 
-        /// <summary>Finds the menu's column of buttons and adds a copy of one of them as the Belay entry.</summary>
         private static GameObject TryAdd(Transform root, string where, string name)
         {
             try
@@ -159,7 +150,6 @@ namespace Belay.UI
                 Button before = column.FirstOrDefault(b => LabelHas(b, BeforeWords));
                 if (!laidOut)
                 {
-                    // No layout group: the buttons were placed by hand, so the entry goes under the lowest one.
                     template = column.OrderBy(b => ScreenY(b)).First();
                     index = template.transform.GetSiblingIndex() + 1;
                 }
@@ -179,8 +169,7 @@ namespace Belay.UI
                     index = template.transform.GetSiblingIndex();
                 }
 
-                // Copied under an inactive holder, so none of the copy's game scripts wake up (one of
-                // them would otherwise grab the menu's first selection) before they're stripped.
+                // Copied under an inactive holder, so none of the copy's game scripts wake up before they're stripped
                 var holder = new GameObject("Belay Entry Holder");
                 holder.SetActive(false);
                 GameObject entry = Instantiate(template.gameObject, holder.transform, false);
@@ -214,7 +203,6 @@ namespace Belay.UI
             }
         }
 
-        /// <summary>The group of sibling buttons with the most members (the menu's list of options).</summary>
         private static List<Button> FindColumn(Transform root)
         {
             var groups = root.GetComponentsInChildren<Button>(false)
@@ -255,7 +243,6 @@ namespace Belay.UI
             }
         }
 
-        /// <summary>Names the copy ("CREW" on the main menu, "GAME LOBBY" in the pause menu), in the same letter case as the button it was copied from.</summary>
         private static void Relabel(GameObject entry, string templateLabel, string name)
         {
             bool upper = templateLabel == templateLabel.ToUpperInvariant();
@@ -270,8 +257,7 @@ namespace Belay.UI
                 tmp.text = first ? text : "";
                 if (first)
                 {
-                    // The game's labels are single words; ours is two, and with wrapping on it broke onto a
-                    // second row that ran into the buttons around it. Keep it on one line and shrink it to fit.
+                    // No wrapping: a two-word label would overlap the buttons below
                     float size = tmp.fontSize;
                     tmp.textWrappingMode = TextWrappingModes.NoWrap;
                     tmp.overflowMode = TextOverflowModes.Overflow;
@@ -299,7 +285,6 @@ namespace Belay.UI
             }
         }
 
-        /// <summary>Without a layout group, the entry goes one button-spacing under the lowest button.</summary>
         private static void PlaceBelow(GameObject entry, Button lowest, List<Button> column)
         {
             var rect = entry.GetComponent<RectTransform>();
@@ -321,7 +306,6 @@ namespace Belay.UI
             rect.anchoredPosition = lowRect.anchoredPosition + step;
         }
 
-        /// <summary>Keeps gamepad/keyboard navigation reaching the entry when the menu uses explicit links.</summary>
         private static void WireNavigation(Button entry, Button template, List<Button> column, bool entryIsBelowTemplate)
         {
             Navigation nav = template.navigation;

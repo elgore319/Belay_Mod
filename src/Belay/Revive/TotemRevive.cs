@@ -5,15 +5,10 @@ using UnityEngine;
 
 namespace Belay.Revive
 {
-    /// <summary>
-    /// Totem revive visuals: teammates see the body rebuilt (<see cref="Reform"/>); the revived player's view
-    /// opens outward through an ember glow.
-    /// </summary>
     public class TotemRevive : MonoBehaviour
     {
         private static readonly Dictionary<SteamId, float> marked = new Dictionary<SteamId, float>();
 
-        /// <summary>How long a marked revive waits for the body to reappear (they may wait for the ground).</summary>
         private const float MarkLife = 60f;
 
         internal static void Mark(SteamId target)
@@ -21,7 +16,6 @@ namespace Belay.Revive
             marked[target] = Time.unscaledTime;
         }
 
-        /// <summary>True once for a teammate who was just brought back with a totem.</summary>
         internal static bool TakeReform(SteamId target)
         {
             if (!marked.TryGetValue(target, out float at))
@@ -31,8 +25,6 @@ namespace Belay.Revive
             marked.Remove(target);
             return Time.unscaledTime - at < MarkLife;
         }
-
-        // ------------------------------------------------------------------ First person
 
         private const float ViewDuration = 1.3f;
         private static TotemRevive instance;
@@ -50,7 +42,6 @@ namespace Belay.Revive
             instance.start = Time.unscaledTime;
         }
 
-        /// <summary>Clear in the middle, an ember ring at half radius, dark outside it.</summary>
         private static Texture2D Ring()
         {
             if (ring != null)
@@ -66,7 +57,6 @@ namespace Belay.Revive
                 for (int x = 0; x < n; x++)
                 {
                     float d = new Vector2(x + 0.5f - n / 2f, y + 0.5f - n / 2f).magnitude / (n / 2f);
-                    // 0..0.4 clear, 0.4..0.55 ember, then fading into black by the edge.
                     float glow = Mathf.Clamp01(1f - Mathf.Abs(d - 0.48f) / 0.1f);
                     float dark = Mathf.Clamp01((d - 0.45f) / 0.25f);
                     Color c = Color.Lerp(ember * glow, Color.black, dark * (1f - glow * 0.6f));
@@ -90,13 +80,11 @@ namespace Belay.Revive
             float p = t / ViewDuration;
             float eased = p * p;
             float diagonal = Mathf.Sqrt(Screen.width * Screen.width + Screen.height * Screen.height);
-            // The clear middle grows from a pinhole until the ring has passed the screen's corners.
             float size = Mathf.Lerp(diagonal * 0.06f, diagonal * 2.6f, eased);
             var rect = new Rect((Screen.width - size) * 0.5f, (Screen.height - size) * 0.5f, size, size);
             Color old = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, 1f - Mathf.Clamp01((p - 0.75f) / 0.25f));
             GUI.DrawTexture(rect, Ring());
-            // Black around the ring while it's smaller than the screen.
             Texture2D black = Texture2D.whiteTexture;
             Color dim = Color.black;
             dim.a = GUI.color.a;

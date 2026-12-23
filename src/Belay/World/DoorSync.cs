@@ -9,41 +9,25 @@ using UnityEngine;
 
 namespace Belay.World
 {
-    /// <summary>
-    /// Shared doors. Opening opens for everyone. A closing door is held open until every living player has passed
-    /// (walked through its trigger or climbed well above), then shuts for everyone after the host's close delay
-    /// (1 s by default). Doors closed by their own trigger zone (blast doors) are held the same way.
-    /// </summary>
     public class DoorSync : MonoBehaviour
     {
-        /// <summary>Seconds a door waits after the last living player passed before it shuts.</summary>
         public const float DefaultCloseDelay = 1f;
         public const float MinCloseDelay = 0f;
         public const float MaxCloseDelay = 10f;
-        /// <summary>Marks a held door whose grace hasn't started yet (someone is still behind it).</summary>
         private const float Waiting = float.MaxValue;
 
         public static DoorSync Instance { get; private set; }
 
-        /// <summary>Set while Belay itself drives a door, so the patches let the call through.</summary>
         internal static bool Applying;
-        /// <summary>Set while a door runs its own Start/FixedUpdate logic, which every client does by itself.</summary>
         internal static bool InDoorSelfUpdate;
 
-        /// <summary>
-        /// Door id -> unscaled time it shuts, or <see cref="Waiting"/> while someone is behind. Host decides;
-        /// clients mirror so a new host can carry on.
-        /// </summary>
         private readonly Dictionary<string, float> countdowns = new Dictionary<string, float>();
         private readonly Dictionary<string, UT_Door> doorCache = new Dictionary<string, UT_Door>();
         private readonly Dictionary<string, UT_TriggerZone> zoneCache = new Dictionary<string, UT_TriggerZone>();
         private static readonly Dictionary<UT_TriggerZone, bool> closeZones = new Dictionary<UT_TriggerZone, bool>();
-        /// <summary>Host: door id -> players who have passed through it.</summary>
         private readonly Dictionary<string, HashSet<SteamId>> passed = new Dictionary<string, HashSet<SteamId>>();
-        /// <summary>Client: doors we've already told the host we passed.</summary>
         private readonly HashSet<string> sentPass = new HashSet<string>();
         private readonly Dictionary<string, string> lastHeldFor = new Dictionary<string, string>();
-        /// <summary>A player this far above a door (meters) has clearly got past it, even without touching its trigger.</summary>
         private const float PastHeight = 4f;
         internal const string ZonePrefix = "zone:";
 
@@ -141,10 +125,7 @@ namespace Belay.World
             lastHeldFor.Clear();
         }
 
-        /// <summary>
-        /// Host: true once every living player has walked through this door's trigger or is well above it. Bots
-        /// don't hold doors.
-        /// </summary>
+        // Host: true once every living player has walked through this door's trigger or is well above it
         private bool EveryonePassed(string id)
         {
             passed.TryGetValue(id, out HashSet<SteamId> through);
@@ -183,9 +164,7 @@ namespace Belay.World
             return waiting.Count == 0;
         }
 
-        // ---------------------------------------------------------------- Local door events
-
-        /// <summary>Returns false when the game's own close must be held back.</summary>
+        // Returns false when the game's own close must be held back
         internal bool OnLocalClose(UT_Door door)
         {
             if (!door.IsOpen())
@@ -195,8 +174,7 @@ namespace Belay.World
             string id = DoorId(door);
             if (ByPlayerControl(door))
             {
-                // A lever, button or crank shut this door (an airlock). Every PC replays the control, so shut now;
-                // waiting for everyone would stop airlocks cycling.
+                // A lever, button or crank shut this door
                 countdowns.Remove(id);
                 passed.Remove(id);
                 return true;
@@ -205,13 +183,9 @@ namespace Belay.World
             return false;
         }
 
-        // ---------------------------------------------------------------- Doors worked by a control
-
-        /// <summary>Depth of game control code (buttons, holds, levers, hand panels) running right now.</summary>
         internal static int ControlDepth;
         private static float lastControlTime = float.MinValue;
         private static Vector3 lastControlPos;
-        /// <summary>A door shut this soon after a control was worked this close to it counts as shut by that control (timed airlocks).</summary>
         private const float ControlWindow = 12f;
         private const float ControlRange = 20f;
 
@@ -229,7 +203,7 @@ namespace Belay.World
         {
             if (ZoneSync.Applying)
             {
-                return false; // a teammate's room trigger, not a control
+                return false;
             }
             if (ControlDepth > 0 || ButtonSync.Applying)
             {
@@ -239,7 +213,6 @@ namespace Belay.World
                 && Vector3.Distance(((Component)door).transform.position, lastControlPos) < ControlRange;
         }
 
-        /// <summary>The local player walked into a door's close zone. Returns false to hold the zone back.</summary>
         internal bool OnLocalCloseZone(UT_TriggerZone zone, Transform who)
         {
             string id = ZoneId(zone);
@@ -252,14 +225,8 @@ namespace Belay.World
             return false;
         }
 
-        // ---------------------------------------------------------------- Zones that move the mass
-
         private static readonly HashSet<UT_TriggerZone> gooZones = new HashSet<UT_TriggerZone>();
 
-        /// <summary>
-        /// A zone that moves or wakes the mass (e.g. the hallway before the Mother). It waits until every living
-        /// player has walked through, then fires for everyone at once.
-        /// </summary>
         internal static bool IsGooZone(UT_TriggerZone zone) => zone != null && IsCloseZone(zone) && gooZones.Contains(zone);
 
         private static bool IsGooTarget(Object target)
@@ -277,17 +244,10 @@ namespace Belay.World
             return false;
         }
 
-        // ---------------------------------------------------------------- Splitting close zones
-
-        /// <summary>Close zones whose non-door work already ran on this PC.</summary>
         private static readonly HashSet<UT_TriggerZone> extrasRun = new HashSet<UT_TriggerZone>();
 
         private static readonly string[] DoorWords = { "door", "bulkhead", "blast", "hatch", "vent", "gate", "shutter", "airlock" };
 
-        /// <summary>
-        /// Whether a zone listener works the door (held until everyone is through) or is the rest of walking in
-        /// (loading, unloading, branches, achievements), which shouldn't wait for the door.
-        /// </summary>
         private static bool IsDoorListener(Object target, string method)
         {
             if (target == null)
@@ -319,10 +279,6 @@ namespace Belay.World
             return false;
         }
 
-        /// <summary>
-        /// Listeners that change the map (current level, unloading behind, building a branch). Only run when this
-        /// PC's own player walks in, or they'd remove the floor under someone behind.
-        /// </summary>
         private static bool IsWorldListener(Object target)
         {
             return target is M_Level || target is UT_WorldLoaderController || target is UT_BranchGenerator;
@@ -345,11 +301,7 @@ namespace Belay.World
             return Part.Other;
         }
 
-        /// <summary>
-        /// Runs part of a close zone's listeners: on walking in, everything but the door and unloading; on
-        /// shutting after we walked in, the door then unloading; on shutting if we never walked in, the door and
-        /// harmless rest, never map changes.
-        /// </summary>
+        // Runs only the close zone listeners that fit this phase
         private static void RunPart(UT_TriggerZone zone, Transform who, bool entering, bool restDone = false, bool whole = false)
         {
             UnityEngine.Events.UnityEventBase ev = zone.onEnter;
@@ -414,12 +366,9 @@ namespace Belay.World
             }
         }
 
-        /// <summary>We went through a door's close trigger: tell the host (once) that we're past it.</summary>
         private void LocalPass(string id)
         {
             NetSession net = NetSession.Instance;
-            // Everyone hears who got through (the host passes clients' word on), so if the host leaves,
-            // whoever takes over still knows who the door is waiting for.
             if (sentPass.Add(id))
             {
                 net.Send(PacketType.DoorRequestClose, w => w.Write(id));
@@ -429,9 +378,6 @@ namespace Belay.World
 
         private SteamId lastHost;
 
-        /// <summary>
-        /// This PC became host: it already has every countdown and who passed, so held doors carry on.
-        /// </summary>
         private void NoteHostChange()
         {
             NetSession net = NetSession.Instance;
@@ -446,14 +392,10 @@ namespace Belay.World
         internal void OnLocalOpen(UT_Door door)
         {
             string id = DoorId(door);
-            // Someone reopened it (lever, button): cancel a pending shut.
             countdowns.Remove(id);
             NetSession.Instance.Send(PacketType.DoorOpen, w => w.Write(id));
         }
 
-        // ---------------------------------------------------------------- Host
-
-        /// <summary>Every PC records who passed; only the host starts the countdown.</summary>
         private void HostPass(string id, SteamId who)
         {
             if (!passed.TryGetValue(id, out HashSet<SteamId> through))
@@ -463,14 +405,11 @@ namespace Belay.World
             through.Add(who);
             if (!countdowns.ContainsKey(id))
             {
-                // Held open until the last living player is through; Update starts the short grace then.
-                // Every PC tracks it, so whoever takes over as host carries on.
                 countdowns[id] = Waiting;
                 if (IsZone(id)) FindZone(id); else Find(id);
             }
         }
 
-        /// <summary>Host: everyone is through this door, so it shuts for everyone after the short grace.</summary>
         private void HostStartGrace(string id)
         {
             NetSession net = NetSession.Instance;
@@ -487,8 +426,6 @@ namespace Belay.World
                 w.Write(delay);
             });
         }
-
-        // ---------------------------------------------------------------- Clients
 
         private void HandleCountdown(SteamId origin, System.IO.BinaryReader reader)
         {
@@ -544,7 +481,6 @@ namespace Belay.World
             UT_Door door = Find(id);
             if (door == null)
             {
-                // Not loaded here (far away); it will be closed already by the time this player gets there.
                 return;
             }
             Applying = true;
@@ -563,7 +499,7 @@ namespace Belay.World
             UT_TriggerZone zone = FindZone(id);
             if (zone == null)
             {
-                return; // not loaded here
+                return;
             }
             var hasRun = Traverse.Create(zone).Field("hasRun");
             if (zone.runOnce && hasRun.GetValue<bool>())
@@ -587,7 +523,6 @@ namespace Belay.World
             try
             {
                 hasRun.SetValue(true);
-                // The rest of the zone already ran here when this PC's player walked in; only the door is left.
                 bool restDone = extrasRun.Contains(zone);
                 RunPart(zone, who, entering: false, restDone: restDone, whole: IsGooZone(zone));
                 if (!zone.runOnce)
@@ -606,8 +541,6 @@ namespace Belay.World
                 ButtonSync.Applying = false;
             }
         }
-
-        // ---------------------------------------------------------------- Close zones
 
         private static bool IsZone(string id) => id.StartsWith(ZonePrefix, System.StringComparison.Ordinal);
 
@@ -638,9 +571,6 @@ namespace Belay.World
             return null;
         }
 
-        /// <summary>
-        /// A trigger zone that shuts a door: named "close" on a door, or wired straight to a door's Close/Toggle.
-        /// </summary>
         internal static bool IsCloseZone(UT_TriggerZone zone)
         {
             if (closeZones.TryGetValue(zone, out bool known))
@@ -691,8 +621,6 @@ namespace Belay.World
             return result;
         }
 
-        // ---------------------------------------------------------------- Ids
-
         private UT_Door Find(string id, bool allowScan = true)
         {
             if (doorCache.TryGetValue(id, out UT_Door cached) && cached != null)
@@ -715,10 +643,6 @@ namespace Belay.World
             return null;
         }
 
-        /// <summary>
-        /// Same on every client: owning level name, offset-corrected rounded height, then the sibling path inside
-        /// it (indices above the level differ per client).
-        /// </summary>
         public static string DoorId(UT_Door door)
         {
             Transform t = ((Component)door).transform;
@@ -774,7 +698,6 @@ namespace Belay.World
         [HarmonyPrefix]
         private static void Open(UT_Door __instance, bool ___open)
         {
-            // The Habitation security field is a door too, but each PC runs its own (see LaserFields).
             if (Synced && !___open && !LaserFields.IsField(__instance))
             {
                 DoorSync.Instance.OnLocalOpen(__instance);
@@ -782,7 +705,6 @@ namespace Belay.World
         }
     }
 
-    /// <summary>Marks when game control code runs, so a door it shuts closes at once (see DoorSync.ByPlayerControl).</summary>
     [HarmonyPatch]
     internal static class DoorControlPatches
     {
@@ -801,7 +723,6 @@ namespace Belay.World
         private static void Prefix(Component __instance, System.Reflection.MethodBase __originalMethod)
         {
             DoorSync.ControlDepth++;
-            // Update and ResolveSnapping run every frame: only a real press counts for the timed window.
             string name = __originalMethod.Name;
             if (name != nameof(CL_HoldButton.Update) && name != "ResolveSnapping")
             {

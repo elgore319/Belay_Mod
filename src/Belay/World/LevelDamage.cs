@@ -8,17 +8,6 @@ using UnityEngine;
 
 namespace Belay.World
 {
-    /// <summary>
-    /// Shootable level objects (UT_Damage, and ENT_Hitbox parts with their own health) used to take damage on the
-    /// shooter's PC only, so things like the Nest elevator you shoot down or the plants you shoot only reacted
-    /// there. Every health drop is now shared:
-    /// - A hit from the local player is replayed on every PC with the same damage, so the object's per-weapon
-    ///   events, damage tiers and kill run everywhere.
-    /// - Any other drop (fall, blast, the level's own script) is shared as the health it left; a PC that is
-    ///   higher takes it down to that, so damage that happened on several PCs isn't counted twice.
-    /// The lowest health seen per object is kept, so a PC that builds that part of the map later (or a hidden
-    /// object that turns on later) catches up when it appears.
-    /// </summary>
     public class LevelDamage : MonoBehaviour
     {
         private const byte KindDamage = 0, KindHitbox = 1;
@@ -34,9 +23,7 @@ namespace Belay.World
             public float Health;
         }
 
-        /// <summary>Lowest health per object id this run, from any PC.</summary>
         private readonly Dictionary<string, State> known = new Dictionary<string, State>();
-        /// <summary>Known states not applied here yet (the object isn't built or switched on here).</summary>
         private readonly HashSet<string> pending = new HashSet<string>();
         private float nextScan;
         private bool levelsChanged;
@@ -79,7 +66,6 @@ namespace Belay.World
             CatchUp();
         }
 
-        /// <summary>New run, or the world was rebuilt from a save: earlier damage no longer applies.</summary>
         internal void Forget()
         {
             found.Clear();
@@ -92,8 +78,6 @@ namespace Belay.World
             levelsChanged = true;
             nextScan = Mathf.Max(nextScan, Time.unscaledTime + 1f);
         }
-
-        // ---------------------------------------------------------------- Local damage
 
         internal static bool FromLocalPlayer(Damageable.DamageInfo info)
         {
@@ -141,8 +125,6 @@ namespace Belay.World
                 s.Health = health;
             }
         }
-
-        // ---------------------------------------------------------------- Teammates
 
         private void HandleDamaged(SteamId origin, BinaryReader r)
         {
@@ -276,8 +258,6 @@ namespace Belay.World
             }
             if (replay != null)
             {
-                // The teammate's own hit: same weapon, same multipliers, same events. Turn damage on in case this
-                // PC hasn't reached the point where the level allows it yet.
                 bool could = d.canDamage;
                 d.canDamage = true;
                 d.Damage(replay);
@@ -287,7 +267,7 @@ namespace Belay.World
             {
                 return;
             }
-            // Bring health down to the team's, running what the game runs on the way.
+            // Bring health down to the team's, running what the game runs on the way
             float amount = d.health - target;
             foreach (UT_Damage.DamageTiers tier in d.damageTiers)
             {
@@ -317,7 +297,6 @@ namespace Belay.World
             {
                 return;
             }
-            // The enemy behind the part keeps its own health sync, so only the part itself is hit here.
             GameEntity entity = h.entity;
             if (replay != null)
             {
@@ -342,7 +321,6 @@ namespace Belay.World
             {
                 h.onDestroyEvent?.Invoke();
                 HitboxDestroyed(h) = true;
-                // The enemy's own death (if this part kills it) comes through enemy sync.
                 if (h.killEntityOnDestroy && entity != null && !EnemySync.Tracked(entity) && !entity.dead)
                 {
                     entity.Kill("");
@@ -368,7 +346,6 @@ namespace Belay.World
         [HarmonyPrefix]
         private static void DamagePrefix(UT_Damage __instance, out float __state)
         {
-            // NaN: it couldn't be damaged, so the hit did nothing here.
             __state = __instance != null && __instance.canDamage ? __instance.health : float.NaN;
         }
 
@@ -376,13 +353,11 @@ namespace Belay.World
         [HarmonyPostfix]
         private static void DamagePostfix(UT_Damage __instance, Damageable.DamageInfo info, float __state)
         {
-            // maxHealth 0 means it can't be destroyed (reactive surfaces): nothing lasting to share.
+            // maxHealth 0 means it can't be destroyed: nothing lasting to share
             if (!LevelDamage.Live || __instance == null || float.IsNaN(__state) || __instance.maxHealth <= 0f)
             {
                 return;
             }
-            // Your hits always go out, even when health doesn't move: the Nest elevator's cable takes no damage
-            // (damage multiplier 0) but any hit on it drops the elevator.
             bool dropped = __instance.health < __state - 0.0001f;
             if (!dropped && !LevelDamage.FromLocalPlayer(info))
             {

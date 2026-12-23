@@ -6,16 +6,10 @@ using UnityEngine;
 
 namespace Belay.World
 {
-    /// <summary>
-    /// Level buttons are shared: a press happens on every PC. In interludes it needs the whole team inside (see
-    /// InterludeGate). Buttons that buy things or act on the presser are left alone, since currency is never
-    /// shared.
-    /// </summary>
     public class ButtonSync : MonoBehaviour
     {
         public static ButtonSync Instance { get; private set; }
 
-        /// <summary>Set while replaying someone else's press, so it isn't sent back or gated.</summary>
         internal static bool Applying;
 
         private void Awake()
@@ -33,18 +27,13 @@ namespace Belay.World
             return button != null && button.activeEvent != null && Shareable(button, button.activeEvent);
         }
 
-        /// <summary>
-        /// True when this level object's events are safe to run on every PC: inside a level, and nothing buys or
-        /// acts on the local player.
-        /// </summary>
         internal static bool Shareable(Component owner, params UnityEngine.Events.UnityEventBase[] events)
         {
-            M_Level level = DiverLink.LevelOf(owner); // a Hadal diver's controls count as its level's
+            M_Level level = DiverLink.LevelOf(owner);
             if (level == null || owner.GetComponentInParent<VoteTerminalMarker>() != null)
             {
-                return false; // Belay's vote terminals are each player's own
+                return false;
             }
-            // Personal machines (upgrade consoles, shops, vending) are recognised by their objects' names too.
             for (Transform t = owner.transform; t != null && t != level.transform; t = t.parent)
             {
                 if (IsPersonal(t.name))
@@ -69,10 +58,6 @@ namespace Belay.World
             return true;
         }
 
-        /// <summary>
-        /// Listeners that act on the presser (terminal sit-down, camera takeovers, teleports, cursor, UI). Skipped
-        /// on other PCs.
-        /// </summary>
         internal static bool IsPresserOnly(string name)
         {
             string n = name.ToLowerInvariant();
@@ -81,7 +66,6 @@ namespace Belay.World
                 || n.Contains("player") || n.StartsWith("ui_") || n.Contains("uimanager") || n.Contains("dropHang".ToLowerInvariant());
         }
 
-        /// <summary>Run a teammate's press with the presser-only listeners switched off for the moment.</summary>
         internal static void RunShared(System.Action press, params UnityEngine.Events.UnityEventBase[] events)
         {
             var muted = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<UnityEngine.Events.UnityEventBase, int>>();
@@ -131,10 +115,6 @@ namespace Belay.World
             NetSession.Instance.Send(PacketType.ButtonPress, w => w.Write(id));
         }
 
-        /// <summary>
-        /// Presses on levels not loaded here yet are replayed when that level loads, so the room matches when you
-        /// arrive.
-        /// </summary>
         private static readonly System.Collections.Generic.Dictionary<string, float> missed = new System.Collections.Generic.Dictionary<string, float>();
         private float nextRetry;
         private int retryStamp;
@@ -150,7 +130,7 @@ namespace Belay.World
             nextRetry = Time.unscaledTime + 1f;
             if (LoadGuard.Busy)
             {
-                return; // keep what was missed until the map is built
+                return;
             }
             if (NetSession.Instance == null || !NetSession.Instance.InLobby || !CL_GameManager.IsInGame())
             {
@@ -161,8 +141,6 @@ namespace Belay.World
             {
                 return;
             }
-            // A missed press can only land once its level loads: skip the full button scan until one does
-            // (with a slower pass anyway, for buttons that switch on later).
             if (!LevelStamp.Due(ref retryStamp, ref lastFullRetry, 5f))
             {
                 return;
@@ -186,7 +164,7 @@ namespace Belay.World
         {
             if (LoadGuard.Busy)
             {
-                // Still building the map here: a press that starts a sequence now can hang the load.
+                // Still building the map here: a press that starts a sequence now can hang the load
                 if (!missed.ContainsKey(id))
                 {
                     Plugin.Log.LogInfo("Teammate pressed a button while the map is still loading here; pressing it after: " + id);
@@ -213,8 +191,6 @@ namespace Belay.World
                     RunShared(() => button.Interact(), button.activeEvent, (button as CL_ToggleButton)?.onEvent, (button as CL_ToggleButton)?.offEvent);
                     if (presses.GetValue<int>() == before)
                     {
-                        // Our copy wasn't ready (still inactive, cooling down, or switched on by
-                        // something only the presser did). The press happened, so run it anyway.
                         Plugin.Log.LogInfo("Forcing teammate's press on a button that wasn't ready here: " + id);
                         presses.SetValue(before + 1);
                         button.hasBeenPressed = true;
@@ -240,17 +216,15 @@ namespace Belay.World
             return false;
         }
 
-        /// <summary>Same scheme as doors: level name, the level's shared height, then the sibling path inside it.</summary>
         internal static string ObjectId(Component c)
         {
             Transform t = c.transform;
             M_Level level = t.GetComponentInParent<M_Level>();
             if (level == null && DiverLink.StableId(c, out string diverId))
             {
-                return diverId; // on a Hadal diver that left its level: same id as before it left
+                return diverId;
             }
             Transform root = level != null ? level.transform : null;
-            // Built root first in one buffer (called for every object in a scan, so no per-step strings).
             chain.Clear();
             for (Transform cursor = t; cursor != null && cursor != root; cursor = cursor.parent)
             {
@@ -270,8 +244,6 @@ namespace Belay.World
             {
                 Transform cursor = chain[i];
                 path.Append('/');
-                // A scene-root object's place among the roots differs per PC (things unparent themselves
-                // at different times, like the Hadal diver), so roots go by name only.
                 bool sceneRoot = root == null && cursor.parent == null;
                 if (!sceneRoot)
                 {

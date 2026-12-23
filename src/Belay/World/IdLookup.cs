@@ -4,11 +4,6 @@ using UnityEngine;
 
 namespace Belay.World
 {
-    /// <summary>
-    /// Finds scene objects by their shared id (<see cref="ButtonSync.ObjectId"/>) without walking every object of
-    /// the type each time. A remembered hit is used only if it still has that id now, so an object that moved or
-    /// was renumbered is looked up again instead of being trusted.
-    /// </summary>
     internal static class IdLookup
     {
         private static readonly Dictionary<(Type, string), Component> hits = new Dictionary<(Type, string), Component>();
@@ -44,7 +39,6 @@ namespace Belay.World
             return null;
         }
 
-        /// <summary>Every object of a type by id, in one pass (the first one wins on a repeated id).</summary>
         internal static Dictionary<string, T> All<T>(FindObjectsInactive inactive = FindObjectsInactive.Exclude) where T : Component
         {
             var map = new Dictionary<string, T>();
@@ -65,16 +59,11 @@ namespace Belay.World
         internal static void Clear() => hits.Clear();
     }
 
-    /// <summary>
-    /// Lets "retry what we missed" loops skip their full scans while nothing new has loaded: the set of loaded
-    /// levels is cheap to check, and a full retry still runs now and then for things that switch on later.
-    /// </summary>
     internal static class LevelStamp
     {
         private static int frame = -1;
         private static int stamp;
 
-        /// <summary>Changes whenever a level loads or unloads, or is switched on or off.</summary>
         internal static int Current
         {
             get
@@ -96,10 +85,6 @@ namespace Belay.World
             }
         }
 
-        /// <summary>
-        /// True when a retry pass is worth doing: the loaded levels changed since <paramref name="last"/>, or
-        /// <paramref name="fallbackSeconds"/> passed since the last pass.
-        /// </summary>
         internal static bool Due(ref int last, ref float lastFull, float fallbackSeconds)
         {
             int now = Current;

@@ -6,10 +6,6 @@ using UnityEngine;
 
 namespace Belay.Diagnostics
 {
-    /// <summary>
-    /// Logs focus and cursor lock changes, with recent keys and (on Windows) the window that took focus. For
-    /// tracking down being tabbed out mid-run.
-    /// </summary>
     public class FocusLog : MonoBehaviour
     {
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();

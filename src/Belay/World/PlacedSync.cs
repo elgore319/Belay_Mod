@@ -7,10 +7,6 @@ using UnityEngine;
 
 namespace Belay.World
 {
-    /// <summary>
-    /// Shared placements: a piton (or anything climbable stuck in a surface) appears for everyone, and hammering
-    /// it in or breaking it off syncs too.
-    /// </summary>
     public class PlacedSync : MonoBehaviour
     {
         public static PlacedSync Instance { get; private set; }
@@ -23,7 +19,6 @@ namespace Belay.World
         private int runId;
 
         internal static bool Applying;
-        /// <summary>The piton whose hit is running right now, so we know which item placed the object.</summary>
         internal static HandItem_Piton CurrentPiton;
 
         private static readonly AccessTools.FieldRef<CL_Handhold, bool> InUse = AccessTools.FieldRefAccess<CL_Handhold, bool>("inUse");
@@ -85,8 +80,6 @@ namespace Belay.World
             return name.Replace("(Clone)", "").Trim();
         }
 
-        // ---------------------------------------------------------------- Local placing
-
         internal void OnLocalPlaced(GameObject obj)
         {
             if (obj == null || idOf.ContainsKey(obj))
@@ -106,7 +99,6 @@ namespace Belay.World
             }
             else if (obj.GetComponentInChildren<CL_Handhold>() == null)
             {
-                // Only climbable things matter to the team; sparks and decals stay local.
                 return;
             }
             string id = "place:" + NetSession.LocalId.Value + ":" + (++counter);
@@ -156,15 +148,12 @@ namespace Belay.World
             }
         }
 
-        // ---------------------------------------------------------------- Teammates' placing
-
         private GameObject FindPrefab(string sourceItem, string prefab)
         {
             if (prefabCache.TryGetValue(prefab, out GameObject cached) && cached != null)
             {
                 return cached;
             }
-            // The last-resort search walks every loaded object: after a miss, wait before trying again.
             if (prefabMissed.TryGetValue(prefab, out float retryAt) && Time.unscaledTime < retryAt)
             {
                 return null;
@@ -208,7 +197,6 @@ namespace Belay.World
             }
             if (found == null)
             {
-                // Any loaded prefab (not a scene object) with that name, e.g. a piton another piton item uses.
                 foreach (HandItem_Piton piton in Resources.FindObjectsOfTypeAll<HandItem_Piton>())
                 {
                     if (piton != null && piton.pitonWorldObject != null && piton.pitonWorldObject.name == prefab)
@@ -306,7 +294,6 @@ namespace Belay.World
             }
         }
 
-        /// <summary>The wall the object sticks out of: placed things face away from their surface.</summary>
         private static Transform FindSurface(GameObject obj, Vector3 pos, Quaternion rot)
         {
             Vector3 back = rot * Vector3.back;
@@ -394,8 +381,6 @@ namespace Belay.World
             Destroy(obj);
         }
 
-        // ---------------------------------------------------------------- Patches
-
         [HarmonyPatch]
         internal static class Patches
         {
@@ -440,7 +425,7 @@ namespace Belay.World
                 }
             }
 
-            // The game breaks a loose piton inside FixedUpdate once it has worked free.
+            // The game breaks a loose piton inside FixedUpdate once it has worked free
             [HarmonyPatch(typeof(CL_Handhold), "FixedUpdate")]
             [HarmonyPrefix]
             private static void HandholdFixedUpdate(CL_Handhold __instance)

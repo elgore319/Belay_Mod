@@ -6,10 +6,6 @@ using UnityEngine;
 
 namespace Belay.UI
 {
-    /// <summary>
-    /// Death messages: when anyone dies, everyone sees their name and the game's own death line ("EATEN ALIVE",
-    /// ...) near the top, fading after a few seconds.
-    /// </summary>
     internal class DeathFeed : MonoBehaviour
     {
         public static DeathFeed Instance { get; private set; }
@@ -42,7 +38,6 @@ namespace Belay.UI
             NetSession.Instance.On(PacketType.PlayerDied, (origin, r) => Show(origin, r.ReadString()));
         }
 
-        /// <summary>The local player died in a lobby: tell everyone and show it here too.</summary>
         public static void LocalDied(string type)
         {
             NetSession net = NetSession.Instance;
@@ -55,10 +50,9 @@ namespace Belay.UI
             Instance.Show(NetSession.LocalId, sent);
         }
 
-        /// <summary>Shows a death message for this member (from the network, the local player, or a local bot).</summary>
         public void Show(SteamId who, string type)
         {
-            // Some deaths reach the game twice in a row; one message is enough.
+            // Some deaths reach the game twice in a row; one message is enough
             if (lastDeath.TryGetValue(who, out float at) && Time.unscaledTime - at < 2f)
             {
                 return;
@@ -77,7 +71,7 @@ namespace Belay.UI
             Plugin.Log.LogInfo($"{name} died ({type})");
         }
 
-        /// <summary>The game's own death-screen line for this kind of death, said about someone else.</summary>
+        // The game's own death-screen line for this kind of death, said about someone else
         private static string CauseText(string type)
         {
             if (type == Revive.ReviveSystem.LateJoinDeath)
@@ -93,7 +87,6 @@ namespace Belay.UI
             {
                 text = "KILLED MYSTERIOUSLY";
             }
-            // "FELL TO YOUR DEATH" is written to the player who died.
             return Your.Replace(text, "THEIR").ToUpperInvariant();
         }
 

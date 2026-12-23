@@ -9,9 +9,6 @@ using UnityEngine;
 
 namespace Belay.World
 {
-    /// <summary>
-    /// Control seats (crane cab etc.) take one driver; while a teammate sits in one, it won't take you.
-    /// </summary>
     public class SeatLock : MonoBehaviour
     {
         private static readonly Dictionary<string, SteamId> taken = new Dictionary<string, SteamId>();
@@ -52,7 +49,6 @@ namespace Belay.World
             }
         }
 
-        /// <summary>A teammate who is still here and alive sits in this seat.</summary>
         internal static bool TakenByTeammate(VEH_ControlSeat seat)
         {
             if (taken.Count == 0)

@@ -7,22 +7,15 @@ using UnityEngine;
 
 namespace Belay.Items
 {
-    /// <summary>
-    /// The harpoon: a grapple gun copy whose head sticks in the aimed wall. A rope is strung from there to the
-    /// surface behind you (or hangs down if there's none) for the team to climb. One use.
-    /// </summary>
     public class Harpoon : MonoBehaviour
     {
         public const string Id = "Belay_Harpoon";
 
-        /// <summary>How far behind you the line can find a surface to pin to.</summary>
         private const float BackReach = 30f;
-        /// <summary>A strung rope is this much longer than the gap, so it sags a little.</summary>
         private const float Slack = 1.04f;
         private const float MinHanging = 6f;
         private const float MaxHanging = 22f;
         private const float MaxRope = 60f;
-        /// <summary>Ropes in the world at once; the oldest goes first.</summary>
         private const int MaxRopes = 8;
         private const float RopeLifetime = 600f;
         private const float DespawnDistance = 200f;
@@ -70,7 +63,7 @@ namespace Belay.Items
             });
         }
 
-        /// <summary>The head stuck on the local player's PC: pin the line behind them and tell the team.</summary>
+        // The head stuck on the local player's PC: pin the line behind them and tell the team
         internal void OnLocalStick(Vector3 headLocal, Vector3 shooterEye, Vector3 shooterFeet, Transform ignore, LayerMask mask)
         {
             Vector3 back = shooterEye - headLocal;
@@ -162,7 +155,6 @@ namespace Belay.Items
         }
     }
 
-    /// <summary>Rides on the harpoon's hand item and watches its head.</summary>
     public class HarpoonShot : MonoBehaviour
     {
         private Projectile head;
@@ -188,7 +180,6 @@ namespace Belay.Items
             }
             if (head == null)
             {
-                // Missed and came back (or vanished): one use, so the harpoon is spent anyway.
                 tracking = false;
                 Spend();
                 return;
@@ -205,7 +196,6 @@ namespace Belay.Items
             LayerMask mask = stuck.hitMask;
             if (player != null)
             {
-                // Sit the head just off the surface, on the side the shot came from.
                 Vector3 back = player.transform.position - point;
                 if (back.sqrMagnitude > 1e-4f)
                 {
@@ -255,7 +245,7 @@ namespace Belay.Items
         }
     }
 
-    /// <summary>The harpoon head holds: don't let the grapple code reel the shooter toward it.</summary>
+    // The harpoon head holds: don't let the grapple code reel the shooter toward it
     [HarmonyPatch(typeof(HandItem_Shoot_Grapple), "Update")]
     internal static class HarpoonNoReelPatch
     {

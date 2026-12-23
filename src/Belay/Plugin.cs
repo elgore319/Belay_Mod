@@ -58,7 +58,6 @@ namespace Belay
             harmony.PatchAll(typeof(Plugin).Assembly);
             Patches.LevelRandomPatches.Apply(harmony);
 
-            // BepInEx's manager object survives scene loads, so our components live on it too.
             gameObject.AddComponent<NetSession>();
             gameObject.AddComponent<PlayerSync>();
             gameObject.AddComponent<PlayerContact>();
@@ -111,10 +110,9 @@ namespace Belay
             gameObject.AddComponent<GameMenuEntry>();
             gameObject.AddComponent<DeathFeed>();
             gameObject.AddComponent<Diagnostics.FocusLog>();
-            // Dev tools (dev menu, test bots, test client) live in the separate CrewDevTools pack, not here.
             if (!TestLink.LaunchedAsClient)
             {
-                // A second copy of the game started for solo testing never self-updates.
+                // A second copy of the game started for solo testing never self-updates
                 gameObject.AddComponent<Updater>();
             }
 

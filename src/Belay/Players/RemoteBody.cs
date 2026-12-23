@@ -4,13 +4,9 @@ using UnityEngine.Events;
 
 namespace Belay.Players
 {
-    /// <summary>
-    /// The solid part of a teammate: a capsule you bump into, stand on and grip like a handhold. Hammer swings
-    /// knock it back.
-    /// </summary>
     public class RemoteBody : MonoBehaviour, Damageable
     {
-        /// <summary>The player's capsule, at the game's player scale.</summary>
+        // The player's capsule, at the game's player scale
         public static float Radius => 0.32f * PlayerSize.Scale;
         public static float Height => 1.5f * PlayerSize.Scale;
 
@@ -27,7 +23,6 @@ namespace Belay.Players
         private const float ScanRadius = 3f;
         private const float ScanInterval = 0.1f;
 
-        /// <summary>Every live teammate body, to look up which teammate a collider belongs to.</summary>
         public static readonly List<RemoteBody> All = new List<RemoteBody>();
 
         public static RemoteBody Create(RemotePlayer owner)
@@ -64,7 +59,6 @@ namespace Belay.Players
             Handhold.useSharedHandholdMaterial = false;
             Handhold.canHammer = false;
             Handhold.secure = true;
-            // A person is a worse hold than a rung: you slide a bit more and tire a bit faster.
             Handhold.dragMult = 8f;
             Handhold.strainRate = 1.25f;
         }
@@ -79,7 +73,6 @@ namespace Belay.Players
             All.Remove(this);
         }
 
-        /// <summary>Turns the body on or off (dead or hidden teammates, or the "solid teammates" option off).</summary>
         public void SetSolid(bool on)
         {
             if (solid == on)
@@ -95,10 +88,6 @@ namespace Belay.Players
             Handhold.active = on;
         }
 
-        /// <summary>
-        /// Network-moved bodies act as unstoppable walls to physics and shoved physics objects around on this PC
-        /// only. Their own PC handles those, so here the body passes through physics-driven objects.
-        /// </summary>
         private void FixedUpdate()
         {
             if (Collider == null || !Collider.enabled || Time.time < nextPhysicsScan)
@@ -133,22 +122,17 @@ namespace Belay.Players
             return c != null ? c.GetComponent<RemoteBody>() : null;
         }
 
-        // ---------------------------------------------------------------- Damageable: hits knock back, never hurt
-
         public bool Damage(Damageable.DamageInfo info)
         {
             if (info == null || Owner == null)
             {
                 return false;
             }
-            // Only our own swings count. Hazards that happen to overlap the body (fire, goo, traps) hurt the
-            // real teammate on their own PC already.
             bool fromLocalPlayer = info.sourceEntity != null && info.sourceEntity == ENT_Player.playerObject
                 || info.sourceObject != null && ENT_Player.playerObject != null && info.sourceObject == ENT_Player.playerObject.gameObject
                 || info.HasTag("player");
             if (!fromLocalPlayer)
             {
-                // A local test bot has no PC of its own to get hurt on, so enemies and hazards hurt it here.
                 return Net.DevHooks.HurtBot != null && Net.NetSession.Instance.IsLocalBot(Owner.SteamId)
                     && Net.DevHooks.HurtBot(Owner.SteamId, info.amount, info.sourceObject != null ? info.sourceObject.name : "something", info.type);
             }

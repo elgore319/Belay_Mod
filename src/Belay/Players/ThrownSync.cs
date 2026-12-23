@@ -7,10 +7,6 @@ using UnityEngine;
 
 namespace Belay.Players
 {
-    /// <summary>
-    /// A teammate's shots and throws now fly on everyone's screen with the same model and path. Look-alike only:
-    /// it hits nothing, since the real one's damage is shared separately.
-    /// </summary>
     public class ThrownSync : MonoBehaviour
     {
         private static readonly AccessTools.FieldRef<Projectile, Vector3> Velocity = AccessTools.FieldRefAccess<Projectile, Vector3>("velocity");
@@ -63,8 +59,6 @@ namespace Belay.Players
             {
                 GameObject ghost = Instantiate(prefab.gameObject, pos, vel.sqrMagnitude > 0.001f ? Quaternion.LookRotation(vel) : Quaternion.identity);
                 ghost.name = "Belay_Shot_" + kind;
-                // Strip everything that could hit, hurt, press or spawn: just the model is left.
-                // Lights and glows stay (a flare's glow, a grenade's blinking light).
                 foreach (MonoBehaviour b in ghost.GetComponentsInChildren<MonoBehaviour>(true))
                 {
                     if (b != null && !KeepOnGhost(b)) DestroyImmediate(b);
@@ -91,7 +85,6 @@ namespace Belay.Players
             return b is CL_Lamp || b is FX_RunningLightFlare || b is FX_FadeFlareHit;
         }
 
-        /// <summary>What the real shot does as it leaves: its sound, muzzle flash and tracer.</summary>
         private static void PlayLaunch(Projectile prefab, Vector3 pos, Vector3 vel)
         {
             if (prefab.spawnSound != null && prefab.spawnSound.Count > 0)
@@ -134,10 +127,6 @@ namespace Belay.Players
         }
     }
 
-    /// <summary>
-    /// A teammate's shot: flies like the real one, then plays the same impact. Sticking shots stay as long as the
-    /// real one would.
-    /// </summary>
     internal class GhostShot : MonoBehaviour
     {
         private const float MaxLife = 30f;
@@ -189,7 +178,7 @@ namespace Belay.Players
                 }
                 else
                 {
-                    // Stuck in the wall like the real one; it goes when the real one would.
+                    // Stuck in the wall like the real one; it goes when the real one would
                     transform.SetParent(hit.collider.transform, true);
                 }
                 return;
@@ -229,7 +218,6 @@ namespace Belay.Players
             }
         }
 
-        /// <summary>An impact effect as a copy: any blast in it shakes and shoves, but hurts no one here.</summary>
         private static void Spawn(GameObject effect, Vector3 at, Quaternion rot, Transform parent)
         {
             GameObject go = Instantiate(effect, at, rot);

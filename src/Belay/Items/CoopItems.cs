@@ -7,29 +7,21 @@ using UnityEngine;
 
 namespace Belay.Items
 {
-    /// <summary>
-    /// The mod's own co-op items: copies of game item prefabs with new names and ids, registered as an extra asset
-    /// database, so they save, drop and sync like any item. Sold in vending machines in co-op.
-    /// </summary>
     public class CoopItems : MonoBehaviour
     {
         public const string DatabaseId = "belay";
 
         public class Definition
         {
-            /// <summary>Asset id (prefabName and GameObject name). Never rename: saves refer to it.</summary>
+            // Asset id
             public string Id;
             public string DisplayName;
-            /// <summary>Picks the game item to copy.</summary>
+            // Picks the game item to copy
             public Func<Item_Object, bool> Template;
-            /// <summary>Used when no game item matches <see cref="Template"/>.</summary>
             public Func<Item_Object, bool> Fallback;
-            /// <summary>Changes the copied hand item (adds the item's own behaviour).</summary>
             public Action<HandItem> SetupHand;
-            /// <summary>Changes the copied world item.</summary>
             public Action<Item_Object> SetupItem;
             public int Price = 3;
-            /// <summary>Weight against the machine's other offers (theirs are usually 1).</summary>
             public float Chance = 1f;
 
             public Item_Object Prefab;
@@ -183,7 +175,7 @@ namespace Belay.Items
             return io;
         }
 
-        /// <summary>One log line listing the game's items and their hand item types, to pick templates from.</summary>
+        // One log line listing the game's items and their hand item types, to pick templates from
         private static void LogCatalog(WKAssetDatabase db)
         {
             var sb = new StringBuilder("Game items: ");
@@ -200,8 +192,6 @@ namespace Belay.Items
             Plugin.Log.LogInfo(sb.ToString());
         }
 
-        // ------------------------------------------------------------------ vending machines
-
         internal static bool InCoop => NetSession.Instance != null && NetSession.Instance.InLobby;
 
         internal static void AddToVendor(ENV_VendingMachine vendor)
@@ -210,7 +200,6 @@ namespace Belay.Items
             {
                 return;
             }
-            // Only general vendors that sell items, not special ones (disk vendors, single-offer machines).
             ENV_VendingMachine.Purchase sample = null;
             int items = 0;
             foreach (ENV_VendingMachine.Purchase p in vendor.purchaseList)
@@ -227,7 +216,7 @@ namespace Belay.Items
                 }
                 if (p.name != null && p.name.StartsWith("Belay_", StringComparison.Ordinal))
                 {
-                    return; // already added
+                    return;
                 }
             }
             if (sample == null || items < 3)

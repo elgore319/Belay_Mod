@@ -5,7 +5,6 @@ using UnityEngine;
 
 namespace Belay.Players
 {
-    /// <summary>Sends the local player's state and keeps one RemotePlayer per teammate.</summary>
     public class PlayerSync : MonoBehaviour
     {
         internal static readonly Color[] Palette =
@@ -102,7 +101,6 @@ namespace Belay.Players
             remote.Apply(state);
         }
 
-        /// <summary>The color the local player has in teammates' eyes (their lobby slot), for previews.</summary>
         public static Color LocalColor
         {
             get

@@ -7,28 +7,17 @@ using UnityEngine.SceneManagement;
 
 namespace Belay.Run
 {
-    /// <summary>
-    /// Keeps the lobby in one run: the host's gamemode, settings and a fresh seed go into lobby data, clients load
-    /// in on their own; late joiners spectate until a teammate revives them.
-    /// </summary>
     public class RunFlow : MonoBehaviour
     {
-        /// <summary>A freshly spawned player further than this (meters) from the team joined late.</summary>
         private const float CatchUpDistance = 60f;
-        /// <summary>
-        /// Catch-up only happens this soon after spawning, so it can't be used as a teleport later. Long enough to
-        /// walk a deep run one level per step (45 s only covered about 30 levels).
-        /// </summary>
+        // Catch-up only happens this soon after spawning, so it can't be used as a teleport later
         private const float CatchUpWindow = 180f;
-        /// <summary>A player spawning more than this far (meters) below the highest living teammate joined late.</summary>
         private const float LateJoinHeight = 20f;
 
         public static RunFlow Instance { get; private set; }
 
-        /// <summary>Run id this client is playing (0 = none).</summary>
         public int LocalRunId { get; private set; }
 
-        /// <summary>Short message for the HUD, e.g. why a button did nothing.</summary>
         public string Notice { get; private set; }
 
         private float noticeUntil;
@@ -37,12 +26,10 @@ namespace Belay.Run
         private float spawnTime;
         private bool catchingUp;
 
-        /// <summary>This player just spawned into a run and it isn't known yet whether they joined late.</summary>
         public bool CatchingUp => catchingUp;
         private float nextCatchUpStep;
         private bool sizeLogged;
 
-        /// <summary>The local player's real size, to check teammates' bodies against (they're drawn for a 1.5 m capsule).</summary>
         private static void LogPlayerSize()
         {
             ENT_Player player = ENT_Player.playerObject;
@@ -91,8 +78,6 @@ namespace Belay.Run
                 return;
             }
 
-            // Follow once the host is actually in the run (sending states), so a stale run left in
-            // lobby data after the host went back to the menu doesn't pull anyone in alone.
             if (pendingRunId != 0 && !net.IsHost && HostIsPlaying(net))
             {
                 FollowRun(net.CurrentRun);
@@ -125,9 +110,6 @@ namespace Belay.Run
                 && host != null && Time.unscaledTime - host.LastReceived < 2f;
         }
 
-        // ---------------------------------------------------------------- Host side
-
-        /// <summary>Called when the host picks a gamemode from the menu. Publishes the run before the scene loads.</summary>
         public void HostStartingRun(M_Gamemode mode)
         {
             var settings = new List<string>();
@@ -154,8 +136,6 @@ namespace Belay.Run
             Plugin.Log.LogInfo($"Starting run {run.RunId}: {run.Gamemode} [{string.Join(",", run.Settings)}] seed {run.Seed}");
         }
 
-        // ---------------------------------------------------------------- Client side
-
         private void CheckForNewRun()
         {
             NetSession net = NetSession.Instance;
@@ -166,7 +146,6 @@ namespace Belay.Run
             RunInfo run = net.CurrentRun;
             if (run.IsValid && run.RunId != LocalRunId)
             {
-                // Defer to Update: this fires inside a Steam callback.
                 pendingRunId = run.RunId;
             }
         }
@@ -184,8 +163,7 @@ namespace Belay.Run
             }
             catch (System.NullReferenceException)
             {
-                // The game's asset databases aren't loaded yet (a teammate who just started the game and joined
-                // straight into a run): try again next frame instead of throwing every frame.
+                // The game's asset databases aren't loaded yet: try again next frame instead of throwing every frame
                 return;
             }
             if (mode == null)
@@ -210,7 +188,7 @@ namespace Belay.Run
             SceneManager.LoadScene(mode.gamemodeScene);
         }
 
-        /// <summary>Match the host's gamemode options (hard mode etc.), which the game keeps in the save file.</summary>
+        // Match the host's gamemode options, which the game keeps in the save file
         private static void ApplySettings(M_Gamemode mode, List<string> active)
         {
             if (mode.gamemodeSettings == null || StatManager.saveData == null)
@@ -227,12 +205,7 @@ namespace Belay.Run
             }
         }
 
-        /// <summary>
-        /// Decides, once per spawn, whether this player joined a run already underway. A late joiner would spawn at
-        /// the bottom of the tower, under the mass, so they go straight to spectating and wait for a teammate to
-        /// revive them, like anyone who died. Someone spawning with the team (a fresh run) is only nudged next to
-        /// the host if they ended up a little apart.
-        /// </summary>
+        // Decides, once per spawn, whether this player joined a run already underway
         private void CatchUpToHost()
         {
             if (Time.unscaledTime - spawnTime > CatchUpWindow)
@@ -251,7 +224,6 @@ namespace Belay.Run
                 return;
             }
 
-            // Anyone alive on the main climb tells us where the run is. Wait for their state to arrive.
             RemotePlayer ahead = null;
             foreach (RemotePlayer remote in PlayerSync.Instance.Remotes.Values)
             {
@@ -295,7 +267,6 @@ namespace Belay.Run
         private static bool InLobby => NetSession.Instance != null && NetSession.Instance.InLobby;
         private static bool IsHost => InLobby && NetSession.Instance.IsHost;
 
-        /// <summary>Host: publish the run. Client: only the host starts runs.</summary>
         [HarmonyPatch(typeof(UI_GamemodeScreen), nameof(UI_GamemodeScreen.LoadGamemode))]
         [HarmonyPrefix]
         private static bool LoadGamemode(UI_GamemodeScreen __instance)
@@ -318,7 +289,6 @@ namespace Belay.Run
             return true;
         }
 
-        /// <summary>Saved runs are single-player state; in a lobby "Continue" starts a fresh shared run.</summary>
         [HarmonyPatch(typeof(UI_GamemodeScreen), nameof(UI_GamemodeScreen.LoadGamemodeSave))]
         [HarmonyPrefix]
         private static bool LoadGamemodeSave(UI_GamemodeScreen __instance)
@@ -339,7 +309,6 @@ namespace Belay.Run
             return false;
         }
 
-        /// <summary>Host restarting gives the whole lobby a new tower.</summary>
         [HarmonyPatch(typeof(CL_GameManager), nameof(CL_GameManager.RestartScene))]
         [HarmonyPrefix]
         private static void RestartScene()

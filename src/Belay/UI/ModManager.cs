@@ -7,25 +7,19 @@ using BepInEx.Bootstrap;
 
 namespace Belay.UI
 {
-    /// <summary>
-    /// Turns other BepInEx mods on and off by renaming their DLL to/from ".dll.disabled", effective next launch
-    /// (BepInEx can't unload plugins).
-    /// </summary>
+    // Turns other BepInEx mods on and off by renaming their DLL to/from ".dll.disabled", effective next launch
     public static class ModManager
     {
         public const string DisabledSuffix = ".disabled";
 
         public class ModEntry
         {
-            /// <summary>Current path on disk (ends in .dll or .dll.disabled).</summary>
             public string Path;
             public string FileName;
             public string DisplayName;
             public string Version;
             public List<string> Guids = new List<string>();
-            /// <summary>Loaded in this session.</summary>
             public bool LoadedNow;
-            /// <summary>Will load next launch.</summary>
             public bool EnabledOnDisk;
             public bool Protected;
             public string Error;
@@ -84,7 +78,6 @@ namespace Belay.UI
                 }
             }
 
-            // Mods switched off earlier (not loaded this session).
             try
             {
                 foreach (string file in Directory.GetFiles(Paths.PluginPath, "*.dll" + DisabledSuffix, SearchOption.AllDirectories))
@@ -113,7 +106,6 @@ namespace Belay.UI
             cached = byFile.Values.OrderBy(m => m.Protected ? 0 : 1).ThenBy(m => m.DisplayName).ToList();
         }
 
-        /// <summary>Switch a mod on or off for the next launch.</summary>
         public static void SetEnabled(ModEntry mod, bool enabled)
         {
             if (mod.Protected || mod.EnabledOnDisk == enabled)
@@ -147,7 +139,6 @@ namespace Belay.UI
             }
         }
 
-        /// <summary>GUIDs of every loaded plugin, for spotting players running different mods.</summary>
         public static string LoadedModList()
         {
             return string.Join(",", Chainloader.PluginInfos.Keys.OrderBy(k => k, StringComparer.Ordinal));

@@ -5,11 +5,6 @@ using UnityEngine;
 
 namespace Belay.World
 {
-    /// <summary>
-    /// Other level controls, shared like buttons (see ButtonSync): hold buttons and cranks run their events on
-    /// every PC; lever angles stream and each PC hits the same snap points; one-shot hand triggers fire for
-    /// everyone. Controls that buy or act on your own player stay local.
-    /// </summary>
     public class InteractionSync : MonoBehaviour
     {
         public static InteractionSync Instance { get; private set; }
@@ -41,8 +36,6 @@ namespace Belay.World
         }
 
         internal static bool Live => Instance != null && NetSession.InLobbyRun && !ButtonSync.Applying;
-
-        // ---------------------------------------------------------------- Sending
 
         internal static bool Shareable(CL_HoldButton b)
         {
@@ -89,14 +82,9 @@ namespace Belay.World
             NetSession.Instance.Send(PacketType.HandTouch, w => w.Write(id));
         }
 
-        /// <summary>Set while a teammate's lever snap is replayed here, so it isn't sent back.</summary>
         internal static bool ApplyingSnap;
 
-        /// <summary>
-        /// The local player pulled a lever into one of its snap points. Streaming the angle alone wasn't enough:
-        /// a lever that springs back to its nearest snap when nobody holds it (the Hadal diver's summon lever)
-        /// never reached the snap on teammates' PCs, so its event only ran for the puller.
-        /// </summary>
+        // The local player pulled a lever into one of its snap points
         internal void SendLeverSnap(CL_HoldLever lever, int index)
         {
             string id = ButtonSync.ObjectId(lever);
@@ -124,7 +112,7 @@ namespace Belay.World
             CL_HoldLever.SnapPoint snap = lever.snapPoints[index];
             if (snap.isActive)
             {
-                return; // already there
+                return;
             }
             ApplyingSnap = true;
             ButtonSync.Applying = true;
@@ -198,8 +186,6 @@ namespace Belay.World
                 }
             }
         }
-
-        // ---------------------------------------------------------------- Receiving
 
         private T Find<T>(string id) where T : Component
         {
@@ -309,7 +295,6 @@ namespace Belay.World
     [HarmonyPatch]
     internal static class InteractionSyncPatches
     {
-        // Start of a hold: Interact() bumps presses when it actually starts.
         [HarmonyPatch(typeof(CL_HoldButton), nameof(CL_HoldButton.Interact), new System.Type[0])]
         [HarmonyPrefix]
         private static void HoldStartPrefix(CL_HoldButton __instance, out int __state)
@@ -327,7 +312,6 @@ namespace Belay.World
             }
         }
 
-        // Letting go (or finishing, which also stops).
         [HarmonyPatch(typeof(CL_HoldButton), "Stop")]
         [HarmonyPrefix]
         private static void StopPrefix(CL_HoldButton __instance, out bool __state)
@@ -345,7 +329,6 @@ namespace Belay.World
             }
         }
 
-        // Releasing before the end fires failEvent.
         [HarmonyPatch(typeof(CL_HoldButton), nameof(CL_HoldButton.StopInteract))]
         [HarmonyPrefix]
         private static void StopInteractPrefix(CL_HoldButton __instance, out bool __state)
@@ -363,7 +346,6 @@ namespace Belay.World
             }
         }
 
-        // Finishing a hold happens in Update.
         [HarmonyPatch(typeof(CL_HoldButton), nameof(CL_HoldButton.Update))]
         [HarmonyPrefix]
         private static void UpdatePrefix(CL_HoldButton __instance, out bool __state)
@@ -381,7 +363,6 @@ namespace Belay.World
             }
         }
 
-        // A lever reaching a snap point while the local player holds it.
         [HarmonyPatch(typeof(CL_HoldLever.SnapPoint), nameof(CL_HoldLever.SnapPoint.OnEnterState))]
         [HarmonyPrefix]
         private static void SnapPrefix(CL_HoldLever.SnapPoint __instance, CL_HoldLever lever)
@@ -401,7 +382,6 @@ namespace Belay.World
             }
         }
 
-        // One-shot hand triggers.
         [HarmonyPatch(typeof(UT_HandTrigger), "OnTriggerEnter")]
         [HarmonyPrefix]
         private static void HandPrefix(UT_HandTrigger __instance, out bool __state)

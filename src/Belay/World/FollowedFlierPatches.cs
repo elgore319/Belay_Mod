@@ -4,14 +4,6 @@ using UnityEngine;
 
 namespace Belay.World
 {
-    /// <summary>
-    /// A flying enemy this PC copies from another PC (Nest myzonts, bloodbugs, drones) is held kinematic where
-    /// that PC says it is. Its own flying code still ran every physics step: it switched the body back to
-    /// non-kinematic, pushed it with forces, and turned it to face a zero velocity. So every flier flipped between
-    /// kinematic and dynamic twice a frame (a costly physics change), drifted between updates, and logged "Look
-    /// rotation viewing vector is zero" each step (about 20,000 times in one Nest run). While held, that code is
-    /// skipped; the copy goes back to flying itself once it's let go.
-    /// </summary>
     internal static class FollowedFlierPatches
     {
         private static bool Skip(Component c) => !EnemyMotion.Held(c);

@@ -10,12 +10,6 @@ using UnityEngine;
 
 namespace Belay.Players
 {
-    /// <summary>
-    /// Everything a teammate's item shows or plays, seen and heard by everyone: the exact sounds (from their body, or
-    /// where they hit), the particles their item gives off (sparks, frost, the eye's glow), effects it leaves in the
-    /// world (hit sparks, blood, marks on the wall, the game's own particle bursts) and the grappling tongue.
-    /// Shots, blasts and lights already have their own sync (ThrownSync, Blasts, ItemFx); this covers the rest.
-    /// </summary>
     public class ItemEffects : MonoBehaviour
     {
         public static ItemEffects Instance { get; private set; }
@@ -49,8 +43,6 @@ namespace Belay.Players
 
         internal static bool Live => NetSession.InLobbyRun;
 
-        // ================================================================ Which item is this?
-
         private struct Owner
         {
             public bool IsPart;
@@ -60,7 +52,6 @@ namespace Belay.Players
 
         private static readonly Dictionary<int, Owner> owners = new Dictionary<int, Owner>();
 
-        /// <summary>The local player's held item a part (particles, a sound source) belongs to, with its path inside it.</summary>
         internal static bool LocalOwner(Component c, out int hand, out HandItem item, out string path)
         {
             hand = -1;
@@ -77,7 +68,7 @@ namespace Belay.Players
                 {
                     owners.Clear();
                 }
-                // Looked up once per object: most particles and sounds in the game aren't part of any item.
+                // Looked up once per object: most particles and sounds in the game aren't part of any item
                 HandItem hi = c.GetComponentInParent<HandItem>(true);
                 o = hi == null ? new Owner() : new Owner { IsPart = true, Item = hi, Path = PathIn(hi.transform, c.transform) };
                 owners[key] = o;
@@ -96,7 +87,6 @@ namespace Belay.Players
             return true;
         }
 
-        /// <summary>Which of the local player's hands holds this item, or -1.</summary>
         internal static int HandOf(HandItem hi)
         {
             if (hi == null || hi.hand == null || ENT_Player.playerObject == null)
@@ -148,11 +138,8 @@ namespace Belay.Players
             return t != null && me != null && (t == me.transform || t.IsChildOf(me.transform) || Cam != null && t.IsChildOf(Cam));
         }
 
-        // ================================================================ Sounds
-
         private static readonly Dictionary<string, float> lastSound = new Dictionary<string, float>();
 
-        /// <summary>A sound the local player's item just made. Sent as the exact clip, so everyone hears the same one.</summary>
         internal static void OnLocalClip(AudioClip clip, int hand, bool atBody, Vector3 at, float volume, float pitch)
         {
             if (clip == null || hand < 0 || hand > 1)
@@ -202,7 +189,6 @@ namespace Belay.Players
                 {
                     return;
                 }
-                // Your own item plays flat in your ears; a teammate's comes from where they are.
                 if (atBody)
                 {
                     AudioManager.PlaySound(clip, remote.transform, volume, pitch, 1f);
@@ -217,8 +203,6 @@ namespace Belay.Players
                 Plugin.Log.LogWarning($"Couldn't play a teammate's {prefab} sound {name}: {e.Message}");
             }
         }
-
-        // ================================================================ One-off effects
 
         private static readonly Dictionary<string, float> lastFx = new Dictionary<string, float>();
 
@@ -251,10 +235,6 @@ namespace Belay.Players
         private static readonly FieldInfo EmitVelSet = AccessTools.Field(typeof(ParticleSystem.EmitParams), "m_VelocitySet");
         private static readonly FieldInfo EmitLifeSet = AccessTools.Field(typeof(ParticleSystem.EmitParams), "m_StartLifetimeSet");
 
-        /// <summary>
-        /// A particle system in the local player's item played or burst. Mode 0 = Play, 1 = Emit(count),
-        /// 2 = Emit with set velocity/position/lifetime.
-        /// </summary>
         internal static void OnLocalParticles(ParticleSystem ps, int mode, int count, object emitParams)
         {
             if (!LocalOwner(ps, out int hand, out HandItem _, out string path) || path == null)
@@ -263,7 +243,7 @@ namespace Belay.Players
             }
             if (mode == 0 && ps.main.loop)
             {
-                return; // looping ones are mirrored by the held-state stream
+                return;
             }
             if (Throttle(hand + path + mode, mode == 2 ? 0.02f : 0.05f))
             {
@@ -328,7 +308,6 @@ namespace Belay.Players
             });
         }
 
-        /// <summary>An effect the local player's item put into the world (hit sparks, blood puffs).</summary>
         internal static void OnLocalSpawn(int hand, GameObject original, GameObject made)
         {
             if (original == null || made == null || !IsEffect(made))
@@ -346,7 +325,6 @@ namespace Belay.Players
             });
         }
 
-        /// <summary>Only pure effects are copied: anything that is an item, a shot, a blast or something solid has its own sync.</summary>
         private static bool IsEffect(GameObject go)
         {
             if (go.GetComponentInChildren<ParticleSystem>(true) == null && go.GetComponentInChildren<CL_Lamp>(true) == null)
@@ -559,8 +537,6 @@ namespace Belay.Players
                 m.System.Emit(p, Mathf.Max(1, count));
             }
         }
-
-        // ================================================================ Held state (looping particles, looping sounds, grapple tongue)
 
         private float nextState;
         private bool sentState;
@@ -796,9 +772,6 @@ namespace Belay.Players
             }
         }
 
-        // ================================================================ Remote copies
-
-        /// <summary>A copy of one of a teammate's item particle systems, kept at their hand (or where it played).</summary>
         private class Mirror
         {
             public SteamId Origin;
@@ -813,7 +786,6 @@ namespace Belay.Players
 
             public void Scale(float s)
             {
-                // Only systems that scale with what they're attached to took the item's size; the rest keep their own.
                 if (System.main.scalingMode != ParticleSystemScalingMode.Hierarchy)
                 {
                     return;
@@ -842,7 +814,6 @@ namespace Belay.Players
 
             public void Follow(RemotePlayer remote)
             {
-                // Just in front of the hand holding the item, turned the way it faces for them.
                 Quaternion look = Quaternion.Euler(remote.Latest.Pitch, remote.Latest.Yaw, 0f);
                 Vector3 pos = remote.HandPosition(Hand) + look * Vector3.forward * 0.2f;
                 System.transform.SetPositionAndRotation(pos, look * Rot);
@@ -904,7 +875,6 @@ namespace Belay.Players
             return m;
         }
 
-        /// <summary>Just the effect: the item's own sprites and scripts go, and it shows on the normal camera.</summary>
         private static void CleanCopy(GameObject copy)
         {
             copy.transform.SetParent(null, false);
@@ -1087,15 +1057,13 @@ namespace Belay.Players
                     Vector3 from = remote.HandPosition(t.Hand);
                     Vector3 d = t.Tip - from;
                     if (d.sqrMagnitude < 0.0001f) continue;
-                    // The game stretches this mesh along its length to reach the latched point.
+                    // The game stretches this mesh along its length to reach the latched point
                     t.Mesh.SetPositionAndRotation(from, Quaternion.LookRotation(d));
                     t.Mesh.localScale = new Vector3(t.Scale.x, t.Scale.y, d.magnitude);
                 }
                 if (dead != null) foreach (string k in dead) tongues.Remove(k);
             }
         }
-
-        // ================================================================ Lookups
 
         private readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         private readonly Dictionary<string, float> missingClips = new Dictionary<string, float>();
@@ -1110,7 +1078,7 @@ namespace Belay.Players
             {
                 return null;
             }
-            HandAsset(prefab); // loads the item, and with it its sounds
+            HandAsset(prefab);
             foreach (AudioClip c in Resources.FindObjectsOfTypeAll<AudioClip>())
             {
                 if (c != null && (!clips.TryGetValue(c.name, out AudioClip had) || had == null)) clips[c.name] = c;
@@ -1158,7 +1126,6 @@ namespace Belay.Players
             return found;
         }
 
-        /// <summary>Looks through an item's fields (and lists of hit effects) for the effect prefab it spawned.</summary>
         private static GameObject FindIn(object o, string name, int depth)
         {
             if (o == null || depth > 2)
@@ -1225,7 +1192,6 @@ namespace Belay.Players
             {
                 go.transform.parent = WorldLoader.GetCurrentLevelParentRoot();
             }
-            // Effects normally clean themselves up; in case this one doesn't, it goes after a while.
             Destroy(go, 30f);
         }
 
@@ -1263,8 +1229,6 @@ namespace Belay.Players
             }
         }
 
-        // ================================================================ Helpers
-
         private static bool Remote(SteamId origin, out RemotePlayer remote)
         {
             remote = null;
@@ -1277,7 +1241,6 @@ namespace Belay.Players
             return Quaternion.Euler(remote.Latest.Pitch, remote.Latest.Yaw, 0f) * Vector3.forward;
         }
 
-        /// <summary>While a teammate's effect is being replayed here, nothing it does is sent back out.</summary>
         private static IDisposable Replaying()
         {
             ItemScope.Quiet++;
@@ -1297,26 +1260,18 @@ namespace Belay.Players
         }
     }
 
-    /// <summary>
-    /// Tracks when the game is running the local player's item code (or one of its sound sets), so the sounds and
-    /// effects it makes on the way can be told apart from everything else and shared.
-    /// </summary>
     internal static class ItemScope
     {
         private static readonly List<int> hands = new List<int>();
 
-        /// <summary>Above 0 while something that has its own sync (a shot, a spawned effect, a replay) is running.</summary>
         internal static int Quiet;
 
-        /// <summary>Above 0 while a sound set is playing: its lower-level sound calls are covered by the set.</summary>
         internal static int InSoundSet;
 
-        /// <summary>Above 0 while a shot is made: the shot, its sound and tracer are ThrownSync's. The gun's own particles still count.</summary>
         internal static int InShot;
 
         internal static FX_DecalShared PendingDecal;
 
-        /// <summary>The hand of the local item whose code is running, or -1.</summary>
         internal static int Hand => hands.Count > 0 ? hands[hands.Count - 1] : -1;
 
         internal static bool Active => Quiet == 0 && InShot == 0 && hands.Count > 0 && ItemEffects.Live;
@@ -1329,7 +1284,6 @@ namespace Belay.Players
         }
     }
 
-    /// <summary>Every method of every hand item (and its coroutines) marks the scope while it runs.</summary>
     internal static class ItemScopePatch
     {
         private static readonly Dictionary<Type, FieldInfo> owners = new Dictionary<Type, FieldInfo>();
@@ -1392,10 +1346,6 @@ namespace Belay.Players
         }
     }
 
-    /// <summary>
-    /// What an item does to something else (hurting a creature, breaking a handhold, shattering a prop) is already
-    /// replayed on everyone's game by its own sync, sounds and all, so none of it is sent again as the item's.
-    /// </summary>
     internal static class ItemScopeQuiet
     {
         internal static IEnumerable<MethodBase> Targets()
@@ -1433,8 +1383,6 @@ namespace Belay.Players
 
     internal static class ItemEffectPatches
     {
-        // ---------------------------------------------------------------- Sound sets (the items' named sounds)
-
         private static readonly AccessTools.FieldRef<UT_AudioClipHandler.AudioSet, UT_AudioClipHandler> SetHandler =
             AccessTools.FieldRefAccess<UT_AudioClipHandler.AudioSet, UT_AudioClipHandler>("handler");
 
@@ -1472,7 +1420,6 @@ namespace Belay.Players
                 if (hand < 0) hand = ItemScope.Hand;
                 if (hand >= 0)
                 {
-                    // The sound set's own calls underneath are seen as this item's.
                     ItemScope.Push(hand);
                     __state = 1;
                 }
@@ -1489,8 +1436,6 @@ namespace Belay.Players
                 else if (__state == 2) ItemScope.InSoundSet--;
             }
         }
-
-        // ---------------------------------------------------------------- Sounds at the lowest level
 
         private static void SoundAt(AudioClip clip, Vector3 position, float volume, float pitch)
         {
@@ -1514,7 +1459,7 @@ namespace Belay.Players
             });
         }
 
-        // The public Play/PlayOneShot are tiny enough to be inlined into the game's code, so the helpers they call are patched.
+        // Play/PlayOneShot get inlined, so patch the helpers they call
         private static void SourcePlay(AudioSource source) => SourceSound(source, source != null ? source.clip : null, 1f);
 
         private static void SourceOneShot(AudioSource source, AudioClip clip, float volumeScale) => SourceSound(source, clip, volumeScale, true);
@@ -1552,8 +1497,6 @@ namespace Belay.Players
             return me != null && (p - me.transform.position).sqrMagnitude < 6.25f || cam != null && (p - cam.position).sqrMagnitude < 6.25f;
         }
 
-        // ---------------------------------------------------------------- Particles in held items
-
         private static void ParticlesPlayed(ParticleSystem __instance)
         {
             if (ItemEffects.Live && ItemScope.Quiet == 0) Try(() => ItemEffects.OnLocalParticles(__instance, 0, 0, null));
@@ -1573,11 +1516,8 @@ namespace Belay.Players
             }
         }
 
-        // ---------------------------------------------------------------- Effects put into the world
-
         private static void SpawnStart(out int __state)
         {
-            // Whatever the new object does as it wakes up is its own business, not the item's.
             __state = ItemScope.Active ? ItemScope.Hand : -1;
             if (__state >= 0) ItemScope.Quiet++;
         }
@@ -1629,7 +1569,6 @@ namespace Belay.Players
 
         private static void TracerStart(out bool __state)
         {
-            // A tracer plays its muzzle and hit particles itself; only the tracer call is shared.
             __state = ItemScope.Active;
             if (__state)
             {
@@ -1646,8 +1585,6 @@ namespace Belay.Players
             ItemScope.Quiet--;
             Try(() => ItemEffects.OnLocalTracer(ItemScope.Hand, tracerParticleID, startPoint, endPoint, speed, hitParticleID, muzzleFlashParticleID));
         }
-
-        // ---------------------------------------------------------------- Shots: the shot itself is ThrownSync's
 
         private static void ShotStart(out bool __state)
         {
@@ -1683,10 +1620,6 @@ namespace Belay.Players
         }
     }
 
-    /// <summary>
-    /// Patched by hand, one target at a time: if a game update renames something, only that one effect stops being
-    /// shared, and the rest of the mod still loads.
-    /// </summary>
     internal static class ItemEffectsPatcher
     {
         private static bool done;

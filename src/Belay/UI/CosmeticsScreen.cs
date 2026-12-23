@@ -2,10 +2,6 @@ using UnityEngine;
 
 namespace Belay.UI
 {
-    /// <summary>
-    /// Whether the game's own Cosmetics screen is on show in the main menu, where the climber outfit
-    /// button sits. Looked up at most twice a second.
-    /// </summary>
     internal static class CosmeticsScreen
     {
         private static UI_CosmeticsMenu menu;
@@ -13,7 +9,7 @@ namespace Belay.UI
         private static bool showing;
         private static int frame = -1;
 
-        /// <summary>Bottom right of the screen, above the corner where the game keeps nothing.</summary>
+        // Bottom right of the screen, above the corner where the game keeps nothing
         internal static Rect ButtonRect => new Rect(Screen.width - 300f, Screen.height - 150f, 260f, 52f);
 
         internal static bool Showing
@@ -45,7 +41,6 @@ namespace Belay.UI
             {
                 return false;
             }
-            // Menu screens fade and lock with canvas groups; hidden ones are see-through or not interactable.
             UI_MenuScreen screen = m.GetComponentInParent<UI_MenuScreen>();
             CanvasGroup own = screen != null ? screen.GetComponent<CanvasGroup>() : null;
             if (own != null && !own.interactable)

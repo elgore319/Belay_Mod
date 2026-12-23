@@ -8,7 +8,6 @@ using UnityEngine;
 
 namespace Belay.Revive
 {
-    /// <summary>One placed revive biochamber (see <see cref="BioChambers"/>).</summary>
     public class BioChamberMarker : MonoBehaviour
     {
         public M_Level Level;
@@ -16,27 +15,15 @@ namespace Belay.Revive
         public Light Lamp;
         public Material Glow;
 
-        /// <summary>Where a revived player stands: the middle of the chamber floor.</summary>
         public Vector3 Spot => transform.position + Vector3.up * (BioChamberLook.FloorHeight + 0.05f);
     }
 
-    /// <summary>
-    /// In co-op, every room with a game terminal gets a revive biochamber (<see cref="BioChamberLook"/>)
-    /// standing on clear floor near the terminal, facing it. Paying for a revive at that terminal brings the
-    /// teammate back inside the chamber: the lamp ring flares while they're regrown (the same reform as a
-    /// totem revive), then the front glass swings round the back and they step out.
-    ///
-    /// Placement only depends on the level's geometry (and the vote terminal copy, placed first), so every
-    /// PC puts the chamber in the same spot. Chambers in shortcut branches are placed the same way, as soon
-    /// as the level is loaded or someone uses its terminal.
-    /// </summary>
     public class BioChambers : MonoBehaviour
     {
         public static BioChambers Instance { get; private set; }
 
         private const float ScanInterval = 2f;
 
-        /// <summary>How long the chamber stays shut while the teammate is regrown, in seconds.</summary>
         private const float GrowSeconds = 2.4f;
         private const float OpenSeconds = 1.1f;
         private const float StayOpenSeconds = 6f;
@@ -55,8 +42,6 @@ namespace Belay.Revive
         }
 
         internal static bool IsChamber(Collider c) => c != null && c.GetComponentInParent<BioChamberMarker>() != null;
-
-        // ---------------------------------------------------------------- Placing
 
         private void Update()
         {
@@ -98,7 +83,6 @@ namespace Belay.Revive
             }
         }
 
-        /// <summary>The level's chamber, placing it now if the level has a terminal and room for one.</summary>
         internal static BioChamberMarker For(M_Level level)
         {
             if (level == null)
@@ -118,7 +102,6 @@ namespace Belay.Revive
             {
                 return null;
             }
-            // The vote terminal copy goes in first, so both PCs see the same room when picking a spot.
             VoteTerminal.EnsureFor(level);
             try
             {
@@ -148,7 +131,6 @@ namespace Belay.Revive
             float floorY = standHit.point.y;
             Vector3 origin = new Vector3(stand.x, floorY, stand.z);
 
-            // First choice: back against a wall near the terminal, its hoses running into the wall.
             if (AgainstWall(origin, floorY, out Vector3 spot, out Quaternion facing, out float wallDist))
             {
                 BioChamberMarker onWall = Build(spot, facing, level.transform);
@@ -176,7 +158,7 @@ namespace Belay.Revive
                 }
                 if (bestHits == 0)
                 {
-                    break; // nearest clear ring wins
+                    break;
                 }
             }
             if (bestHits > 0)
@@ -192,12 +174,6 @@ namespace Belay.Revive
             return marker;
         }
 
-        /// <summary>
-        /// The nearest clear spot (to the terminal) where the chamber's back is against a wall: looks out from
-        /// rings of floor points round the terminal for a wall within reach, stands the chamber off it by
-        /// <see cref="BioChamberLook.WallBack"/> facing away from it, and checks the chamber and a step-out
-        /// space in front of it are clear.
-        /// </summary>
         private static bool AgainstWall(Vector3 origin, float floorY, out Vector3 spot, out Quaternion facing, out float distance)
         {
             spot = Vector3.zero;
@@ -210,7 +186,6 @@ namespace Belay.Revive
                 {
                     float a = i * Mathf.PI * 2f / 16f;
                     Vector3 p = origin + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * ring;
-                    // The closest wall from this point, felt for at chest height in 16 directions.
                     Vector3 eye = new Vector3(p.x, floorY + 1.3f, p.z);
                     RaycastHit wall = default;
                     bool found = false;
@@ -235,14 +210,13 @@ namespace Belay.Revive
                     float d = Vector3.Distance(c, origin);
                     if (d < 1.5f || d >= distance)
                     {
-                        continue; // not on top of the terminal's stand spot; and only nearer than the best so far
+                        continue;
                     }
                     if (Blockers(c, floorY, out Vector3 floor) >= 100)
                     {
-                        continue; // no level floor there
+                        continue;
                     }
                     Quaternion rot = Quaternion.LookRotation(n, Vector3.up);
-                    // The chamber, its back edge kept just off the wall, and a space to step out in front.
                     Vector3 body = floor + rot * new Vector3(0, 0.08f + bodyHalfY, 0.08f);
                     Vector3 step = floor + rot * new Vector3(0, 1.05f, 1.15f);
                     if (Overlaps(body, new Vector3(0.78f, bodyHalfY, 0.7f), rot) > 0
@@ -256,13 +230,13 @@ namespace Belay.Revive
                 }
                 if (distance < float.MaxValue)
                 {
-                    return true; // nearest clear ring wins
+                    return true;
                 }
             }
             return false;
         }
 
-        /// <summary>How many solid things a chamber at p would overlap, or many if there's no level floor there.</summary>
+        // How many solid things a chamber at p would overlap, or many if there's no level floor there
         private static int Blockers(Vector3 p, float floorY, out Vector3 floor)
         {
             floor = p;
@@ -272,12 +246,11 @@ namespace Belay.Revive
                 return 100;
             }
             floor = hit.point;
-            // The plinth's footprint, from just above the floor to above the hoses' bend.
             Vector3 half = new Vector3(0.8f, (BioChamberLook.GlassTop + 0.3f - 0.08f) * 0.5f, 0.8f);
             return Overlaps(floor + Vector3.up * (0.08f + half.y), half, Quaternion.identity);
         }
 
-        /// <summary>Solid, fixed things inside this box (loose props, players and teammates don't count).</summary>
+        // Solid, fixed things inside this box
         private static int Overlaps(Vector3 center, Vector3 half, Quaternion rotation)
         {
             int hits = 0;
@@ -285,7 +258,7 @@ namespace Belay.Revive
             {
                 if (c == null || c.attachedRigidbody != null)
                 {
-                    continue; // loose props get pushed aside
+                    continue;
                 }
                 if (ENT_Player.playerObject != null && c.transform.IsChildOf(ENT_Player.playerObject.transform))
                 {
@@ -324,8 +297,7 @@ namespace Belay.Revive
             door.AddComponent<MeshRenderer>().sharedMaterials = doorMaterials;
             marker.Door = door.transform;
 
-            // Solid parts: the plinth, the back of the glass, the cap. The front stays walkable, so the
-            // chamber never traps anyone (the closed glass is only a look).
+            // Solid parts: the plinth, the back of the glass, the cap
             AddBox(root, new Vector3(0, BioChamberLook.FloorHeight * 0.5f, 0), new Vector3(1.4f, BioChamberLook.FloorHeight, 1.4f));
             AddBox(root, new Vector3(0, (BioChamberLook.FloorHeight + BioChamberLook.GlassTop) * 0.5f, -0.6f),
                 new Vector3(1.2f, BioChamberLook.GlassTop - BioChamberLook.FloorHeight, 0.12f));
@@ -379,7 +351,6 @@ namespace Belay.Revive
             {
                 glow.SetColor("_EmissionColor", Color.white);
             }
-            // See-through glass: the sprite shader is in every build and blends by alpha.
             glassMaterial = new Material(Shader.Find("Sprites/Default"))
             {
                 name = "Belay_BioChamberGlass",
@@ -389,9 +360,6 @@ namespace Belay.Revive
             DontDestroyOnLoad(glassMaterial);
         }
 
-        // ---------------------------------------------------------------- Reviving
-
-        /// <summary>Where a revive paid at this terminal brings the teammate back, if its room has a chamber.</summary>
         internal static bool SpotFor(OS_Manager os, out Vector3 spot)
         {
             spot = Vector3.zero;
@@ -404,7 +372,6 @@ namespace Belay.Revive
             return true;
         }
 
-        /// <summary>The chamber whose floor is at this spot (local space), placing its level's chamber if needed.</summary>
         internal static BioChamberMarker At(Vector3 localSpot)
         {
             foreach (BioChamberMarker m in placed.Values)
@@ -419,7 +386,6 @@ namespace Belay.Revive
             return placedNow != null && (placedNow.Spot - localSpot).sqrMagnitude < 1f ? placedNow : null;
         }
 
-        /// <summary>Plays the revive in the chamber at this spot (local space): glow, then the glass opens.</summary>
         internal static void Play(BioChamberMarker m)
         {
             if (m != null && Instance != null)
@@ -440,7 +406,6 @@ namespace Belay.Revive
             ChamberFx fx = ChamberFx.For(m);
             Color baseGlow = Color.white;
             Turn(m, 0f);
-            // Sealed: sparks off the control box, a hum, and the pod floods with growth medium.
             fx.Sparks(18);
             fx.Sound(ReviveSounds.Hum, 0.6f);
             float start = Time.time;
@@ -452,7 +417,6 @@ namespace Belay.Revive
                     Mathf.SmoothStep(0f, 1f, (GrowSeconds - tSec) / DrainSeconds));
                 fx.SetFluid(level);
                 fx.Bubbles(level > 0.3f ? 0.06f : 0f);
-                // The lamp ring throbs and flickers while the body is regrown.
                 float flicker = Random.value < 0.06f ? 0.3f : 1f;
                 float pulse = (1f + 2.5f * Mathf.Sin(t * Mathf.PI) * (0.75f + 0.25f * Mathf.Sin(Time.time * 18f))) * flicker;
                 SetGlow(m, baseGlow * pulse, (0.6f + 2.4f * Mathf.Sin(t * Mathf.PI)) * flicker);
@@ -464,7 +428,6 @@ namespace Belay.Revive
             }
             fx.SetFluid(0f);
             SetGlow(m, baseGlow, 0.6f);
-            // Unseal: steam vents round the base, the glass jolts free and swings round the back.
             fx.Steam(40);
             fx.Sound(ReviveSounds.Hiss, 0.8f);
             yield return Jolt(m);
@@ -472,7 +435,6 @@ namespace Belay.Revive
             yield return Swing(m, 0f, 1f);
             fx.Sound(ReviveSounds.Clunk, 0.6f);
             start = Time.time;
-            // Stays open a while, and then until nobody is standing inside it.
             float clearSince = -1f;
             while (m != null)
             {
@@ -491,7 +453,7 @@ namespace Belay.Revive
             fx.Steam(10);
         }
 
-        /// <summary>The glass pops out a few centimeters as the seal breaks, then settles back.</summary>
+        // The glass pops out a few centimeters as the seal breaks, then settles back
         private static IEnumerator Jolt(BioChamberMarker m)
         {
             float start = Time.time;
@@ -508,7 +470,6 @@ namespace Belay.Revive
             }
         }
 
-        /// <summary>Whether you, a teammate or a bot is inside the chamber (within the glass, above its floor).</summary>
         private static bool Occupied(BioChamberMarker m)
         {
             Vector3 floor = m.transform.position;

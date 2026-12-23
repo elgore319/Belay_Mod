@@ -4,10 +4,6 @@ using UnityEngine;
 
 namespace Belay.Bot
 {
-    /// <summary>
-    /// How a climbing bot deals with creatures: it hurries past nearby enemies and swings at one that gets right
-    /// up to it.
-    /// </summary>
     internal static class BotThreats
     {
         private const float AlertRange = 10f;
@@ -37,15 +33,9 @@ namespace Belay.Bot
             }
         }
 
-        // ---------------------------------------------------------------- Barnacles
-
         private const float TongueReach = 0.45f;
         private const int HitsToBreakFree = 4;
 
-        /// <summary>
-        /// Barnacle tongues only grab the player and creatures, so bots check them here: caught, hauled up and
-        /// bitten until it kills the barnacle or tears free.
-        /// </summary>
         private static bool Barnacles(BotPlayer bot, BotClimber c, Vector3 me)
         {
             if (c.Grabbed)
@@ -57,7 +47,6 @@ namespace Belay.Bot
                     return false;
                 }
                 bot.Threat = holder.name;
-                // At the mouth: it bites.
                 if (Vector3.Distance(me, c.GrabbedBy.position) < 1.6f)
                 {
                     bot.BiteTimer -= Time.deltaTime;
@@ -72,7 +61,6 @@ namespace Belay.Bot
                         }
                     }
                 }
-                // Fight it.
                 bot.StrikeTimer -= Time.deltaTime;
                 if (bot.StrikeTimer <= 0f)
                 {
@@ -122,7 +110,6 @@ namespace Belay.Bot
                     }
                     catch (System.Exception)
                     {
-                        // Only sound and events; the grab works without them.
                     }
                     return true;
                 }
@@ -140,7 +127,6 @@ namespace Belay.Bot
 
         private static float BotHalf() => RemoteBody.Height * 0.5f;
 
-        /// <summary>Closest distance from the bot's body (a vertical segment) to the tongue.</summary>
         private static float DistanceToSegment(Vector3 center, Vector3 a, Vector3 b, float half)
         {
             float best = float.MaxValue;
@@ -169,13 +155,11 @@ namespace Belay.Bot
             }
         }
 
-        /// <summary>Roaches are money, and the personal creatures (mask, ticks...) are each player's own.</summary>
         private static bool Harmless(Denizen d)
         {
             return d is DEN_Roach || World.EnemyTargets.Personal(d);
         }
 
-        /// <summary>Returns true while a creature is close enough that the bot should hurry.</summary>
         public static bool Step(BotPlayer bot)
         {
             BotClimber c = bot.Climber;

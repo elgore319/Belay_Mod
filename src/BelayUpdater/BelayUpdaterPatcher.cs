@@ -13,14 +13,8 @@ using Mono.Cecil;
 
 namespace BelayUpdater
 {
-    /// <summary>
-    /// BepInEx preloader patcher. Runs before plugins load, so it can swap Belay.dll for the newest GitHub release
-    /// and the game starts on it. Patches no game code; on any error it does nothing and the in-game updater still
-    /// works.
-    /// </summary>
     public static class BelayUpdaterPatcher
     {
-        // BepInEx calls Patch for each DLL listed here; Belay patches none.
         public static IEnumerable<string> TargetDLLs => new string[0];
 
         public static void Patch(AssemblyDefinition assembly) { }
@@ -96,14 +90,12 @@ namespace BelayUpdater
                 throw new Exception("the downloaded file isn't a DLL");
             }
 
-            // Nothing has loaded Belay.dll yet, so it can be replaced in place.
             string fresh = plugin + ".new";
             File.WriteAllBytes(fresh, data);
             File.Copy(fresh, plugin, true);
             TryDelete(fresh);
             log.LogInfo($"Updated Crew {current} -> {best}");
 
-            // Belay reads this once and tells the player which version they're on now.
             string marker = Path.Combine(Path.Combine(Paths.CachePath, "Belay"), "updated.txt");
             Directory.CreateDirectory(Path.GetDirectoryName(marker));
             File.WriteAllText(marker, current + " " + best);
@@ -126,12 +118,11 @@ namespace BelayUpdater
             }
         }
 
-        /// <summary>Mono's own HTTPS first; Windows' curl.exe if Mono's TLS isn't ready this early.</summary>
         private static byte[] Fetch(string url, int timeoutSeconds)
         {
             try
             {
-                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
+                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
                 var req = (HttpWebRequest)WebRequest.Create(url);
                 req.UserAgent = "Belay-Updater";
                 req.Accept = "application/vnd.github+json";

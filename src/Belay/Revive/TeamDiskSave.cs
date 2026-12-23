@@ -6,16 +6,10 @@ using UnityEngine;
 
 namespace Belay.Revive
 {
-    /// <summary>
-    /// In co-op a disk save belongs to the team. The game's own save (its level, later levels and the mass) is
-    /// sent to everyone under the same id. It's only used when the whole team is down: the host tells everyone to
-    /// run the game's disk revive, so the team lands back together.
-    /// </summary>
     internal static class TeamDiskSave
     {
         private const CL_SaveManager.SaveState.SaveType Disk = CL_SaveManager.SaveState.SaveType.disk;
 
-        /// <summary>What a disk save looks like on the wire. The player part stays on each PC.</summary>
         [Serializable]
         private class Wire
         {
@@ -36,7 +30,6 @@ namespace Belay.Revive
             NetSession.Instance.On(PacketType.TeamDiskSave, (origin, r) => Receive(origin, r.ReadString()));
         }
 
-        /// <summary>The local player just made (or added to) the disk save with this id: send it to the team.</summary>
         internal static void Share(string id)
         {
             CL_SaveManager.SaveState save = Find(id);
@@ -60,7 +53,6 @@ namespace Belay.Revive
             };
             foreach (M_Level.SaveData level in save.levelData ?? new List<M_Level.SaveData>())
             {
-                // A disk revive rebuilds the level fresh, without its saved creatures and loose items.
                 var copy = JsonUtility.FromJson<M_Level.SaveData>(JsonUtility.ToJson(level));
                 copy.baseEntitySaves = new List<GameEntity.BaseEntitySaveData>();
                 wire.levelData.Add(copy);
@@ -99,7 +91,6 @@ namespace Belay.Revive
             save.clearItems = false;
             try
             {
-                // Refreshed from the player again right before it's used; this just keeps it whole.
                 if (ENT_Player.playerObject != null)
                 {
                     save.UpdatePlayerData(ENT_Player.playerObject);
@@ -129,14 +120,14 @@ namespace Belay.Revive
             return null;
         }
 
-        /// <summary>The game revives from the newest disk save, so put this one last.</summary>
+        // The game revives from the newest disk save, so put this one last
         private static void MakeMostRecent(CL_SaveManager.SaveState save)
         {
             CL_SaveManager.saveStates.Remove(save);
             CL_SaveManager.saveStates.Add(save);
         }
 
-        /// <summary>The disk save the team would come back from now, if there's one with a life left.</summary>
+        // The disk save the team would come back from now, if there's one with a life left
         internal static bool Available(out string id)
         {
             CL_SaveManager.SaveState save = CL_SaveManager.GetMostRecentSaveStateByType(Disk);
@@ -144,10 +135,7 @@ namespace Belay.Revive
             return id != null;
         }
 
-        /// <summary>
-        /// Makes the save with this id the one the disk revive uses (or the newest one if it never arrived). False
-        /// if there is none.
-        /// </summary>
+        // Makes the save with this id the one the disk revive uses
         internal static bool Prepare(string id)
         {
             CL_SaveManager.SaveState save = Find(id);

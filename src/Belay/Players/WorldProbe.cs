@@ -3,9 +3,6 @@ using UnityEngine;
 
 namespace Belay.Players
 {
-    /// <summary>
-    /// Raycasts against level geometry only (no teammates, props or triggers). Keeps avatars out of walls.
-    /// </summary>
     public static class WorldProbe
     {
         private static readonly RaycastHit[] hits = new RaycastHit[16];
@@ -40,7 +37,6 @@ namespace Belay.Players
             }
         }
 
-        /// <summary>Distance to the first wall along <paramref name="direction"/>, or <paramref name="max"/> when clear.</summary>
         public static float Distance(Vector3 origin, Vector3 direction, float max)
         {
             return Cast(origin, direction, max, out _) ? lastDistance : max;
@@ -48,7 +44,6 @@ namespace Belay.Players
 
         private static float lastDistance;
 
-        /// <summary>The first wall along the ray, if any.</summary>
         public static bool Cast(Vector3 origin, Vector3 direction, float max, out RaycastHit hit)
         {
             hit = default;
@@ -73,10 +68,6 @@ namespace Belay.Players
             return found;
         }
 
-        /// <summary>
-        /// Like <see cref="Cast"/>, for the spectator camera: also passes through anything with a rigidbody and
-        /// thin or small colliders (handholds, pipes, railings, props), which only need to stop bodies.
-        /// </summary>
         public static bool CastCamera(Vector3 origin, Vector3 direction, float max, out RaycastHit hit)
         {
             hit = default;
@@ -101,14 +92,12 @@ namespace Belay.Players
             return found;
         }
 
-        /// <summary>Under half a metre across on at least two axes: a rod, pipe or small prop, not a wall or floor.</summary>
         private static bool Thin(Vector3 size)
         {
             int small = (size.x < 0.5f ? 1 : 0) + (size.y < 0.5f ? 1 : 0) + (size.z < 0.5f ? 1 : 0);
             return small >= 2;
         }
 
-        /// <summary>Whether level geometry lies between two points.</summary>
         public static bool Blocked(Vector3 from, Vector3 to)
         {
             Vector3 d = to - from;

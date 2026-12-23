@@ -6,11 +6,6 @@ using UnityEngine;
 
 namespace Belay.UI
 {
-    /// <summary>
-    /// The game's menu font ("Ticketing") for the mod menu. It only ships as a fixed-size bitmap, so its pixels
-    /// are traced once into a TrueType file in BepInEx/cache and loaded as a scalable font. Falls back to Unity's
-    /// default.
-    /// </summary>
     internal static class GameFont
     {
         private const string SourceName = "Ticketing";
@@ -21,12 +16,11 @@ namespace Belay.UI
         private static float nextSearch;
         private static float giveUpAt = -1f;
 
-        /// <summary>The scalable game font, or null while it isn't available (yet).</summary>
         public static Font Font => font;
 
         private static string CachePath => Path.Combine(Path.Combine(Paths.CachePath, "Belay"), CacheFile);
 
-        /// <summary>Call from Update. Loads the cached font, or builds it once the game's font is in memory.</summary>
+        // Call from Update
         public static void Tick()
         {
             if (font != null || failed)
@@ -89,8 +83,7 @@ namespace Belay.UI
                 var loaded = new Font(path);
                 loaded.name = "Belay Ticketing";
                 loaded.hideFlags = HideFlags.HideAndDontSave;
-                // A font loaded from a file doesn't always report itself as dynamic, so don't go by that:
-                // it's usable if it can actually draw a letter at sizes of our choosing (and they differ).
+                // File fonts don't always report dynamic: test that it can draw a letter
                 loaded.RequestCharactersInTexture("A", 16);
                 loaded.RequestCharactersInTexture("A", 48);
                 if (!loaded.GetCharacterInfo('A', out CharacterInfo small, 16) || !loaded.GetCharacterInfo('A', out CharacterInfo big, 48)
@@ -111,7 +104,6 @@ namespace Belay.UI
             }
         }
 
-        /// <summary>Traces every character of the baked font into pixel grids and writes them as a TrueType font.</summary>
         private static byte[] Build(Font source)
         {
             Texture texture = source.material != null ? source.material.mainTexture : null;
@@ -129,7 +121,7 @@ namespace Belay.UI
                 var pixels = new bool[Math.Max(0, w), Math.Max(0, h)];
                 for (int gy = 0; gy < h; gy++)
                 {
-                    float t = (h - gy - 0.5f) / h; // from the bottom
+                    float t = (h - gy - 0.5f) / h;
                     for (int gx = 0; gx < w; gx++)
                     {
                         float s = (gx + 0.5f) / w;
@@ -156,7 +148,6 @@ namespace Belay.UI
             return TtfWriter.Build("Belay Ticketing", glyphs, size, ascent, -descent);
         }
 
-        /// <summary>Copies a GPU-only texture into memory and returns each texel's coverage (0-255), row 0 at the bottom.</summary>
         private static byte[] ReadCoverage(Texture texture)
         {
             int width = texture.width, height = texture.height;
@@ -178,7 +169,6 @@ namespace Belay.UI
             Color32[] texels = copy.GetPixels32();
             UnityEngine.Object.Destroy(copy);
 
-            // An alpha-only atlas normally comes through in alpha. If alpha is solid everywhere, it came through in red.
             int solid = 0;
             foreach (Color32 c in texels)
             {
@@ -196,7 +186,6 @@ namespace Belay.UI
             return coverage;
         }
 
-        /// <summary>Checks 'A' (pointed top) and 'F' (stem on the left) and flips every glyph if they came out mirrored.</summary>
         private static void FixOrientation(List<TtfWriter.Glyph> glyphs)
         {
             TtfWriter.Glyph a = glyphs.Find(g => g.Codepoint == 'A');
@@ -223,7 +212,6 @@ namespace Belay.UI
             }
         }
 
-        /// <summary>Filled pixels in a part of the glyph; y fractions are measured from the bottom.</summary>
         private static int Filled(TtfWriter.Glyph g, float x0, float x1, float y0, float y1)
         {
             int w = g.Pixels.GetLength(0), h = g.Pixels.GetLength(1), n = 0;

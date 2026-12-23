@@ -4,10 +4,7 @@ using HarmonyLib;
 
 namespace Belay.Run
 {
-    /// <summary>
-    /// The game only stops over-budget trinket picks by greying out Play, which clients never press. So before
-    /// trinkets activate, the pick is cut back to the budget.
-    /// </summary>
+    // The game only stops over-budget trinket picks by greying out Play, which clients never press
     [HarmonyPatch(typeof(M_Gamemode), nameof(M_Gamemode.StartFreshGamemode))]
     internal static class TrinketBudget
     {
@@ -27,7 +24,6 @@ namespace Belay.Run
                 {
                     return;
                 }
-                // Same rule as the picker: trinket cost may not exceed 1 + binding cost.
                 var trinkets = new List<(string name, Trinket asset)>();
                 int used = 0;
                 int budget = 1;

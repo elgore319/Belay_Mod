@@ -8,18 +8,12 @@ using UnityEngine;
 
 namespace Belay.World
 {
-    /// <summary>
-    /// Checks every player got the same levels. A few seconds after each level spawns, everyone fingerprints it
-    /// (id, position, mirroring, subregion, active variants, textures); clients send theirs to the host to
-    /// compare. Differences show on screen and go to LogOutput.log.
-    /// </summary>
     public class LevelCheck : MonoBehaviour
     {
         private const float SettleTime = 3f;
 
         public static LevelCheck Instance { get; private set; }
 
-        /// <summary>Levels checked so far this run, and how many differed. A client counts the levels it sent.</summary>
         public int Checked { get; private set; }
         public int Mismatches { get; private set; }
 
@@ -31,7 +25,6 @@ namespace Belay.World
 
         private readonly Dictionary<M_Level, float> firstSeen = new Dictionary<M_Level, float>();
         private readonly HashSet<M_Level> done = new HashSet<M_Level>();
-        // Host: its own fingerprints, and client fingerprints that arrived before its own was ready.
         private readonly Dictionary<int, Fingerprint> own = new Dictionary<int, Fingerprint>();
         private readonly Dictionary<int, List<KeyValuePair<SteamId, Fingerprint>>> waiting = new Dictionary<int, List<KeyValuePair<SteamId, Fingerprint>>>();
         private float nextScan;

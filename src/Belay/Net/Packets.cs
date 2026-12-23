@@ -90,7 +90,6 @@ namespace Belay.Net
         LevelClaim = 177,
         LevelGrant = 178,
         LeverSnap = 181,
-        // 118 was TeamPause (removed); keep the number unused.
     }
 
     public static class Channels
@@ -99,9 +98,6 @@ namespace Belay.Net
         public const int State = 1;
     }
 
-    /// <summary>
-    /// One player's snapshot. Positions have the world offset removed so they match on every client.
-    /// </summary>
     public struct PlayerState
     {
         public Vector3 Position;
@@ -112,30 +108,19 @@ namespace Belay.Net
         public bool LeftHanging;
         public bool RightHanging;
         public bool Dead;
-        /// <summary>Inventory screen open: the avatar holds its backpack open in front of it.</summary>
         public bool InventoryOpen;
-        /// <summary>Prefab names of the items in each hand ("" when empty), so teammates see them.</summary>
         public string LeftItem;
         public string RightItem;
-        /// <summary>Teammate this player is gripping (0 = none). Their body is carried when <see cref="Anchored"/>.</summary>
         public ulong HeldTarget;
-        /// <summary>Where on the held teammate's body the grip is, relative to that body's center.</summary>
         public Vector3 HeldOffset;
-        /// <summary>Shared-space point in front of this player's face that a carried teammate is pulled to.</summary>
         public Vector3 CarryPoint;
-        /// <summary>Standing or gripping the wall with the other hand: strong enough to lift whoever they hold.</summary>
         public bool Anchored;
-        /// <summary>Crouched (the character capsule is half height), so the avatar ducks with them.</summary>
         public bool Crouched;
-        /// <summary>
-        /// Moving floor the player rides (elevator, lift) as a level object id, or null. Platform* positions are
-        /// in its space, so each PC draws the rider on its own copy.
-        /// </summary>
         public string PlatformId;
         public Vector3 PlatformPosition;
         public Vector3 PlatformLeftHand;
         public Vector3 PlatformRightHand;
-        /// <summary>Carrying the game's lamp (it lights from the bag like a headlamp), so the avatar wears one.</summary>
+        // Carrying the game's lamp, so the avatar wears one
         public bool Headlamp;
 
         public void Write(BinaryWriter w)
@@ -170,7 +155,6 @@ namespace Belay.Net
                 w.WriteVector(PlatformLeftHand);
                 w.WriteVector(PlatformRightHand);
             }
-            // A second flags byte, last so older versions just stop before it.
             byte more = 0;
             if (Headlamp) more |= 1;
             w.Write(more);
@@ -191,7 +175,6 @@ namespace Belay.Net
             s.RightHanging = (flags & 2) != 0;
             s.Dead = (flags & 4) != 0;
             s.InventoryOpen = (flags & 8) != 0;
-            // Older versions stop after the flags.
             if (r.BaseStream.Position < r.BaseStream.Length)
             {
                 s.LeftItem = r.ReadString();
