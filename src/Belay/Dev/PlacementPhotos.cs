@@ -10,9 +10,9 @@ namespace Belay.Dev
 {
     /// <summary>
     /// Dev menu Photos page: photographs every vote terminal copy and biochamber placed so far, from a camera of
-    /// its own (your view doesn't move), into BepInEx/NotAlonePhotos/&lt;time&gt;/. "Tour the run" also climbs
+    /// its own (your view doesn't move), into BepInEx/CrewPhotos/&lt;time&gt;/. "Tour the run" also climbs
     /// level by level with the game's own next-level teleport and photographs each new one as it's placed.
-    /// Putting a file named NotAlone.phototour in BepInEx/config starts the tour by itself once a lobby run starts.
+    /// Putting a file named Crew.phototour in BepInEx/config starts the tour by itself once a lobby run starts.
     /// </summary>
     internal class PlacementPhotos : MonoBehaviour
     {
@@ -44,7 +44,7 @@ namespace Belay.Dev
                 return;
             }
             autoChecked = true;
-            if (File.Exists(Path.Combine(BepInEx.Paths.ConfigPath, "NotAlone.phototour")) && tour == null)
+            if (File.Exists(Path.Combine(BepInEx.Paths.ConfigPath, "Crew.phototour")) && tour == null)
             {
                 Plugin.Log.LogInfo("[Dev] Photo tour flag found, starting the tour");
                 StartTour();
@@ -96,7 +96,7 @@ namespace Belay.Dev
             {
                 return;
             }
-            folder = Path.Combine(Path.Combine(BepInEx.Paths.BepInExRootPath, "NotAlonePhotos"), System.DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss"));
+            folder = Path.Combine(Path.Combine(BepInEx.Paths.BepInExRootPath, "CrewPhotos"), System.DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss"));
             Directory.CreateDirectory(folder);
             index = new StringBuilder("file\tkind\tlevel\tposition\tnote\n");
             shot.Clear();
