@@ -632,12 +632,12 @@ namespace Crew.Revive
             }
         }
 
-        private static void RequestRevive(SteamId target, Vector3 localSpawn, bool free)
+        private static void RequestRevive(SteamId target, Vector3 localSpawn, bool free, float podYaw = float.NaN)
         {
             Vector3 spawn = WorldSpace.ToShared(localSpawn);
             if (NetSession.Instance.IsHost)
             {
-                Instance.HostApproveRevive(target, NetSession.LocalId, spawn, free);
+                Instance.HostApproveRevive(target, NetSession.LocalId, spawn, free, podYaw);
             }
             else
             {
@@ -646,6 +646,7 @@ namespace Crew.Revive
                     w.Write(target.Value);
                     w.WriteVector(spawn);
                     w.Write(free);
+                    w.Write(podYaw);
                 });
             }
         }
@@ -731,7 +732,14 @@ namespace Crew.Revive
                 return $"Reviving {NetSession.NameOf(target)} costs {cost} roaches. You have {wallet}.";
             }
             // Bring them back in the room's biochamber, or else just behind the player at the terminal
-            RequestRevive(target, BioChambers.SpotFor(os, out Vector3 chamber) ? chamber : SpotBehindLocalPlayer(), false);
+            if (BioChambers.SpotFor(os, out Vector3 chamber, out float podYaw))
+            {
+                RequestRevive(target, chamber, false, podYaw);
+            }
+            else
+            {
+                RequestRevive(target, SpotBehindLocalPlayer(), false);
+            }
             Plugin.Log.LogInfo("Terminal revive requested for " + NetSession.NameOf(target));
             return $"Reviving {NetSession.NameOf(target)} for {cost} roaches.";
         }
@@ -741,13 +749,21 @@ namespace Crew.Revive
             SteamId target = reader.ReadUInt64();
             Vector3 spawn = reader.ReadVector();
             bool free = reader.ReadBoolean();
+            float podYaw = ReadPodYaw(reader);
             if (NetSession.Instance.IsHost)
             {
-                HostApproveRevive(target, origin, spawn, free);
+                HostApproveRevive(target, origin, spawn, free, podYaw);
             }
         }
 
-        private void HostApproveRevive(SteamId target, SteamId reviver, Vector3 sharedSpawn, bool free)
+        // Which way the reviver's biochamber faces (NaN: no chamber). Trails the packet, so older builds skip it.
+        private static float ReadPodYaw(System.IO.BinaryReader reader)
+        {
+            System.IO.Stream stream = reader.BaseStream;
+            return stream.CanSeek && stream.Length - stream.Position >= 4 ? reader.ReadSingle() : float.NaN;
+        }
+
+        private void HostApproveRevive(SteamId target, SteamId reviver, Vector3 sharedSpawn, bool free, float podYaw = float.NaN)
         {
             if (!Active || target == reviver)
             {
@@ -769,8 +785,9 @@ namespace Crew.Revive
                 w.Write(reviver.Value);
                 w.WriteVector(sharedSpawn);
                 w.Write(free);
+                w.Write(podYaw);
             });
-            ApplyRevive(target, reviver, sharedSpawn, free);
+            ApplyRevive(target, reviver, sharedSpawn, free, podYaw);
         }
 
         private void HandleRevived(SteamId origin, System.IO.BinaryReader reader)
@@ -779,9 +796,10 @@ namespace Crew.Revive
             SteamId reviver = reader.ReadUInt64();
             Vector3 spawn = reader.ReadVector();
             bool free = reader.ReadBoolean();
+            float podYaw = ReadPodYaw(reader);
             if (origin == NetSession.Instance.HostId)
             {
-                ApplyRevive(target, reviver, spawn, free);
+                ApplyRevive(target, reviver, spawn, free, podYaw);
             }
         }
 
@@ -789,12 +807,18 @@ namespace Crew.Revive
 
         private readonly Dictionary<SteamId, float> landingSince = new Dictionary<SteamId, float>();
 
-        private void ApplyRevive(SteamId target, SteamId reviver, Vector3 sharedSpawn, bool free)
+        private void ApplyRevive(SteamId target, SteamId reviver, Vector3 sharedSpawn, bool free, float podYaw = float.NaN)
         {
             landingSince[target] = Time.unscaledTime;
             Revived?.Invoke(target, reviver, sharedSpawn);
             bool totem = free && !NetSession.Instance.IsLocalBot(reviver);
-            BioChamberMarker chamber = !free && WorldSpace.Ready ? BioChambers.At(WorldSpace.ToLocal(sharedSpawn)) : null;
+            // Match the reviver's chamber so the teammate isn't regrown in thin air
+            BioChamberMarker chamber = null;
+            if (!free && WorldSpace.Ready)
+            {
+                Vector3 local = WorldSpace.ToLocal(sharedSpawn);
+                chamber = float.IsNaN(podYaw) ? BioChambers.At(local) : BioChambers.Adopt(local, podYaw);
+            }
             if (totem || chamber != null)
             {
                 TotemRevive.Mark(target);
@@ -892,7 +916,18 @@ namespace Crew.Revive
             {
                 EnsureLevelAt(spot);
             }
-            player.Teleport(spot);
+            BioChamberMarker pod = BioChambers.At(spot);
+            if (pod != null)
+            {
+                // Standing on the chamber's floor, facing out; a plain teleport to the floor spot put the body
+                // half inside the plinth, and the push out of it could land the player outside the chamber.
+                BioChambers.StandIn(pod, out Vector3 standAt, out Quaternion facing);
+                player.Teleport(standAt, facing);
+            }
+            else
+            {
+                player.Teleport(spot);
+            }
             player.ResetFallingHeight();
             player.AddIgnoreFallDamageTime(5f);
             if (pendingTotem)
@@ -900,7 +935,7 @@ namespace Crew.Revive
                 TotemRevive.PlayFirstPerson();
                 ReviveSounds.PlayFlesh(player.transform, 1.6f, 0f);
             }
-            BioChambers.Play(BioChambers.At(spot));
+            BioChambers.Play(pod);
             RunFlowNotice(NetSession.NameOf(pendingReviver) + " revived you");
         }
 

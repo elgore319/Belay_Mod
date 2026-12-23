@@ -41,6 +41,14 @@ namespace Crew.Revive
             Instance = this;
         }
 
+        internal static IEnumerable<BioChamberMarker> All()
+        {
+            foreach (BioChamberMarker m in placed.Values)
+            {
+                if (m != null) yield return m;
+            }
+        }
+
         internal static bool IsChamber(Collider c) => c != null && c.GetComponentInParent<BioChamberMarker>() != null;
 
         private void Update()
@@ -105,6 +113,7 @@ namespace Crew.Revive
             VoteTerminal.EnsureFor(level);
             try
             {
+                PlaceCheck.Scope = level;
                 m = Place(level, terminal);
             }
             catch (System.Exception e)
@@ -112,6 +121,7 @@ namespace Crew.Revive
                 Plugin.Log.LogWarning("Couldn't place a biochamber in " + level.name + ": " + e.Message);
                 m = null;
             }
+            PlaceCheck.Scope = null;
             if (m == null)
             {
                 noRoom.Add(level);
@@ -131,7 +141,10 @@ namespace Crew.Revive
             float floorY = standHit.point.y;
             Vector3 origin = new Vector3(stand.x, floorY, stand.z);
 
-            if (AgainstWall(origin, floorY, out Vector3 spot, out Quaternion facing, out float wallDist))
+            // First choice: back against a wall near the terminal, its hoses running into the wall.
+            // A flat wall first, then any wall, before standing it out in the room
+            if (AgainstWall(level, origin, floorY, true, out Vector3 spot, out Quaternion facing, out float wallDist)
+                || AgainstWall(level, origin, floorY, false, out spot, out facing, out wallDist))
             {
                 BioChamberMarker onWall = Build(spot, facing, level.transform);
                 onWall.Level = level;
@@ -149,6 +162,10 @@ namespace Crew.Revive
                     float a = i * Mathf.PI * 2f / 16f;
                     Vector3 p = origin + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * dist;
                     int hits = Blockers(p, floorY, out Vector3 floor);
+                    if (hits < 100 && InTheWay(level, floor, Quaternion.LookRotation(Flat(origin - floor), Vector3.up)))
+                    {
+                        hits += 50; // in a doorway or on the vote terminal's seat
+                    }
                     if (hits < bestHits || (hits == bestHits && dist < bestDist))
                     {
                         best = floor;
@@ -174,13 +191,30 @@ namespace Crew.Revive
             return marker;
         }
 
-        private static bool AgainstWall(Vector3 origin, float floorY, out Vector3 spot, out Quaternion facing, out float distance)
+        private static Vector3 Flat(Vector3 v)
+        {
+            v = Vector3.ProjectOnPlane(v, Vector3.up);
+            return v.sqrMagnitude > 0.0001f ? v.normalized : Vector3.forward;
+        }
+
+        private static bool InTheWay(M_Level level, Vector3 floor, Quaternion facing)
+        {
+            Vector3 step = floor + facing * new Vector3(0, 0, 1.15f);
+            if (PlaceCheck.NearDoor(level, floor, 1.9f) || PlaceCheck.NearDoor(level, step, 1.3f))
+            {
+                return true;
+            }
+            return VoteTerminal.SeatIn(level, out Vector3 seat)
+                && (new Vector2(seat.x - floor.x, seat.z - floor.z).magnitude < 1.5f || new Vector2(seat.x - step.x, seat.z - step.z).magnitude < 0.9f);
+        }
+
+        private static bool AgainstWall(M_Level level, Vector3 origin, float floorY, bool flat, out Vector3 spot, out Quaternion facing, out float distance)
         {
             spot = Vector3.zero;
             facing = Quaternion.identity;
             distance = float.MaxValue;
             float bodyHalfY = (BioChamberLook.GlassTop + 0.3f - 0.08f) * 0.5f;
-            foreach (float ring in new[] { 1.2f, 2f, 2.8f, 3.6f, 4.4f })
+            foreach (float ring in new[] { 1.2f, 2f, 2.8f, 3.6f, 4.4f, 5.2f, 6f, 7f })
             {
                 for (int i = 0; i < 16; i++)
                 {
@@ -217,6 +251,22 @@ namespace Crew.Revive
                         continue;
                     }
                     Quaternion rot = Quaternion.LookRotation(n, Vector3.up);
+                    // Flush: the wall must be flat right behind the whole chamber (not a pipe, a corner or a
+                    // window), and the chamber is slid back so its hoses meet it exactly.
+                    if (flat)
+                    {
+                        if (!PlaceCheck.FlatWallBehind(floor, -n, rot * Vector3.right, 0.5f, BioChamberLook.WallBack + 0.6f, out float gap)
+                            || Mathf.Abs(gap - BioChamberLook.WallBack) > 0.3f)
+                        {
+                            continue;
+                        }
+                        floor -= n * (gap - BioChamberLook.WallBack);
+                    }
+                    if (InTheWay(level, floor, rot))
+                    {
+                        continue;
+                    }
+                    // The chamber, its back edge kept just off the wall, and a space to step out in front.
                     Vector3 body = floor + rot * new Vector3(0, 0.08f + bodyHalfY, 0.08f);
                     Vector3 step = floor + rot * new Vector3(0, 1.05f, 1.15f);
                     if (Overlaps(body, new Vector3(0.78f, bodyHalfY, 0.7f), rot) > 0
@@ -250,27 +300,9 @@ namespace Crew.Revive
             return Overlaps(floor + Vector3.up * (0.08f + half.y), half, Quaternion.identity);
         }
 
-        // Solid, fixed things inside this box
         private static int Overlaps(Vector3 center, Vector3 half, Quaternion rotation)
         {
-            int hits = 0;
-            foreach (Collider c in Physics.OverlapBox(center, half, rotation, ~0, QueryTriggerInteraction.Ignore))
-            {
-                if (c == null || c.attachedRigidbody != null)
-                {
-                    continue;
-                }
-                if (ENT_Player.playerObject != null && c.transform.IsChildOf(ENT_Player.playerObject.transform))
-                {
-                    continue;
-                }
-                if (c.GetComponentInParent<RemoteBody>() != null || c.GetComponentInParent<RemotePlayer>() != null)
-                {
-                    continue;
-                }
-                hits++;
-            }
-            return hits;
+            return PlaceCheck.Overlaps(center, half, rotation);
         }
 
         private static BioChamberMarker Build(Vector3 position, Quaternion rotation, Transform parent)
@@ -360,16 +392,59 @@ namespace Crew.Revive
             DontDestroyOnLoad(glassMaterial);
         }
 
-        internal static bool SpotFor(OS_Manager os, out Vector3 spot)
+        // ---------------------------------------------------------------- Reviving
+
+        internal static bool SpotFor(OS_Manager os, out Vector3 spot, out float yaw)
         {
             spot = Vector3.zero;
+            yaw = float.NaN;
             BioChamberMarker m = For(ShortcutSync.LevelOf(os));
             if (m == null)
             {
                 return false;
             }
             spot = m.Spot;
+            yaw = m.transform.eulerAngles.y;
             return true;
+        }
+
+        internal static BioChamberMarker Adopt(Vector3 localSpot, float yaw)
+        {
+            BioChamberMarker m = At(localSpot);
+            Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
+            Vector3 root = localSpot - Vector3.up * (BioChamberLook.FloorHeight + 0.05f);
+            if (m != null)
+            {
+                if (Mathf.Abs(Mathf.DeltaAngle(m.transform.eulerAngles.y, yaw)) > 1f || (m.Spot - localSpot).sqrMagnitude > 0.0025f)
+                {
+                    m.transform.SetPositionAndRotation(root, rotation);
+                }
+                return m;
+            }
+            M_Level level = WorldCatchUp.LevelAt(localSpot);
+            if (level == null)
+            {
+                return null;
+            }
+            if (placed.TryGetValue(level, out m) && m != null)
+            {
+                m.transform.SetPositionAndRotation(root, rotation);
+                Plugin.Log.LogInfo($"Moved the biochamber in {level.name} to {root} to match the reviver's");
+                return m;
+            }
+            m = Build(root, rotation, level.transform);
+            m.Level = level;
+            placed[level] = m;
+            noRoom.Remove(level);
+            Plugin.Log.LogInfo($"Placed a biochamber in {level.name} at {root} to match the reviver's");
+            return m;
+        }
+
+        internal static void StandIn(BioChamberMarker m, out Vector3 position, out Quaternion facing)
+        {
+            // The player's position is the middle of their body, so lift it off the chamber floor.
+            position = m.Spot + Vector3.up * 0.8f;
+            facing = Quaternion.Euler(0f, m.transform.eulerAngles.y, 0f);
         }
 
         internal static BioChamberMarker At(Vector3 localSpot)
