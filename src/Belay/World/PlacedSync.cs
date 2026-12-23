@@ -52,7 +52,9 @@ namespace Belay.World
                 runId = net.CurrentRun.RunId;
                 byId.Clear();
                 idOf.Clear();
+                waiting.Clear();
             }
+            PlaceWaiting();
         }
 
         private void Register(string id, GameObject obj)
@@ -129,14 +131,19 @@ namespace Belay.World
             });
         }
 
+        // Added to a hammer hit's amount when it makes the piton secure here, so it ends secure everywhere (a
+        // held loose piton works free on the holder's PC only, so the totals drift apart).
+        private const float SecuringHit = 100f;
+
         internal void OnLocalHammer(CL_Handhold handhold, float amount)
         {
             if (TryGetId(handhold, out string id))
             {
+                float sent = handhold.secureAmount + amount >= 1f ? amount + SecuringHit : amount;
                 NetSession.Instance.Send(PacketType.ObjectHammered, w =>
                 {
                     w.Write(id);
-                    w.Write(amount);
+                    w.Write(sent);
                 });
             }
         }
@@ -246,14 +253,46 @@ namespace Belay.World
             string id = r.ReadString();
             string sourceItem = r.ReadString();
             string prefabName = r.ReadString();
-            Vector3 pos = WorldSpace.ToLocal(r.ReadVector());
+            Vector3 shared = r.ReadVector();
             var rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             bool secure = r.ReadBoolean();
             float secureAmount = r.ReadSingle();
-            if (!WorldSpace.Ready || byId.ContainsKey(id))
+            if (byId.ContainsKey(id))
             {
                 return;
             }
+            if (!WorldSpace.Ready)
+            {
+                // Mid-load here: place it once the world is back, or this player never sees the teammate's piton.
+                waiting[id] = (sourceItem, prefabName, shared, rot, secure, secureAmount);
+                return;
+            }
+            Place(id, sourceItem, prefabName, shared, rot, secure, secureAmount);
+        }
+
+        private readonly Dictionary<string, (string source, string prefab, Vector3 shared, Quaternion rot, bool secure, float amount)> waiting =
+            new Dictionary<string, (string, string, Vector3, Quaternion, bool, float)>();
+
+        private void PlaceWaiting()
+        {
+            if (waiting.Count == 0 || !WorldSpace.Ready)
+            {
+                return;
+            }
+            foreach (var pair in new List<KeyValuePair<string, (string source, string prefab, Vector3 shared, Quaternion rot, bool secure, float amount)>>(waiting))
+            {
+                var p = pair.Value;
+                if (!byId.ContainsKey(pair.Key))
+                {
+                    Place(pair.Key, p.source, p.prefab, p.shared, p.rot, p.secure, p.amount);
+                }
+            }
+            waiting.Clear();
+        }
+
+        private void Place(string id, string sourceItem, string prefabName, Vector3 shared, Quaternion rot, bool secure, float secureAmount)
+        {
+            Vector3 pos = WorldSpace.ToLocal(shared);
             GameObject prefab = FindPrefab(sourceItem, prefabName);
             if (prefab == null)
             {
@@ -332,6 +371,14 @@ namespace Belay.World
 
         private void ApplyHammer(string id, float amount)
         {
+            if (waiting.TryGetValue(id, out var w))
+            {
+                // Not placed here yet: place it with the hit already in.
+                bool securing = amount >= SecuringHit;
+                float total = w.amount + (securing ? amount - SecuringHit : amount);
+                waiting[id] = (w.source, w.prefab, w.shared, w.rot, w.secure || securing || total >= 1f, securing ? Mathf.Max(total, 1f) : total);
+                return;
+            }
             if (!byId.TryGetValue(id, out GameObject obj) || obj == null)
             {
                 return;
@@ -344,7 +391,18 @@ namespace Belay.World
             Applying = true;
             try
             {
-                handhold.HammerIn(amount);
+                bool securing = amount >= SecuringHit;
+                handhold.HammerIn(securing ? amount - SecuringHit : amount);
+                if (securing && !handhold.secure)
+                {
+                    handhold.secureAmount = Mathf.Max(handhold.secureAmount, 1f);
+                    handhold.SetSecure(true);
+                    UT_Highlight highlight = handhold.GetComponent<UT_Highlight>();
+                    if (highlight != null)
+                    {
+                        highlight.active = false;
+                    }
+                }
             }
             catch (System.Exception e)
             {
@@ -358,6 +416,10 @@ namespace Belay.World
 
         private void ApplyBreak(string id)
         {
+            if (waiting.Remove(id))
+            {
+                return; // broke before it was ever placed here
+            }
             if (!byId.TryGetValue(id, out GameObject obj))
             {
                 return;

@@ -83,7 +83,8 @@ namespace Belay.Players.Avatar
                 // Not on the graphics card yet (the level's still loading): look again shortly.
                 if (++gpuWaits == 40)
                 {
-                    Fail("its buffers never reached the graphics card");
+                    // Keep looking (a slow disk can take a while); just say so once.
+                    Plugin.Log.LogInfo("Radiation suit: its mesh isn't on the graphics card yet; still waiting");
                 }
                 return false;
             }

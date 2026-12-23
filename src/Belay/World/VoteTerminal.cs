@@ -73,6 +73,30 @@ namespace Belay.World
         }
 
         /// <summary>The level's own game terminal (never one of Belay's copies), or null.</summary>
+        // A terminal here, an earlier one covering this level, or one that can still be placed here.
+        internal static bool CanOffer(M_Level level)
+        {
+            if (level == null || HasFor(level) || (template != null && !noSpot.Contains(level)))
+            {
+                return true;
+            }
+            WorldLoader.BranchInfo branch = WorldLoader.instance != null ? WorldLoader.instance.GetBranchOfLevel(level) : null;
+            int at = branch?.levelTracker != null ? branch.levelTracker.FindIndex(l => l != null && l.GetLevel() == level) : -1;
+            if (at < 0)
+            {
+                return true;
+            }
+            for (int i = at; i >= 0 && i > at - ShortcutSync.TerminalLookAhead; i--)
+            {
+                M_Level l = branch.levelTracker[i]?.GetLevel();
+                if (l != null && (GameTerminalIn(l) != null || HasFor(l)))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         internal static OS_Computer_Interface GameTerminalIn(M_Level level)
         {
             // Asked every couple of seconds for every loaded level (here and by the biochambers), and most levels
@@ -361,6 +385,7 @@ namespace Belay.World
                 Plugin.Log.LogWarning($"No spot for a vote terminal in {level.name} ({(found ? bestHits + " things in the way" : "no floor")}); its shortcut can be voted on at an earlier terminal");
                 return;
             }
+            template.SetActive(false);
             GameObject copy = Instantiate(template, bestPos, bestRot, level.transform);
             copy.name = "Belay_VoteTerminal";
             Vector3 mid = bestPos + bestRot * ((templateMin + templateMax) * 0.5f);
@@ -374,6 +399,7 @@ namespace Belay.World
                 t.computerID = "";
                 t.desktopData = EmptyDisk();
             }
+            copy.SetActive(true); // after the ids are cleared, so its Awake doesn't register the original terminal
             placed[level] = marker;
             Plugin.Log.LogInfo($"Placed a vote terminal by the shortcut in {level.name} at {bestPos}" + (bestHits > 0 ? $" (touching {bestHits} things: no clear spot)" : ""));
         }

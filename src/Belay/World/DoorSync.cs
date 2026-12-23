@@ -197,9 +197,15 @@ namespace Belay.World
             {
                 // A lever, button or crank shut this door (an airlock). Every PC replays the control, so shut now;
                 // waiting for everyone would stop airlocks cycling.
-                countdowns.Remove(id);
-                passed.Remove(id);
+                Forget(id);
                 return true;
+            }
+            if (ZoneSync.Applying)
+            {
+                // A teammate's room sequence shut it, not this player walking through: hold it, but don't count
+                // this player as through.
+                Hold(id);
+                return false;
             }
             LocalPass(id);
             return false;
@@ -443,11 +449,30 @@ namespace Belay.World
             lastHost = host;
         }
 
+        /// <summary>The door opened again: who went through before doesn't count for its next shut.</summary>
+        private void Forget(string id)
+        {
+            countdowns.Remove(id);
+            passed.Remove(id);
+            sentPass.Remove(id);
+            lastHeldFor.Remove(id);
+        }
+
+        /// <summary>Holds a shutting door open until everyone is through, without counting anyone as through.</summary>
+        private void Hold(string id)
+        {
+            if (!countdowns.ContainsKey(id))
+            {
+                countdowns[id] = Waiting;
+                if (IsZone(id)) FindZone(id); else Find(id);
+            }
+        }
+
         internal void OnLocalOpen(UT_Door door)
         {
             string id = DoorId(door);
             // Someone reopened it (lever, button): cancel a pending shut.
-            countdowns.Remove(id);
+            Forget(id);
             NetSession.Instance.Send(PacketType.DoorOpen, w => w.Write(id));
         }
 
@@ -514,7 +539,7 @@ namespace Belay.World
 
         private void ApplyOpen(string id)
         {
-            countdowns.Remove(id);
+            Forget(id);
             UT_Door door = Find(id);
             if (door == null || LaserFields.IsField(door))
             {
@@ -798,15 +823,26 @@ namespace Belay.World
         }
 
         [HarmonyPrefix]
-        private static void Prefix(Component __instance, System.Reflection.MethodBase __originalMethod)
+        private static void Prefix(Component __instance, System.Reflection.MethodBase __originalMethod, object[] __args)
         {
             DoorSync.ControlDepth++;
             // Update and ResolveSnapping run every frame: only a real press counts for the timed window.
             string name = __originalMethod.Name;
-            if (name != nameof(CL_HoldButton.Update) && name != "ResolveSnapping")
+            if (name == nameof(CL_HoldButton.Update) || name == "ResolveSnapping")
             {
-                DoorSync.NoteControl(__instance);
+                return;
             }
+            if (__instance is UT_HandTrigger && !(__args != null && __args.Length > 0 && __args[0] is Collider other && IsHand(other)))
+            {
+                return; // something other than a hand (an item, a creature) brushed the panel
+            }
+            DoorSync.NoteControl(__instance);
+        }
+
+        private static bool IsHand(Collider other)
+        {
+            ObjectTagger tagger = other != null ? other.GetComponent<ObjectTagger>() : null;
+            return tagger != null && tagger.HasTag("PlayerHand");
         }
 
         [HarmonyFinalizer]

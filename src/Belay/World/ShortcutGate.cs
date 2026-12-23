@@ -57,6 +57,7 @@ namespace Belay.World
             refusedLogged.Clear();
             heldFissures.Clear();
             fissureTargets.Clear();
+            toRearm.Clear();
             nextTick = 0f;
         }
 
@@ -129,6 +130,12 @@ namespace Belay.World
                 firing[g] = list;
             }
             return list;
+        }
+
+        // With no terminal to vote at, a shortcut stays open to whoever finds it.
+        internal static bool Offered(UT_BranchGenerator g)
+        {
+            return ShortcutSync.IsDiverLoader(g) || VoteTerminal.CanOffer(LevelOf(g));
         }
 
         /// <summary>The team hasn't picked this shortcut: nobody has voted it through yet, or it was voted down.</summary>
@@ -228,7 +235,7 @@ namespace Belay.World
                         seen.Add(id);
                         if (IsVotable(g))
                         {
-                            if (Shut(id)) Ensure(id, g, sealOnly: false);
+                            if (Shut(id) && Offered(g)) Ensure(id, g, sealOnly: false);
                         }
                         else if (PartnerPicked(g) && !ShortcutSync.Opened.Contains(id))
                         {
@@ -240,13 +247,15 @@ namespace Belay.World
                 {
                     string id = pair.Key;
                     bool gone = pair.Value.Generator == null;
-                    bool picked = IsVotable(pair.Value.Generator) ? !Shut(id) : false;
+                    UT_BranchGenerator held = pair.Value.Generator;
+                    bool picked = IsVotable(held) && (!Shut(id) || (!ShortcutSync.VotedDown.Contains(id) && !Offered(held)));
                     if (picked || (gone && !seen.Contains(id)))
                     {
                         Release(id);
                     }
                 }
                 ReopenFissures();
+                Rearm();
                 gensByLevel.Keys.Where(l => l == null).ToList().ForEach(l => gensByLevel.Remove(l));
                 votable.Keys.Where(g => g == null).ToList().ForEach(g => { votable.Remove(g); firing.Remove(g); });
             }
@@ -310,7 +319,7 @@ namespace Belay.World
                     {
                         foreach (UT_Door d in root.GetComponentsInChildren<UT_Door>(true))
                         {
-                            if (RealDoor(d) && !hold.Doors.Contains(d)) hold.Doors.Add(d);
+                            if (RealDoor(d) && !hold.Doors.Contains(d) && !ShortcutDoors.AtExit(d, level)) hold.Doors.Add(d);
                         }
                     }
                     ShortcutDoors.Hold(hold.Doors, hold.Movers);
@@ -362,17 +371,43 @@ namespace Belay.World
             {
                 Plugin.Log.LogInfo("Kept a shortcut shut (the team hasn't voted for it): " + id);
             }
-            M_Level level = LevelOf(g);
-            foreach (Component c in FiringOf(g, level))
+            // Re-armed once picked; re-arming now would refire its trigger every frame.
+            if (g != null) toRearm.Add(g);
+        }
+
+        private static readonly HashSet<UT_BranchGenerator> toRearm = new HashSet<UT_BranchGenerator>();
+
+        private static void Rearm()
+        {
+            if (toRearm.Count == 0)
             {
-                try
+                return;
+            }
+            foreach (UT_BranchGenerator g in toRearm.ToList())
+            {
+                if (g == null)
                 {
-                    if (c is UT_TriggerZone zone) zone.Reset();
-                    else if (c is UT_EventController events) events.ResetAllEventCounters();
+                    toRearm.Remove(g);
+                    continue;
                 }
-                catch (System.Exception e)
+                string id = ButtonSync.ObjectId(g);
+                bool picked = IsVotable(g) ? !Shut(id) : !PartnerPicked(g);
+                if (!picked || ShortcutSync.VotedDown.Contains(id))
                 {
-                    Plugin.Log.LogWarning($"Couldn't re-arm {c.name}: {e.Message}");
+                    continue;
+                }
+                toRearm.Remove(g);
+                foreach (Component c in FiringOf(g, LevelOf(g)))
+                {
+                    try
+                    {
+                        if (c is UT_TriggerZone zone) zone.Reset();
+                        else if (c is UT_EventController events) events.ResetAllEventCounters();
+                    }
+                    catch (System.Exception e)
+                    {
+                        Plugin.Log.LogWarning($"Couldn't re-arm {c.name}: {e.Message}");
+                    }
                 }
             }
         }
@@ -392,9 +427,13 @@ namespace Belay.World
             Transform group = fissure.transform.parent != null ? fissure.transform.parent : fissure.transform;
             foreach (ENV_WarpFissure f in group.GetComponentsInChildren<ENV_WarpFissure>(true))
             {
+                if (f != fissure && Vector3.Distance(f.transform.position, fissure.transform.position) > 3f)
+                {
+                    continue; // another fissure in a shared folder, not a twin
+                }
                 foreach (UT_BranchGenerator g in TargetsOf(f))
                 {
-                    if (g != null && IsVotable(g) && Shut(ButtonSync.ObjectId(g)))
+                    if (g != null && IsVotable(g) && Shut(ButtonSync.ObjectId(g)) && (ShortcutSync.VotedDown.Contains(ButtonSync.ObjectId(g)) || Offered(g)))
                     {
                         return true;
                     }

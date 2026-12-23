@@ -72,6 +72,7 @@ namespace Belay
             gameObject.AddComponent<ItemSync>();
             gameObject.AddComponent<PlacedSync>();
             gameObject.AddComponent<PropSync>();
+            gameObject.AddComponent<CraneSync>();
             gameObject.AddComponent<EnemySync>();
             gameObject.AddComponent<EnemyMotion>();
             gameObject.AddComponent<TeethSync>();

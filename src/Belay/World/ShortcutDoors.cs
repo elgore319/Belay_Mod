@@ -26,10 +26,16 @@ namespace Belay.World
         private static readonly HashSet<UT_Door> locked = new HashSet<UT_Door>();
         private static readonly HashSet<Component> lockedMovers = new HashSet<Component>();
 
+        // Several holds can claim one door; the side locks (LockSide) never let go.
+        private static readonly Dictionary<Object, int> holdCount = new Dictionary<Object, int>();
+        private static readonly HashSet<Object> sideLocked = new HashSet<Object>();
+
         internal static void Clear()
         {
             locked.Clear();
             lockedMovers.Clear();
+            holdCount.Clear();
+            sideLocked.Clear();
         }
 
         internal static bool IsLocked(UT_Door door) => door != null && locked.Contains(door);
@@ -37,14 +43,31 @@ namespace Belay.World
         /// <summary>Holds these shut until Unhold (a shortcut the team hasn't voted for yet, see ShortcutGate).</summary>
         internal static void Hold(IEnumerable<UT_Door> doors, IEnumerable<Component> movers)
         {
-            foreach (UT_Door d in doors) if (d != null) locked.Add(d);
-            foreach (Component m in movers) if (m != null) lockedMovers.Add(m);
+            foreach (UT_Door d in doors) if (d != null && Claim(d)) locked.Add(d);
+            foreach (Component m in movers) if (m != null && Claim(m)) lockedMovers.Add(m);
+        }
+
+        private static bool Claim(Object o)
+        {
+            holdCount[o] = holdCount.TryGetValue(o, out int n) ? n + 1 : 1;
+            return true;
+        }
+
+        private static bool LetGo(Object o)
+        {
+            if (holdCount.TryGetValue(o, out int n) && n > 1)
+            {
+                holdCount[o] = n - 1;
+                return false;
+            }
+            holdCount.Remove(o);
+            return !sideLocked.Contains(o);
         }
 
         internal static void Unhold(IEnumerable<UT_Door> doors, IEnumerable<Component> movers)
         {
-            foreach (UT_Door d in doors) if (d != null) locked.Remove(d);
-            foreach (Component m in movers) if (m != null) lockedMovers.Remove(m);
+            foreach (UT_Door d in doors) if (d != null && LetGo(d)) locked.Remove(d);
+            foreach (Component m in movers) if (m != null && LetGo(m)) lockedMovers.Remove(m);
         }
 
         internal static bool IsLocked(Component mover) => mover != null && lockedMovers.Contains(mover);
@@ -71,7 +94,7 @@ namespace Belay.World
             {
                 bool open;
                 try { open = DoorIsOpen(d); } catch { continue; }
-                if (!open || !d.isActiveAndEnabled || SomeoneNear(d.transform.position))
+                if (!open || !d.isActiveAndEnabled || SomeoneNear(DoorPoint(d.transform)))
                 {
                     continue;
                 }
@@ -132,6 +155,13 @@ namespace Belay.World
             Transform t = g.transform;
             while (t.parent != null && t.parent != levelRoot)
             {
+                // Don't climb into a shared container ("Scripting", "Subregion Generators"): everything in the
+                // level's scripting would count as the shortcut's.
+                string up = t.parent.name.ToLowerInvariant();
+                if (up.Contains("scripting") || up.Contains("generators"))
+                {
+                    return t;
+                }
                 t = t.parent;
             }
             return t.parent == levelRoot ? t : g.transform;
@@ -148,6 +178,13 @@ namespace Belay.World
             public readonly List<Component> MainMovers = new List<Component>();
             public bool HasShortcutSide => ShortcutDoors.Count > 0 || ShortcutMovers.Count > 0;
             public bool HasMainSide => MainDoors.Count > 0 || MainMovers.Count > 0;
+        }
+
+        // A door at the level's exit is likely the main way on.
+        internal static bool AtExit(UT_Door d, M_Level level)
+        {
+            Transform exit = level != null ? level.GetLevelExit() : null;
+            return d != null && exit != null && Vector3.Distance(DoorPoint(d.transform), exit.position) < ExitRadius * 2f;
         }
 
         internal static Sides Analyze(UT_BranchGenerator g, M_Level level)
@@ -178,7 +215,9 @@ namespace Belay.World
             onShortcut.UnionWith(sides.ShortcutMovers);
             var rest = all.Where(d => !onShortcut.Contains(d)).ToList();
             // The main way on: elevator or lift doors first, else the doors at the level's exit.
-            sides.MainDoors.AddRange(rest.Where(d => NameHas(d.transform, levelRoot, "elevator", "lift")));
+            // Only those near the exit: an arrival elevator at the level's start isn't the way on.
+            sides.MainDoors.AddRange(rest.Where(d => NameHas(d.transform, levelRoot, "elevator", "lift")
+                && (exit == null || Vector3.Distance(DoorPoint(d.transform), exit.position) < ExitRadius * 2f)));
             if (sides.MainDoors.Count == 0 && exit != null)
             {
                 sides.MainDoors.AddRange(rest.Where(d => Vector3.Distance(d.transform.position, exit.position) < ExitRadius));
@@ -277,10 +316,12 @@ namespace Belay.World
             foreach (UT_Door d in doors)
             {
                 locked.Add(d);
+                sideLocked.Add(d);
             }
             foreach (Component m in movers)
             {
                 lockedMovers.Add(m);
+                sideLocked.Add(m);
             }
             Plugin.Log.LogInfo($"Locked the {(shortcutSide ? "shortcut" : "main path")} in {level.name}: doors [{string.Join(", ", doors.Select(d => d.name))}], movers [{string.Join(", ", movers.Select(m => m.GetType().Name + ":" + m.name))}]");
             return true;

@@ -44,6 +44,12 @@ namespace Belay.World
             return IsGatedRoom(level) && Inside(level, worldPos);
         }
 
+        /// <summary>This spot is inside this particular gated room.</summary>
+        internal static bool InRoom(M_Level level, Vector3 worldPos)
+        {
+            return level != null && WorldCatchUp.LevelAt(worldPos) == level && Inside(level, worldPos);
+        }
+
         private static bool Inside(M_Level level, Vector3 worldPos)
         {
             Vector3 local = level.transform.worldToLocalMatrix.MultiplyPoint(worldPos);

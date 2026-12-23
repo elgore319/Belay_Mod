@@ -90,6 +90,7 @@ namespace Belay.Net
         LevelClaim = 177,
         LevelGrant = 178,
         LeverSnap = 181,
+        CraneState = 196,
         // 118 was TeamPause (removed); keep the number unused.
     }
 

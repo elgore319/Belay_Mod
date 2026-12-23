@@ -36,7 +36,7 @@ namespace Belay.World
             {
                 return true;
             }
-            if (!ShouldWait(level, car, out List<string> missing))
+            if (!ShouldWait(level, car, out List<string> missing, out _))
             {
                 held.Remove(mover);
                 return true;
@@ -50,19 +50,21 @@ namespace Belay.World
         }
 
         /// <summary>True when someone is aboard but not every living player is.</summary>
-        private static bool ShouldWait(M_Level level, Transform car, out List<string> missing)
+        private static bool ShouldWait(M_Level level, Transform car, out List<string> missing, out bool anyoneAboard)
         {
             Bounds bounds;
+            anyoneAboard = false;
             if (!CarBounds(car, out bounds))
             {
                 missing = new List<string>();
+                anyoneAboard = true; // can't tell who's aboard: don't keep it held on that
                 return false;
             }
             System.Func<Vector3, bool> aboard = p => bounds.Contains(p);
             ENT_Player me = ENT_Player.playerObject;
             bool meAlive = me != null && !me.dead;
             bool meAboard = meAlive && aboard(me.transform.position);
-            bool anyoneAboard = meAboard;
+            anyoneAboard = meAboard;
             foreach (RemotePlayer remote in PlayerSync.Instance.Remotes.Values)
             {
                 if (remote != null && !remote.Latest.Dead && remote.Present && aboard(remote.LocalPosition))
@@ -114,9 +116,15 @@ namespace Belay.World
             {
                 return;
             }
-            if (Instance == null || NetSession.Instance == null || !NetSession.Instance.InLobby || !WorldSpace.Ready)
+            if (Instance == null || NetSession.Instance == null || !WorldSpace.Ready)
             {
                 held.Clear();
+                return;
+            }
+            if (!NetSession.Instance.InLobby)
+            {
+                // Out of the lobby (the host closed it, or we left): nobody to wait for, so a held elevator goes.
+                ReleaseAll();
                 return;
             }
             foreach (var pair in new List<KeyValuePair<Component, System.Action>>(held))
@@ -127,9 +135,14 @@ namespace Belay.World
                     continue;
                 }
                 Transform car = CarOf(pair.Key);
-                if (car != null && ShouldWait(pair.Key.GetComponentInParent<M_Level>(), car, out List<string> missing))
+                bool anyoneAboard = false;
+                if (car != null && ShouldWait(pair.Key.GetComponentInParent<M_Level>(), car, out List<string> missing, out anyoneAboard))
                 {
-                            continue;
+                    continue;
+                }
+                if (car != null && !anyoneAboard)
+                {
+                    continue; // everyone stepped off: it waits for the team to board rather than leaving empty
                 }
                 held.Remove(pair.Key);
                 Plugin.Log.LogInfo("Everyone's aboard, elevator going: " + ButtonSync.ObjectId(pair.Key));
@@ -143,6 +156,26 @@ namespace Belay.World
                     Releasing = false;
                 }
             }
+        }
+
+        private void ReleaseAll()
+        {
+            var starts = new List<KeyValuePair<Component, System.Action>>(held);
+            held.Clear();
+            foreach (var pair in starts)
+            {
+                if (pair.Key == null) continue;
+                Releasing = true;
+                try { pair.Value(); }
+                catch (System.Exception e) { Plugin.Log.LogWarning("Couldn't start a held elevator: " + e.Message); }
+                finally { Releasing = false; }
+            }
+        }
+
+        /// <summary>The game stopped this mover itself: a start held from before mustn't run later.</summary>
+        internal void Forget(Component mover)
+        {
+            held.Remove(mover);
         }
 
         internal static Transform CarOf(Component mover)
@@ -171,6 +204,10 @@ namespace Belay.World
         [HarmonyPrefix]
         private static bool PlatformSpeed(UT_Platform __instance, float m, float ___moveSpeed)
         {
+            if (ElevatorHold.Live && Mathf.Approximately(m, 0f))
+            {
+                ElevatorHold.Instance.Forget(__instance);
+            }
             if (!ElevatorHold.Live || Mathf.Approximately(m, 0f) || !Mathf.Approximately(___moveSpeed, 0f))
             {
                 return true;

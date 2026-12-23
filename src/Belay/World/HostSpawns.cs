@@ -37,6 +37,7 @@ namespace Belay.World
         /// </summary>
         private readonly HashSet<string> delegatedAreas = new HashSet<string>();
         private readonly HashSet<string> areaRequested = new HashSet<string>();
+        private SteamId areasHost;
         private static readonly Dictionary<Component, string> idCache = new Dictionary<Component, string>();
         private int runId;
 
@@ -89,6 +90,15 @@ namespace Belay.World
                 areaRequested.Clear();
                 idCache.Clear();
             }
+            if (areasHost.Value != 0 && areasHost != net.HostId)
+            {
+                // Handed-off wave zones and egg sacs meant "given away" on the old host and "given to me" on the
+                // clients. With a new host that flips: start over, so the new host runs them all (no zone run
+                // by nobody, none run twice), and anyone can ask again.
+                delegatedAreas.Clear();
+                areaRequested.Clear();
+            }
+            areasHost = net.HostId;
             if (Time.unscaledTime >= nextPendingCheck && (spawnerFired.Count > 0 || waveSpawns.Count > 0 || sacsBurst.Count > 0))
             {
                 nextPendingCheck = Time.unscaledTime + 1f;
@@ -181,7 +191,12 @@ namespace Belay.World
             foreach (string id in new List<string>(spawnerFired.Keys))
             {
                 spawners.TryGetValue(id, out UT_TriggerSpawner s);
-                if (s != null)
+                if (s != null && !s.gameObject.activeSelf)
+                {
+                    spawnerFired.Remove(id); // it already went off and switched itself off: don't spawn twice
+                    continue;
+                }
+                if (s != null && s.gameObject.activeInHierarchy)
                 {
                     bool pass = spawnerFired[id];
                     spawnerFired.Remove(id);
@@ -241,6 +256,15 @@ namespace Belay.World
                 return false;
             }
             string id = ButtonSync.ObjectId(s);
+            if (spawnerFired.TryGetValue(id, out bool firedBefore))
+            {
+                // Already rolled before this PC took over as host (the old host left): run that roll, don't
+                // roll it a second time.
+                spawnerFired.Remove(id);
+                hostFired.Add(id);
+                RunSpawner(s, firedBefore);
+                return false;
+            }
             if (!hostFired.Add(id))
             {
                 return false; // a teammate already ran this one
@@ -276,7 +300,8 @@ namespace Belay.World
             {
                 return;
             }
-            if (FindById<UT_TriggerSpawner>(id) != null)
+            UT_TriggerSpawner mine = FindById<UT_TriggerSpawner>(id);
+            if (mine != null && mine.gameObject.activeInHierarchy)
             {
                 return; // we have it: it goes off here as soon as they're close enough
             }

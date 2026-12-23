@@ -35,7 +35,7 @@ namespace Belay.World
         /// <summary>This PC's own votes, shown on the vote terminal and changeable until the vote ends.</summary>
         private static readonly Dictionary<string, bool> myVotes = new Dictionary<string, bool>();
 
-        private const int TerminalLookAhead = 12;
+        internal const int TerminalLookAhead = 12;
 
         internal enum Outcome : byte { Normal = 0, Open = 1, Approved = 2, NoVotes = 3 }
 
@@ -146,7 +146,8 @@ namespace Belay.World
 
         internal static bool IsDecided(string id, out bool shortcut)
         {
-            shortcut = Approved.Contains(id);
+            // Approved, or opened by the team (not voted down) both mean the team takes the shortcut.
+            shortcut = Approved.Contains(id) || Opened.Contains(id) && !VotedDown.Contains(id);
             return shortcut || Opened.Contains(id);
         }
 
@@ -436,10 +437,6 @@ namespace Belay.World
 
         private void HostSend(string id, Outcome outcome, string starter)
         {
-            if (outcome != Outcome.NoVotes)
-            {
-                decided.Add((id, outcome, starter));
-            }
             NetSession.Instance.Send(PacketType.ShortcutResult, w =>
             {
                 w.Write(id);
@@ -585,6 +582,11 @@ namespace Belay.World
             {
                 return;
             }
+            // Every PC keeps the list, so whoever is host later can tell teammates who join.
+            if (!decided.Exists(d => d.id == id && d.outcome == outcome))
+            {
+                decided.Add((id, outcome, starter));
+            }
             myVotes.Remove(id);
             ShortcutGate.Soon();
             if (outcome == Outcome.Approved)
@@ -632,6 +634,15 @@ namespace Belay.World
                 }
                 kept[id] = g;
                 generatorCache[id] = g;
+                DiverLink.Pin(g, id);
+                if (g.startTransform != null && !g.startTransform.IsChildOf(g.transform))
+                {
+                    // Where the branch is built from goes with the diver otherwise: keep a copy of the spot.
+                    var spot = new GameObject("Belay_DiverBranchStart").transform;
+                    spot.SetPositionAndRotation(g.startTransform.position, g.startTransform.rotation);
+                    spot.SetParent(g.transform, true);
+                    g.startTransform = spot;
+                }
                 g.transform.SetParent(null, true);
                 g.gameObject.SetActive(false);
                 Plugin.Log.LogInfo("Kept the Hadal diver's shortcut loader after the diver left: " + id);
@@ -778,6 +789,10 @@ namespace Belay.World
                 {
                     continue;
                 }
+                if (IsDiverLoader(g) && Riding(player))
+                {
+                    continue; // the ride itself passes the levels above; it isn't the normal path
+                }
                 WorldLoader.BranchInfo branch = WorldLoader.instance.GetBranchOfLevel(from);
                 if (branch == null || branch.levelTracker == null || here.branch != branch)
                 {
@@ -853,6 +868,22 @@ namespace Belay.World
                 }
             }
             return found;
+        }
+
+        /// <summary>
+        /// A fresh map has none of the locks the team's votes put on the old one: lock voted-down shortcuts and
+        /// approved shortcuts' normal paths again as their levels load.
+        /// </summary>
+        private static void ReLockDecided()
+        {
+            foreach (string id in VotedDown)
+            {
+                lockLater[id] = true;
+            }
+            foreach (string id in Approved)
+            {
+                lockLater[id] = false;
+            }
         }
 
         /// <summary>Opened branches this PC has actually built.</summary>
@@ -980,6 +1011,7 @@ namespace Belay.World
                 if (!g.gameObject.activeInHierarchy && IsDiverLoader(g))
                 {
                     // Switched off by its diver: Generate's branch switch runs as a coroutine, which needs it on.
+                    DiverLink.Pin(g, id);
                     g.transform.SetParent(null, true);
                     g.gameObject.SetActive(true);
                 }
@@ -1009,7 +1041,7 @@ namespace Belay.World
             notLoadedYet[id] = starter;
         }
 
-        private static bool IsDiver(UT_BranchGenerator g) => IsDiverLoader(g);
+        internal static bool IsDiver(UT_BranchGenerator g) => IsDiverLoader(g);
 
         /// <summary>The Hadal diver's shortcut loader, on the diver or kept after it left.</summary>
         internal static bool IsDiverLoader(UT_BranchGenerator g)
@@ -1034,15 +1066,31 @@ namespace Belay.World
         private System.Collections.IEnumerator PullAlong(string id, string starter)
         {
             float start = Time.unscaledTime;
+            int run = NetSession.Instance.CurrentRun.RunId;
             yield return new WaitForSecondsRealtime(4f);
+            bool stillRiding = false;
             while (!BuiltHere.Contains(id) && Time.unscaledTime - start < RideGrace)
             {
                 ENT_Player p = ENT_Player.playerObject;
-                if (p != null && !p.dead && !Riding(p))
+                stillRiding = p != null && !p.dead && Riding(p);
+                if (p != null && !p.dead && !stillRiding)
                 {
                     break; // not on a diver: nothing will bring them there
                 }
                 yield return new WaitForSecondsRealtime(1f);
+            }
+            if (!NetSession.InLobbyRun || NetSession.Instance.CurrentRun.RunId != run)
+            {
+                pulling.Remove(id);
+                yield break; // a new run started meanwhile: this ride belongs to the old one
+            }
+            if (!BuiltHere.Contains(id) && stillRiding)
+            {
+                // Still on their own ride after the grace: their own exit builds it. Pulling them out now would
+                // skip the portal at the top (the world stayed hidden).
+                pulling.Remove(id);
+                Plugin.Log.LogWarning("Long Hadal diver ride; leaving the branch to this PC's own exit: " + id);
+                yield break;
             }
             if (!BuiltHere.Contains(id))
             {
@@ -1056,6 +1104,7 @@ namespace Belay.World
                 if (!g.gameObject.activeInHierarchy)
                 {
                     // The diver switched its branch loader off when nobody boarded here ('noboard').
+                    DiverLink.Pin(g, id);
                     g.transform.SetParent(null, true);
                     g.gameObject.SetActive(true);
                 }
@@ -1077,6 +1126,10 @@ namespace Belay.World
             if (player == null || player.dead || branch == null || branch.levelTracker == null || branch.levelTracker.Count == 0)
             {
                 yield break;
+            }
+            if (Riding(player))
+            {
+                yield break; // their own diver built it and is still taking them up: the portal brings them in
             }
             WorldLoader.LevelInfo here = WorldLoader.GetClosestLevelToPosition(player.transform.position);
             if (here != null && here.branch == branch)
@@ -1123,6 +1176,9 @@ namespace Belay.World
         {
             if (BuiltHere.Count == 0)
             {
+                ReLockDecided();
+                normalBlocked.Clear();
+                generatorCache.Clear();
                 return;
             }
             foreach (string id in BuiltHere)
@@ -1134,6 +1190,7 @@ namespace Belay.World
             }
             Plugin.Log.LogInfo($"New map here: rebuilding {BuiltHere.Count} branch(es) the team opened when they load");
             BuiltHere.Clear();
+            ReLockDecided();
             normalBlocked.Clear();
             generatorCache.Clear();
         }
@@ -1204,6 +1261,13 @@ namespace Belay.World
                 showVote = false;
                 voteId = null;
                 queue.Clear();
+                if (runId != int.MinValue)
+                {
+                    // Left mid-run: nothing stays held for a vote that won't come.
+                    runId = int.MinValue;
+                    ShortcutGate.Clear();
+                    ShortcutDoors.Clear();
+                }
                 return;
             }
             if (runId != net.CurrentRun.RunId)
@@ -1230,6 +1294,16 @@ namespace Belay.World
                 earlyVotes.Clear();
                 showVote = false;
                 voteId = null;
+            }
+            if (!net.IsHost && (voteId != null || queue.Count > 0 || earlyVotes.Count > 0))
+            {
+                // No longer host: the new host runs the votes. Leftovers here would be replayed with old counts
+                // if this PC became host again.
+                voteId = null;
+                queue.Clear();
+                earlyVotes.Clear();
+                yes.Clear();
+                no.Clear();
             }
             if (net.IsHost && lastHost.Value != 0 && lastHost != net.HostId)
             {
@@ -1338,7 +1412,7 @@ namespace Belay.World
                 return false;
             }
             bool picked = ShortcutGate.IsVotable(__instance)
-                ? ShortcutSync.Approved.Contains(id)
+                ? ShortcutSync.Approved.Contains(id) || !ShortcutGate.Offered(__instance)
                 : !ShortcutGate.PartnerPicked(__instance);
             if (!picked)
             {

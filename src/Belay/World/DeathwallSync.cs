@@ -210,7 +210,8 @@ namespace Belay.World
             }
             List<string> missing = InterludeGate.Missing(level);
             ENT_Player me = ENT_Player.playerObject;
-            bool meThere = me == null || me.dead || InterludeGate.InGatedRoom(me.transform.position);
+            // This room, not any gated room (the last break room counts as gated too).
+            bool meThere = me == null || me.dead || InterludeGate.InRoom(level, me.transform.position);
             if (missing.Count == 0 && meThere)
             {
                 Released.Add(id);

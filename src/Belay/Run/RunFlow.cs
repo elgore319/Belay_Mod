@@ -20,6 +20,8 @@ namespace Belay.Run
         /// walk a deep run one level per step (45 s only covered about 30 levels).
         /// </summary>
         private const float CatchUpWindow = 180f;
+        /// <summary>A player this far (meters) from where they spawned has been playing: not judged as a late join.</summary>
+        private const float PlayedOn = 15f;
         /// <summary>A player spawning more than this far (meters) below the highest living teammate joined late.</summary>
         private const float LateJoinHeight = 20f;
 
@@ -35,6 +37,14 @@ namespace Belay.Run
         private int pendingRunId;
         private bool wasInGame;
         private float spawnTime;
+        /// <summary>When this PC was last seen joining the lobby, and whether the run it follows started after that.</summary>
+        private float inLobbySince = -1f;
+        private bool pendingFresh, followedFresh;
+        private int seenRunId;
+        private float runAppearedAt;
+        /// <summary>Where this player's run started on this PC (shared space).</summary>
+        private Vector3 spawnShared;
+        private bool spawnKnown;
         private bool catchingUp;
 
         /// <summary>This player just spawned into a run and it isn't known yet whether they joined late.</summary>
@@ -88,21 +98,35 @@ namespace Belay.Run
                 LocalRunId = 0;
                 pendingRunId = 0;
                 catchingUp = false;
+                inLobbySince = -1f;
+                // Run ids start over in every lobby: the next lobby's run 1 isn't this one.
+                seenRunId = 0;
+                pendingFresh = false;
+                followedFresh = false;
                 return;
+            }
+            if (inLobbySince < 0f)
+            {
+                inLobbySince = Time.unscaledTime;
             }
 
             // Follow once the host is actually in the run (sending states), so a stale run left in
             // lobby data after the host went back to the menu doesn't pull anyone in alone.
             if (pendingRunId != 0 && !net.IsHost && HostIsPlaying(net))
             {
-                FollowRun(net.CurrentRun);
-                pendingRunId = 0;
+                if (FollowRun(net.CurrentRun))
+                {
+                    pendingRunId = 0;
+                    // Only straight after the run started: coming back into it later is a late join.
+                    followedFresh = pendingFresh && Time.unscaledTime - runAppearedAt < 60f;
+                }
             }
 
             bool inGame = WorldSpace.Ready;
             if (inGame && !wasInGame)
             {
                 spawnTime = Time.unscaledTime;
+                spawnKnown = false;
                 catchingUp = !net.IsHost;
                 sizeLogged = false;
             }
@@ -168,14 +192,23 @@ namespace Belay.Run
             {
                 // Defer to Update: this fires inside a Steam callback.
                 pendingRunId = run.RunId;
+                // A run that starts while we're already sitting in the lobby is one we start with the team, not
+                // one we join late (a slow load there shouldn't put us in spectator).
+                if (run.RunId != seenRunId)
+                {
+                    seenRunId = run.RunId;
+                    runAppearedAt = Time.unscaledTime;
+                    pendingFresh = inLobbySince >= 0f && Time.unscaledTime - inLobbySince > 5f;
+                }
             }
         }
 
-        private void FollowRun(RunInfo run)
+        /// <summary>Loads into the host's run. False to try again next frame (the game isn't ready yet).</summary>
+        private bool FollowRun(RunInfo run)
         {
             if (!run.IsValid)
             {
-                return;
+                return true;
             }
             M_Gamemode mode;
             try
@@ -186,14 +219,14 @@ namespace Belay.Run
             {
                 // The game's asset databases aren't loaded yet (a teammate who just started the game and joined
                 // straight into a run): try again next frame instead of throwing every frame.
-                return;
+                return false;
             }
             if (mode == null)
             {
                 ShowNotice("Can't follow the host: gamemode '" + run.Gamemode + "' not found", 8f);
                 Plugin.Log.LogWarning("Gamemode not found: " + run.Gamemode);
                 LocalRunId = run.RunId;
-                return;
+                return true;
             }
 
             ApplySettings(mode, run.Settings);
@@ -208,6 +241,7 @@ namespace Belay.Run
             LocalRunId = run.RunId;
             Plugin.Log.LogInfo($"Following host into run {run.RunId}: {run.Gamemode} seed {run.Seed}");
             SceneManager.LoadScene(mode.gamemodeScene);
+            return true;
         }
 
         /// <summary>Match the host's gamemode options (hard mode etc.), which the game keeps in the save file.</summary>
@@ -250,6 +284,11 @@ namespace Belay.Run
             {
                 return;
             }
+            if (!spawnKnown)
+            {
+                spawnShared = WorldSpace.ToShared(player.transform.position);
+                spawnKnown = true;
+            }
 
             // Anyone alive on the main climb tells us where the run is. Wait for their state to arrive.
             RemotePlayer ahead = null;
@@ -270,10 +309,16 @@ namespace Belay.Run
                 return;
             }
             catchingUp = false;
+            if ((WorldSpace.ToShared(player.transform.position) - spawnShared).sqrMagnitude > PlayedOn * PlayedOn)
+            {
+                // Nobody was heard for a while after this player spawned, and they've climbed on since: where
+                // they are now is their own doing, not a late join. No teleport, no spectating.
+                return;
+            }
 
             Vector3 theirs = ahead.LocalPosition;
             float above = theirs.y - player.transform.position.y;
-            if (above > LateJoinHeight || Vector3.Distance(theirs, player.transform.position) > CatchUpDistance)
+            if (!followedFresh && (above > LateJoinHeight || Vector3.Distance(theirs, player.transform.position) > CatchUpDistance))
             {
                 Plugin.Log.LogInfo($"Joined mid-run ({above:F0} m below {ahead.DisplayName}); spectating until revived");
                 player.Kill(Revive.ReviveSystem.LateJoinDeath);

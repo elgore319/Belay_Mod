@@ -33,7 +33,7 @@ namespace Belay.World
             NetSession.Instance.On(PacketType.HoldInteract, (origin, r) => ApplyHold(r.ReadString(), (HoldKind)r.ReadByte()));
             NetSession.Instance.On(PacketType.LeverAngle, (origin, r) => ApplyLever(r.ReadString(), r.ReadSingle()));
             NetSession.Instance.On(PacketType.HandTouch, (origin, r) => ApplyHandTouch(r.ReadString()));
-            NetSession.Instance.On(PacketType.LeverSnap, (origin, r) => ApplyLeverSnap(r.ReadString(), r.ReadInt32()));
+            NetSession.Instance.On(PacketType.LeverSnap, (origin, r) => ApplyLeverSnap(r.ReadString(), r.ReadInt32(), true));
         }
 
         internal static bool Live => Instance != null && NetSession.InLobbyRun && !ButtonSync.Applying;
@@ -102,6 +102,7 @@ namespace Belay.World
                 return;
             }
             Plugin.Log.LogInfo($"Lever snap {index}: {id}");
+            waitingSnaps.Remove(id); // our pull is newer than a teammate's that was waiting
             NetSession.Instance.Send(PacketType.LeverSnap, w =>
             {
                 w.Write(id);
@@ -109,18 +110,91 @@ namespace Belay.World
             });
         }
 
-        private void ApplyLeverSnap(string id, int index)
+        // Teammates' lever pulls that couldn't land yet (lever not loaded or switched off, map building, in this
+        // player's hand): tried again for a while, so the lever's event still runs here.
+        private readonly Dictionary<string, (int index, float until)> waitingSnaps = new Dictionary<string, (int, float)>();
+        private float nextSnapRetry;
+        private int snapsRun;
+        private const float SnapWait = 120f;
+
+        private void RetrySnaps()
         {
-            CL_HoldLever lever = IdLookup.Find<CL_HoldLever>(id, FindObjectsInactive.Include);
-            if (lever == null || lever.snapPoints == null || index < 0 || index >= lever.snapPoints.Length)
+            if (waitingSnaps.Count == 0 || Time.unscaledTime < nextSnapRetry)
             {
-                Plugin.Log.LogInfo($"Teammate pulled a lever that isn't loaded here ({index}): {id}");
+                return;
+            }
+            nextSnapRetry = Time.unscaledTime + 1f;
+            int run = NetSession.Instance != null && NetSession.Instance.InLobby ? NetSession.Instance.CurrentRun.RunId : 0;
+            if (run != snapsRun)
+            {
+                snapsRun = run;
+                waitingSnaps.Clear(); // the last run's pulls don't belong to this one
+                return;
+            }
+            if (!Live || LoadGuard.Busy)
+            {
+                return;
+            }
+            foreach (var pair in new List<KeyValuePair<string, (int index, float until)>>(waitingSnaps))
+            {
+                waitingSnaps.Remove(pair.Key);
+                if (Time.unscaledTime < pair.Value.until)
+                {
+                    ApplyLeverSnap(pair.Key, pair.Value.index, false, pair.Value.until);
+                }
+            }
+        }
+
+        private void WaitSnap(string id, int index, float until)
+        {
+            if (waitingSnaps.Count == 0 && NetSession.Instance != null && NetSession.Instance.InLobby)
+            {
+                snapsRun = NetSession.Instance.CurrentRun.RunId;
+            }
+            waitingSnaps[id] = (index, until > 0f ? until : Time.unscaledTime + SnapWait);
+        }
+
+        private static bool InHand(CL_HoldLever lever)
+        {
+            return Traverse.Create(lever).Field("hands").GetValue<System.Collections.IList>()?.Count > 0;
+        }
+
+        private void ApplyLeverSnap(string id, int index, bool fresh, float until = 0f)
+        {
+            if (LoadGuard.Busy)
+            {
+                // Running the lever's event while the map builds can hang the load.
+                WaitSnap(id, index, until);
+                return;
+            }
+            CL_HoldLever lever = IdLookup.Find<CL_HoldLever>(id, FindObjectsInactive.Include);
+            if (lever == null || lever.snapPoints == null || index < 0 || index >= lever.snapPoints.Length || !lever.gameObject.activeInHierarchy)
+            {
+                if (fresh)
+                {
+                    Plugin.Log.LogInfo($"Teammate pulled a lever that isn't loaded here ({index}): {id}");
+                }
+                if (lever == null || lever.snapPoints == null || index >= 0 && index < lever.snapPoints.Length)
+                {
+                    WaitSnap(id, index, until);
+                }
                 return;
             }
             CL_HoldLever.SnapPoint snap = lever.snapPoints[index];
             if (snap.isActive)
             {
                 return; // already there
+            }
+            if (heldLevers.Contains(lever) || InHand(lever))
+            {
+                // This player has it in hand: their own pull decides, as with streamed angles. Try again after.
+                WaitSnap(id, index, until);
+                return;
+            }
+            if (lever.locked)
+            {
+                Plugin.Log.LogInfo($"Teammate pulled a lever that's jammed here ({index}): {id}");
+                return;
             }
             ApplyingSnap = true;
             ButtonSync.Applying = true;
@@ -132,6 +206,10 @@ namespace Belay.World
                     {
                         other.isActive = false;
                         if (other.inactiveMaterial != null) other.SetMaterial(other.inactiveMaterial);
+                        // Leaving that position runs its exit event here too, as it did for the puller.
+                        AudioManager.PlaySound(other.exitSound, lever.transform.position);
+                        CL_HoldLever.SnapPoint left = other;
+                        ButtonSync.RunShared(() => left.onExited?.Invoke(), left.onExited);
                     }
                 }
                 snap.isActive = true;
@@ -147,6 +225,8 @@ namespace Belay.World
             }
             catch (System.Exception e)
             {
+                // Not left marked as there, or every later pull of it would be skipped as "already there".
+                snap.isActive = false;
                 Plugin.Log.LogWarning($"Teammate's lever pull failed here ({id}, {index}): {e.Message}");
             }
             finally
@@ -174,6 +254,7 @@ namespace Belay.World
 
         private void Update()
         {
+            RetrySnaps();
             if (heldLevers.Count == 0 || Time.unscaledTime < nextLeverSend)
             {
                 return;
