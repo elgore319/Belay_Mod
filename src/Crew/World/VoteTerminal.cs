@@ -519,13 +519,18 @@ namespace Crew.World
             {
                 // Beside the terminal is cramped: try the wall across the room, facing back at it
                 Quaternion turn = Quaternion.AngleAxis(180f, Vector3.up);
-                Vector3 from = new Vector3(bounds.center.x, baseFloor + 1f, bounds.center.z);
-                if (Physics.Raycast(from, -back, out RaycastHit across, 25f, ~0, QueryTriggerInteraction.Ignore) && across.distance > 4f
-                    && Vector3.Dot(across.normal, back) > 0.8f && across.collider.bounds.size.y > 2.5f)
+                Vector3? farSeat = seatOff != null ? turn * seatOff.Value : (Vector3?)null;
+                int walls = 0;
+                foreach (float lane in new[] { 0f, 2f, -2f, 4f, -4f })
                 {
-                    Vector3 farCenter = new Vector3(across.point.x, bounds.center.y, across.point.z) + back * wallGap;
-                    Vector3? farSeat = seatOff != null ? turn * seatOff.Value : (Vector3?)null;
-                    foreach (float k in new[] { 0f, 1f, -1f, 2f, -2f, 3f, -3f })
+                    Vector3 from = new Vector3(bounds.center.x, baseFloor + 1.2f, bounds.center.z) + right * lane;
+                    if (!FarWall(from, -back, back, out Vector3 hit))
+                    {
+                        continue;
+                    }
+                    walls++;
+                    Vector3 farCenter = new Vector3(hit.x, bounds.center.y, hit.z) + back * wallGap;
+                    foreach (float k in new[] { 0f, 0.5f, -0.5f, 1f, -1f })
                     {
                         Vector3 shift = farCenter - bounds.center - right * (width + 0.25f) * k;
                         int score = Score(level, bounds, shift, own, farSeat, -back, -right, width, hadWall, wallGap, baseFloor, out float lift, out string why);
@@ -537,12 +542,11 @@ namespace Crew.World
                             bestScore = score;
                             bestWhy = why;
                         }
-                        if (score == 0)
-                        {
-                            break;
-                        }
+                        if (bestScore == 0) break;
                     }
+                    if (bestScore == 0) break;
                 }
+                Plugin.Log.LogInfo($"Vote terminal in {level.name}: beside the terminal is cramped, tried {walls} spots on the wall across the room");
             }
             GameObject copy = Instantiate(root.gameObject, best.Position, best.Rotation, root.parent);
             copy.name = "Crew_VoteTerminal";
@@ -664,6 +668,23 @@ namespace Crew.World
             }
             why = string.Join(", ", reasons);
             return score;
+        }
+
+        // The first wall along dir, skipping small things standing in the room
+        private static bool FarWall(Vector3 from, Vector3 dir, Vector3 facing, out Vector3 point)
+        {
+            point = Vector3.zero;
+            RaycastHit[] hits = Physics.RaycastAll(from, dir, 25f, ~0, QueryTriggerInteraction.Ignore);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (RaycastHit h in hits)
+            {
+                if (h.collider == null || h.collider.attachedRigidbody != null || !PlaceCheck.Blocks(h.collider)) continue;
+                if (h.collider.bounds.size.y < 2.5f || Vector3.Dot(h.normal, facing) < 0.8f) continue;
+                if (h.distance < 4f) return false;
+                point = h.point;
+                return true;
+            }
+            return false;
         }
 
         private static float? FloorY(Vector3 foot, out bool level)
