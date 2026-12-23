@@ -30,12 +30,31 @@ namespace Crew.Dev
 
         internal bool Touring => tour != null;
 
-        private bool levelsLaunched;
+        private static List<string> levelQueue;
+        private static bool levelLoading;
+        private float levelArrived = -1f;
 
-        // A "levels: a b c" line in the flag file loads just those levels (level tester) from the menu while hosting
-        private void LaunchLevelList()
+        // "levels: a b c" in the flag file: load each level alone (level tester) while hosting and photograph it
+        private void RunLevelQueue()
         {
-            if (levelsLaunched || CL_GameManager.IsInGame())
+            if (levelQueue == null)
+            {
+                levelQueue = new List<string>();
+                string flag = Path.Combine(BepInEx.Paths.ConfigPath, "Crew.phototour");
+                if (File.Exists(flag))
+                {
+                    foreach (string line in File.ReadAllLines(flag))
+                    {
+                        string t = line.Trim();
+                        if (t.StartsWith("levels:"))
+                        {
+                            levelQueue.AddRange(t.Substring(7).Split(new[] { ' ', ',' }, System.StringSplitOptions.RemoveEmptyEntries));
+                        }
+                    }
+                }
+                autoLevels = levelQueue.Count > 0;
+            }
+            if (!autoLevels)
             {
                 return;
             }
@@ -44,42 +63,72 @@ namespace Crew.Dev
             {
                 return;
             }
-            string flag = Path.Combine(BepInEx.Paths.ConfigPath, "Crew.phototour");
-            if (!File.Exists(flag))
+            bool inGame = CL_GameManager.IsInGame() && ENT_Player.playerObject != null;
+            if (!inGame)
             {
-                return;
-            }
-            var names = new List<string>();
-            foreach (string line in File.ReadAllLines(flag))
-            {
-                string t = line.Trim();
-                if (t.StartsWith("levels:"))
+                levelArrived = -1f;
+                if (!levelLoading && levelQueue.Count > 0)
                 {
-                    names.AddRange(t.Substring(7).Split(new[] { ' ', ',' }, System.StringSplitOptions.RemoveEmptyEntries));
+                    LoadNextLevel();
                 }
-            }
-            levelsLaunched = true;
-            if (names.Count == 0)
-            {
                 return;
             }
-            M_Gamemode tester = CL_AssetManager.GetGamemodeAsset("GM_Level_Tester");
-            if (tester == null)
+            levelLoading = false;
+            if (levelArrived < 0f)
             {
-                Plugin.Log.LogWarning("[Dev] Photo tour: no level tester gamemode");
+                levelArrived = Time.unscaledTime;
+                ENT_Player.playerObject.SetGodMode(true);
+            }
+            if (tour == null && Time.unscaledTime - levelArrived > 7f)
+            {
+                tour = StartCoroutine(ShootThenNext());
+            }
+        }
+
+        private bool autoLevels;
+
+        private IEnumerator ShootThenNext()
+        {
+            yield return ShootAll(false);
+            Finish(levelQueue.Count > 0 ? "Level done, " + levelQueue.Count + " to go" : "Level tour finished");
+            tour = null;
+            if (levelQueue.Count > 0)
+            {
+                LoadNextLevel();
+            }
+            else
+            {
+                autoLevels = false;
+            }
+        }
+
+        private void LoadNextLevel()
+        {
+            string name = levelQueue[0];
+            levelQueue.RemoveAt(0);
+            M_Gamemode tester = CL_AssetManager.GetGamemodeAsset("GM_Level_Tester");
+            if (tester == null || CL_AssetManager.GetLevelAsset(name) == null)
+            {
+                Plugin.Log.LogWarning("[Dev] Photo tour: can't load " + name);
                 return;
             }
             var args = HarmonyLib.Traverse.Create(typeof(CL_GameManager)).Field("gamemodeArgs").GetValue<List<string>>();
             args?.Clear();
-            args?.AddRange(names);
+            args?.Add(name);
             CL_GameManager.gamemode = tester;
-            Plugin.Log.LogInfo("[Dev] Photo tour: loading " + names.Count + " levels: " + string.Join(" ", names));
+            levelLoading = true;
+            levelArrived = -1f;
+            Plugin.Log.LogInfo("[Dev] Photo tour: loading " + name);
             UnityEngine.SceneManagement.SceneManager.LoadScene(string.IsNullOrEmpty(tester.gamemodeScene) ? "Game-Main" : tester.gamemodeScene);
         }
 
         private void Update()
         {
-            LaunchLevelList();
+            RunLevelQueue();
+            if (autoLevels)
+            {
+                return;
+            }
             if (autoChecked || !Net.NetSession.InLobbyRun || !CL_GameManager.IsInGame() || ENT_Player.playerObject == null)
             {
                 if (!CL_GameManager.IsInGame()) autoChecked = false;
