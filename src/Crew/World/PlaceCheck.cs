@@ -114,6 +114,76 @@ namespace Crew.World
             }
         }
 
+        private static readonly Dictionary<M_Level, List<(Transform root, Bounds box)>> propBoxes = new Dictionary<M_Level, List<(Transform, Bounds)>>();
+
+        // Whole props (a tape deck, a roach deposit) whose looks overlap the box, even where their colliders are small
+        internal static int PropsOverlapping(M_Level level, Bounds box, Transform ignore)
+        {
+            if (level == null)
+            {
+                return 0;
+            }
+            if (!propBoxes.TryGetValue(level, out var list))
+            {
+                if (propBoxes.Count > 64)
+                {
+                    propBoxes.Clear();
+                }
+                list = new List<(Transform, Bounds)>();
+                foreach (Transform t in level.GetComponentsInChildren<Transform>())
+                {
+                    if (!t.name.StartsWith("Prop_") || (t.parent != null && InProp(t.parent, level.transform)))
+                    {
+                        continue;
+                    }
+                    if (t.GetComponentInParent<Revive.BioChamberMarker>() != null || t.GetComponentInParent<VoteTerminalMarker>() != null)
+                    {
+                        continue;
+                    }
+                    Rigidbody body = t.GetComponent<Rigidbody>();
+                    if (body != null && !body.isKinematic)
+                    {
+                        continue; // loose props get pushed aside
+                    }
+                    bool any = false;
+                    var b = new Bounds(t.position, Vector3.zero);
+                    foreach (Renderer r in t.GetComponentsInChildren<Renderer>())
+                    {
+                        if (r == null || !r.enabled || r.bounds.size.sqrMagnitude < 0.0001f) continue;
+                        if (!any) { b = r.bounds; any = true; }
+                        else b.Encapsulate(r.bounds);
+                    }
+                    if (any && Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) < 4f)
+                    {
+                        list.Add((t, b));
+                    }
+                }
+                propBoxes[level] = list;
+            }
+            int hits = 0;
+            foreach ((Transform root, Bounds b) in list)
+            {
+                if (root == null || !root.gameObject.activeInHierarchy || (ignore != null && (root == ignore || root.IsChildOf(ignore) || ignore.IsChildOf(root))))
+                {
+                    continue;
+                }
+                if (b.Intersects(box))
+                {
+                    hits++;
+                }
+            }
+            return hits;
+        }
+
+        private static bool InProp(Transform t, Transform stop)
+        {
+            for (; t != null && t != stop; t = t.parent)
+            {
+                if (t.name.StartsWith("Prop_")) return true;
+            }
+            return false;
+        }
+
         internal static bool NearDoor(M_Level level, Vector3 point, float reach)
         {
             foreach ((Transform door, Vector3 middle) in DoorsIn(level))

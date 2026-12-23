@@ -13,8 +13,15 @@ namespace Crew.World
             public readonly List<UT_Door> Doors = new List<UT_Door>();
             public readonly List<Component> Movers = new List<Component>();
             public readonly List<CL_HoldLever> Levers = new List<CL_HoldLever>();
+            // What the shortcut's trigger shuts as it fires; undone while the shortcut stays shut
+            public readonly List<UT_Door> Closes = new List<UT_Door>();
+            public readonly List<GameObject> Blockers = new List<GameObject>();
             public GameObject Seal;
         }
+
+        private static readonly HashSet<GameObject> mayShow = new HashSet<GameObject>();
+        private static readonly List<UT_Door> reopen = new List<UT_Door>();
+        private static int reopenFrame;
 
         private static readonly Dictionary<string, Hold> holds = new Dictionary<string, Hold>();
         private static readonly Dictionary<M_Level, UT_BranchGenerator[]> gensByLevel = new Dictionary<M_Level, UT_BranchGenerator[]>();
@@ -27,6 +34,8 @@ namespace Crew.World
         {
             ("Abyss_To_Nest_01_Prison", "Infested Labs Generator"),
             ("S3_BodyCavity_", null),
+            // The lever is the only way out of these rooms
+            ("M5_Nest_I4_Skip_To_", null),
         };
 
         internal static void Clear()
@@ -43,7 +52,46 @@ namespace Crew.World
             heldFissures.Clear();
             fissureTargets.Clear();
             toRearm.Clear();
+            mayShow.Clear();
+            reopen.Clear();
             nextTick = 0f;
+        }
+
+        internal static void LetShow(GameObject blocker)
+        {
+            if (blocker != null) mayShow.Add(blocker);
+        }
+
+        // A refused trigger still runs the rest of its event: reopen what it shut, hide what it switched on
+        private static void UndoRefused()
+        {
+            if (reopen.Count > 0 && Time.frameCount > reopenFrame)
+            {
+                foreach (UT_Door d in reopen)
+                {
+                    try
+                    {
+                        if (d != null && d.isActiveAndEnabled) d.Open();
+                    }
+                    catch (System.Exception e)
+                    {
+                        Plugin.Log.LogWarning($"Couldn't reopen {d.name}: {e.Message}");
+                    }
+                }
+                reopen.Clear();
+            }
+            foreach (var pair in holds)
+            {
+                if (!Shut(pair.Key)) continue;
+                foreach (GameObject b in pair.Value.Blockers)
+                {
+                    if (b != null && b.activeSelf && !mayShow.Contains(b))
+                    {
+                        b.SetActive(false);
+                        Plugin.Log.LogInfo("Kept the main way open (its shortcut is still shut): " + b.name);
+                    }
+                }
+            }
         }
 
         internal static void Soon()
@@ -179,6 +227,10 @@ namespace Crew.World
 
         internal static void Tick()
         {
+            if (ShortcutSync.Live && holds.Count > 0)
+            {
+                UndoRefused();
+            }
             if (!ShortcutSync.Live || WorldLoader.instance == null || Time.unscaledTime < nextTick)
             {
                 return;
@@ -278,6 +330,7 @@ namespace Crew.World
                             hold.Levers.Add(lever);
                         }
                     }
+                    Wiring.SideEffects(g, level, hold.Closes, hold.Blockers);
                     HashSet<Component> chain = Wiring.ShortcutChain(g, level);
                     hold.Doors.AddRange(chain.OfType<UT_Door>().Where(RealDoor));
                     hold.Movers.AddRange(chain.Where(c => c is UT_PathMover || c is UT_Platform || c is UT_SimpleAnimatorController));
@@ -335,6 +388,17 @@ namespace Crew.World
             }
             // Re-armed once picked; re-arming now would refire its trigger every frame
             if (g != null) toRearm.Add(g);
+            // Generate comes first in these events, so the doors it's about to close are still open
+            if (holds.TryGetValue(id, out Hold hold))
+            {
+                foreach (UT_Door d in hold.Closes)
+                {
+                    bool open;
+                    try { open = d != null && ShortcutDoors.DoorAmount(d) > 0.5f; } catch { open = false; }
+                    if (open && !reopen.Contains(d)) reopen.Add(d);
+                }
+                reopenFrame = Time.frameCount;
+            }
         }
 
         private static readonly HashSet<UT_BranchGenerator> toRearm = new HashSet<UT_BranchGenerator>();
