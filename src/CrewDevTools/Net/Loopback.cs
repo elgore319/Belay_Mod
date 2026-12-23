@@ -14,12 +14,9 @@ namespace Crew.Net
     /// -crew-testclient copy joins as a real client with a fake id, getting lobby data over this link. Datagram:
     /// [kind][...]; 0 = game packet [channel][packet], 1 = host snapshot, 2 = client heartbeat.
     /// </summary>
-    public class LoopbackLink
+    public class LoopbackLink : TestLink
     {
         public const int Port = 27815;
-        public const string CommandLineFlag = "-crew-testclient";
-        public static readonly SteamId ClientId = new SteamId { Value = 0x00BE1A70FFFF0001UL };
-        public const string ClientName = "Test client";
 
         private const byte KindGame = 0;
         private const byte KindSnapshot = 1;
@@ -33,24 +30,10 @@ namespace Crew.Net
         private float heartbeatTimer;
         private string lastSnapshotKey;
 
-        /// <summary>This game is the test client (started with -crew-testclient).</summary>
-        public bool IsClient { get; private set; }
-
         /// <summary>This game is a host that accepts a local test client.</summary>
-        public bool IsListening => !IsClient && udp != null;
+        public override bool IsListening => !IsClient && udp != null;
 
-        public bool PeerAlive => udp != null && peer != null && Time.unscaledTime - lastHeard < Timeout;
-
-        // Test client: what the host last told us.
-        public SteamId HostId { get; private set; }
-        public readonly Dictionary<string, string> LobbyData = new Dictionary<string, string>();
-        public readonly List<SteamId> Members = new List<SteamId>();
-        public readonly Dictionary<SteamId, string> Names = new Dictionary<SteamId, string>();
-
-        public bool ClientConnected => IsClient && PeerAlive && HostId.Value != 0;
-
-        public static bool LaunchedAsClient =>
-            Environment.GetCommandLineArgs().Any(a => string.Equals(a, CommandLineFlag, StringComparison.OrdinalIgnoreCase));
+        public override bool PeerAlive => udp != null && peer != null && Time.unscaledTime - lastHeard < Timeout;
 
         public void StartClient()
         {
@@ -63,7 +46,7 @@ namespace Crew.Net
         }
 
         /// <summary>Host: start accepting a local test client. Returns false if the port is taken.</summary>
-        public bool StartListening()
+        public override bool StartListening()
         {
             if (udp != null)
             {
@@ -85,7 +68,7 @@ namespace Crew.Net
             }
         }
 
-        public void Stop()
+        public override void Stop()
         {
             udp?.Close();
             udp = null;
@@ -112,7 +95,7 @@ namespace Crew.Net
             }
         }
 
-        public void SendGame(int channel, byte[] packet)
+        public override void SendGame(int channel, byte[] packet)
         {
             if (udp == null || peer == null)
             {
@@ -141,7 +124,7 @@ namespace Crew.Net
         /// Reads everything waiting; game packets go to onGame. True when members, lobby data or link state
         /// changed.
         /// </summary>
-        public bool Poll(Action<int, byte[]> onGame)
+        public override bool Poll(Action<int, byte[]> onGame)
         {
             if (udp == null)
             {
@@ -223,7 +206,7 @@ namespace Crew.Net
         }
 
         /// <summary>Client: say we're here, once a second.</summary>
-        public void ClientTick()
+        public override void ClientTick()
         {
             if (!IsClient || udp == null)
             {
@@ -238,7 +221,7 @@ namespace Crew.Net
         }
 
         /// <summary>Host: send the lobby (members, names, data) to the test client twice a second.</summary>
-        public void HostTick(SteamId hostId, List<SteamId> members, Func<SteamId, string> nameOf, IEnumerable<KeyValuePair<string, string>> lobbyData)
+        public override void HostTick(SteamId hostId, List<SteamId> members, Func<SteamId, string> nameOf, IEnumerable<KeyValuePair<string, string>> lobbyData)
         {
             if (!IsListening || !PeerAlive)
             {

@@ -72,6 +72,8 @@ namespace Crew.World
         }
 
         private readonly Dictionary<int, Copy> copies = new Dictionary<int, Copy>();
+        private int sendRotation;
+        private SteamId lastHost;
         private float lastHostList = -100f;
         private int runId;
 
@@ -142,7 +144,14 @@ namespace Crew.World
             var list = new List<AIGameEntity>(HostCreatures());
             if (list.Count > MaxPerPacket)
             {
-                list.RemoveRange(MaxPerPacket, list.Count - MaxPerPacket);
+                // More than fit in one packet: take turns, so every creature is still heard well within GoneAfter.
+                int start = (sendRotation++ * MaxPerPacket) % list.Count;
+                var turn = new List<AIGameEntity>(MaxPerPacket);
+                for (int i = 0; i < MaxPerPacket; i++)
+                {
+                    turn.Add(list[(start + i) % list.Count]);
+                }
+                list = turn;
             }
             nextSend = Time.unscaledTime + (list.Count == 0 ? EmptyInterval : SendInterval);
             if (!WorldSpace.Ready)
@@ -201,7 +210,8 @@ namespace Crew.World
                 }
                 case DEN_Hunter hunter:
                 {
-                    w.Write((byte)0);
+                    // Bit 1: frozen (it can't catch anyone). Older versions ignore the flags here.
+                    w.Write((byte)(BindingHunter.Frozen(hunter) ? 1 : 0));
                     w.Write(hunter.health);
                     break;
                 }
@@ -254,6 +264,15 @@ namespace Crew.World
             {
                 return;
             }
+            if (lastHost != origin)
+            {
+                // A new host numbers its creatures afresh: the old ids mean other creatures now.
+                if (lastHost.Value != 0)
+                {
+                    ReleaseAll();
+                }
+                lastHost = origin;
+            }
             int count = r.ReadByte();
             for (int i = 0; i < count; i++)
             {
@@ -277,7 +296,13 @@ namespace Crew.World
                 {
                     continue;
                 }
-                if (!copies.TryGetValue(id, out Copy c))
+                if (copies.TryGetValue(id, out Copy c) && c.Kind != kind)
+                {
+                    Unpuppet(c);
+                    copies.Remove(id);
+                    c = null;
+                }
+                if (c == null)
                 {
                     c = new Copy { Kind = kind, KindName = kindName };
                     copies[id] = c;
@@ -329,6 +354,19 @@ namespace Crew.World
                     best = e;
                 }
             }
+            if (best == null && c.Kind == KindTeeth && DEN_Teeth.instance != null && !DEN_Teeth.instance.dead)
+            {
+                // The game only keeps one Teeth (a second one removes itself): take it over from the old copy.
+                foreach (Copy other in copies.Values)
+                {
+                    if (other != c && other.Enemy == DEN_Teeth.instance)
+                    {
+                        Unpuppet(other);
+                        other.Enemy = null;
+                    }
+                }
+                best = DEN_Teeth.instance;
+            }
             if (best == null)
             {
                 best = SpawnHere(c);
@@ -340,6 +378,9 @@ namespace Crew.World
             c.Enemy = best;
             c.Body = best.GetComponent<Rigidbody>();
             c.Placed = false;
+            // A different creature: it hasn't been put in the host's state yet.
+            c.State = "";
+            c.GeoActive = true;
             Puppets.Add(best);
             Plugin.Log.LogInfo($"{Name(c.Kind)} now follows the host's");
         }
@@ -649,7 +690,10 @@ namespace Crew.World
                             hunter.health = Mathf.Min(c.Value, hunter.maxHealth);
                             if (snap && c.Placed) hunter.ResetSegments();
                             // Its own movement is off here, and that's where it catches you.
-                            if (me != null && !me.dead && Vector3.Distance(me.transform.position, pos) < 2f)
+                            // Not while the host's is frozen or this PC's level keeps Hunters away from here.
+                            if (me != null && !me.dead && Vector3.Distance(me.transform.position, pos) < 2f
+                                && (c.Flags & 1) == 0 && !BindingHunter.Frozen(hunter)
+                                && !BindingHunter.SafeHere(me.transform.position, pos))
                             {
                                 me.Kill(hunter.objectType);
                             }

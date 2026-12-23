@@ -437,7 +437,7 @@ namespace Crew.Bot
 
         private void Update()
         {
-            if (Input.GetKeyDown(Plugin.BotPovKey.Value))
+            if (Input.GetKeyDown(DevPack.BotPovKey.Value))
             {
                 pov.Toggle();
             }
@@ -1434,7 +1434,7 @@ namespace Crew.Bot
             if (net.IsTestClient)
             {
                 GUILayout.Label("This window is the test client. It follows the host automatically; press "
-                    + Plugin.TestClientAutopilotKey.Value + " to take over and play it yourself.");
+                    + DevPack.TestClientAutopilotKey.Value + " to take over and play it yourself.");
                 return;
             }
             GUILayout.Label("Bots are teammates that only exist in your game. In Climb mode a bot makes its own way up "
@@ -1467,7 +1467,7 @@ namespace Crew.Bot
             GUILayout.Label("TEST CLIENT (REAL SECOND PLAYER)");
             GUILayout.Label("Opens a second copy of the game in a window. It joins this lobby as a real player with its "
                 + "own world, so anything that looks different in that window is a desync. It flies along your path "
-                + "by itself (" + Plugin.TestClientAutopilotKey.Value + " in that window to play it yourself) and never "
+                + "by itself (" + DevPack.TestClientAutopilotKey.Value + " in that window to play it yourself) and never "
                 + "touches your saves.");
             if (net.Loopback.PeerAlive)
             {
@@ -1517,7 +1517,7 @@ namespace Crew.Bot
             {
                 pov.Toggle();
             }
-            GUILayout.Label($"[{Plugin.BotPovKey.Value}] toggles it. Drag it while this menu is open.");
+            GUILayout.Label($"[{DevPack.BotPovKey.Value}] toggles it. Drag it while this menu is open.");
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Label("POV quality", GUILayout.Width(90));

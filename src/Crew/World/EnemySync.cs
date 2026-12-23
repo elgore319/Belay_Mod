@@ -50,6 +50,7 @@ namespace Crew.World
             {
                 runId = net.CurrentRun.RunId;
                 entries.Clear();
+                killSent.Clear();
             }
         }
 
@@ -86,10 +87,10 @@ namespace Crew.World
         }
 
         /// <summary>The same enemy here: same kind, spawned at (nearly) the same spot, or else nearest to where it was.</summary>
-        internal AIGameEntity Find(string kind, Vector3 spawnShared, Vector3 nowShared)
+        internal AIGameEntity Find(string kind, Vector3 spawnShared, Vector3 nowShared, bool allowDead = false)
         {
             AIGameEntity bySpawn = null, byNow = null;
-            float bestSpawn = 2.5f, bestNow = 5f;
+            float bestSpawn = 2.5f, bestNow = 5f, bySpawnNow = float.MaxValue;
             var stale = new List<AIGameEntity>();
             foreach (var pair in entries)
             {
@@ -99,17 +100,27 @@ namespace Crew.World
                     stale.Add(pair.Key);
                     continue;
                 }
-                if (e.Kind != kind || pair.Key.dead)
+                // For a kill, a dead one still matches (the teammate's late kill is for it, not a live
+                // neighbour); an alive one wins a tie. A thief that grabbed someone is hidden for good.
+                if (e.Kind != kind || pair.Key.dead && !allowDead || !pair.Key.dead && !pair.Key.gameObject.activeSelf && pair.Key is DEN_Hopper_Thief)
                 {
                     continue;
                 }
-                float ds = Vector3.Distance(e.SpawnShared, spawnShared);
-                if (ds < bestSpawn)
-                {
-                    bestSpawn = ds;
-                    bySpawn = pair.Key;
-                }
                 float dn = Vector3.Distance(WorldSpace.ToShared(pair.Key.transform.position), nowShared);
+                float ds = Vector3.Distance(e.SpawnShared, spawnShared);
+                if (pair.Key.dead)
+                {
+                    ds += 0.3f;
+                    dn += 0.3f;
+                }
+                // Several from one spawner share a spawn spot: among those, the one nearest where it is now.
+                if (ds < bestSpawn - 0.25f || Mathf.Abs(ds - bestSpawn) <= 0.25f && bySpawn != null && dn < bySpawnNow
+                    || bySpawn == null && ds < bestSpawn)
+                {
+                    bestSpawn = Mathf.Min(ds, bestSpawn);
+                    bySpawn = pair.Key;
+                    bySpawnNow = dn;
+                }
                 if (dn < bestNow)
                 {
                     bestNow = dn;
@@ -171,8 +182,16 @@ namespace Crew.World
             });
         }
 
+        // An override's Kill/Damage calls its base (also patched) while the enemy is still alive: send once.
+        private readonly HashSet<AIGameEntity> killSent = new HashSet<AIGameEntity>();
+        private Damageable.DamageInfo lastHitSent;
+
         internal void OnLocalKill(AIGameEntity enemy, string type)
         {
+            if (enemy == null || !killSent.Add(enemy))
+            {
+                return;
+            }
             Entry e = Register(enemy);
             Plugin.Log.LogInfo($"Enemy died here, sharing: {e.Kind}");
             NetSession.Instance.Send(PacketType.EnemyKilled, w =>
@@ -188,6 +207,11 @@ namespace Crew.World
         /// </summary>
         internal void OnLocalHit(AIGameEntity enemy, Damageable.DamageInfo info)
         {
+            if (ReferenceEquals(info, lastHitSent))
+            {
+                return; // the same hit passing down to the base class's Damage
+            }
+            lastHitSent = info;
             Entry e = Register(enemy);
             float amount = info.amount;
             string type = info.type ?? "";
@@ -281,7 +305,7 @@ namespace Crew.World
             {
                 return;
             }
-            AIGameEntity enemy = Find(kind, spawn, now);
+            AIGameEntity enemy = Find(kind, spawn, now, allowDead: true);
             if (enemy == null)
             {
                 Plugin.Log.LogInfo($"Teammate killed a {kind} that isn't here");

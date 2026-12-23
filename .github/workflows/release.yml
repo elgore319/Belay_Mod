@@ -5,7 +5,7 @@ name: Release
 #
 # Public releases live in the team's repo, BrassWhuckle/Crew. This workflow first
 # copies the source (without .github/, release/, the team-only dev pack in
-# src/CrewDevTools/ and the release notes file) to that
+# src/CrewDevTools/ and devpack/, and the release notes file) to that
 # repo as one commit and publishes the release there, then publishes the same
 # release here. It signs in to the team repo as the team's GitHub App, so nothing
 # there shows a personal account. Secrets needed in this repo:
@@ -89,7 +89,7 @@ jobs:
       - name: Check nothing personal or old goes public
         run: |
           set -euo pipefail
-          FILES=$(git ls-files | grep -vE '^(\.github/|release/|src/CrewDevTools/|last_release_notes\.md$)' || true)
+          FILES=$(git ls-files | grep -vE '^(\.github/|release/|src/CrewDevTools/|devpack/|last_release_notes\.md$)' || true)
           # Personal names: nowhere in the copied files, the notes or the DLL.
           PERSONAL='\blee\b|\bgore\b|elgore|obamaprism|@gmail\.'
           BAD=$( { echo "$FILES" | xargs -d '\n' grep -IliE "$PERSONAL" -- 2>/dev/null || true; grep -liE "$PERSONAL" last_release_notes.md || true; } )
@@ -132,7 +132,7 @@ jobs:
           # Source only, no history. Files the team repo keeps itself (.github/) are left alone.
           rsync -a --delete \
             --exclude .git --exclude .github --exclude release --exclude bridge --exclude dist \
-            --exclude last_release_notes.md --exclude /src/CrewDevTools \
+            --exclude last_release_notes.md --exclude /src/CrewDevTools --exclude /devpack \
             ./ "$ORG/"
           cd "$ORG"
           git add -A

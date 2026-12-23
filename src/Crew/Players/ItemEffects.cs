@@ -680,13 +680,39 @@ namespace Crew.Players
                 return;
             }
             sentState = any;
+            // Unreliable packets over ~1200 bytes are dropped outright, which would stop every held effect for
+            // this player on other PCs: keep the entries within a budget.
+            int budget = 1050;
+            var fxCount = new int[2];
+            var soundCount = new int[2];
+            for (int hand = 0; hand < 2; hand++)
+            {
+                budget -= 4 + (prefabs[hand]?.Length ?? 0) + 2 + 1 + 24;
+            }
+            for (int hand = 0; hand < 2; hand++)
+            {
+                for (int i = 0; i < fx[hand].Count && i < 16; i++)
+                {
+                    int cost = 2 + fx[hand][i].Path.Length + 36;
+                    if (budget < cost) break;
+                    budget -= cost;
+                    fxCount[hand]++;
+                }
+                for (int i = 0; i < sounds[hand].Count && i < 8; i++)
+                {
+                    int cost = 4 + sounds[hand][i].Path.Length + sounds[hand][i].Clip.Length + 8;
+                    if (budget < cost) break;
+                    budget -= cost;
+                    soundCount[hand]++;
+                }
+            }
             NetSession.Instance.Send(PacketType.HeldEffects, w =>
             {
                 for (int hand = 0; hand < 2; hand++)
                 {
                     w.Write(prefabs[hand]);
-                    w.Write((byte)Mathf.Min(fx[hand].Count, 16));
-                    for (int i = 0; i < fx[hand].Count && i < 16; i++)
+                    w.Write((byte)fxCount[hand]);
+                    for (int i = 0; i < fxCount[hand]; i++)
                     {
                         LoopFx f = fx[hand][i];
                         w.Write(f.Path);
@@ -695,8 +721,8 @@ namespace Crew.Players
                         WriteRot(w, f.Rot);
                         w.Write(f.Scale);
                     }
-                    w.Write((byte)Mathf.Min(sounds[hand].Count, 8));
-                    for (int i = 0; i < sounds[hand].Count && i < 8; i++)
+                    w.Write((byte)soundCount[hand]);
+                    for (int i = 0; i < soundCount[hand]; i++)
                     {
                         LoopSound s = sounds[hand][i];
                         w.Write(s.Path);
@@ -1231,8 +1257,15 @@ namespace Crew.Players
 
         private readonly Dictionary<string, FX_DecalShared> decals = new Dictionary<string, FX_DecalShared>();
 
+        private readonly Dictionary<string, float> decalRetryAt = new Dictionary<string, float>();
+
         private void Decal(string name, Vector3 at, Vector3 normal, Vector3 up)
         {
+            if (decals.TryGetValue(name, out FX_DecalShared cached) && cached == null
+                && decalRetryAt.TryGetValue(name, out float retry) && Time.unscaledTime >= retry)
+            {
+                decals.Remove(name); // not loaded last time; it may be by now
+            }
             if (!decals.TryGetValue(name, out FX_DecalShared shared))
             {
                 shared = null;
@@ -1245,6 +1278,7 @@ namespace Crew.Players
                     }
                 }
                 decals[name] = shared;
+                if (shared == null) decalRetryAt[name] = Time.unscaledTime + 10f;
             }
             if (shared == null)
             {
@@ -1413,6 +1447,9 @@ namespace Crew.Players
             {
                 AccessTools.Method(typeof(CL_Handhold_Breakable), "Break"),
                 AccessTools.Method(typeof(UT_ShatterProp), "Shatter"),
+                // A melee hit on a button: the press itself is replayed by button sync, sound and all.
+                AccessTools.Method(typeof(CL_Button), "Interact", Type.EmptyTypes),
+                AccessTools.Method(typeof(CL_Button), "Interact", new[] { typeof(Clickable.InteractionInfo) }),
             })
             {
                 if (m != null && seen.Add(m)) yield return m;

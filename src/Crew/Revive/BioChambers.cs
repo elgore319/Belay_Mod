@@ -422,9 +422,24 @@ namespace Crew.Revive
         /// <summary>Plays the revive in the chamber at this spot (local space): glow, then the glass opens.</summary>
         internal static void Play(BioChamberMarker m)
         {
-            if (m != null && Instance != null)
+            // One sequence per chamber: a second revive into it while it's still open just lands in it.
+            if (m != null && Instance != null && running.Add(m))
             {
-                Instance.StartCoroutine(Run(m));
+                Instance.StartCoroutine(RunOnce(m));
+            }
+        }
+
+        private static readonly HashSet<BioChamberMarker> running = new HashSet<BioChamberMarker>();
+
+        private static IEnumerator RunOnce(BioChamberMarker m)
+        {
+            try
+            {
+                yield return Run(m);
+            }
+            finally
+            {
+                running.Remove(m);
             }
         }
 
@@ -522,9 +537,14 @@ namespace Crew.Revive
             {
                 return true;
             }
-            foreach (RemotePlayer r in Object.FindObjectsByType<RemotePlayer>(FindObjectsSortMode.None))
+            if (PlayerSync.Instance == null)
             {
-                if (r != null && r.isActiveAndEnabled && Inside(r.transform.position))
+                return false;
+            }
+            foreach (RemotePlayer r in PlayerSync.Instance.Remotes.Values)
+            {
+                // A dead teammate's body left inside doesn't hold the glass open.
+                if (r != null && r.isActiveAndEnabled && !r.Latest.Dead && Inside(r.transform.position))
                 {
                     return true;
                 }

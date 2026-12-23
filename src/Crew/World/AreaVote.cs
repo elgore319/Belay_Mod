@@ -27,6 +27,8 @@ namespace Crew.World
         private int runId;
         private SteamId lastHost;
         private float nextCheck;
+        private int memberCount;
+        private readonly List<float> joinResends = new List<float>();
 
         private void Awake()
         {
@@ -114,7 +116,7 @@ namespace Crew.World
         private static List<SteamId> Voters()
         {
             List<SteamId> all = NetSession.Instance.MemberIds()
-                .Where(id => Bot.TestBot.Instance == null || !Bot.TestBot.Instance.IsBot(id)).ToList();
+                .Where(id => !NetSession.Instance.IsLocalBot(id)).ToList();
             List<SteamId> living = all.Where(id =>
             {
                 if (id == NetSession.LocalId)
@@ -179,6 +181,17 @@ namespace Crew.World
             NetSession net = NetSession.Instance;
             if (net == null || !net.InLobby)
             {
+                // Leaving the lobby ends this run's votes, so the next lobby can't inherit an open way on.
+                if (runId != 0 || passed.Count > 0 || mine.Count > 0)
+                {
+                    passed.Clear();
+                    votes.Clear();
+                    mine.Clear();
+                    runId = 0;
+                }
+                lastHost = default;
+                memberCount = 0;
+                joinResends.Clear();
                 return;
             }
             if (runId != net.CurrentRun.RunId)
@@ -198,6 +211,21 @@ namespace Crew.World
                 if (net.IsHost && passed.Count > 0) SendPassed();
             }
             lastHost = net.HostId;
+            int members = net.MemberIds().Count();
+            if (members > memberCount && memberCount > 0 && net.IsHost)
+            {
+                // Someone joined mid-run: tell them which rooms are already open, once they've picked up the
+                // run (they clear the list when they first see the run id) and again later to be safe.
+                joinResends.Add(Time.unscaledTime + 5f);
+                joinResends.Add(Time.unscaledTime + 20f);
+                joinResends.Sort();
+            }
+            memberCount = members;
+            if (joinResends.Count > 0 && Time.unscaledTime >= joinResends[0])
+            {
+                joinResends.RemoveAt(0);
+                if (net.IsHost && passed.Count > 0) SendPassed();
+            }
             if (net.IsHost && Time.unscaledTime >= nextCheck)
             {
                 // Someone dying or leaving can tip a vote.

@@ -21,7 +21,13 @@ namespace Crew.World
         /// <summary>At most this many levels kept past what the game would have destroyed.</summary>
         private const int MaxExtraLevels = 30;
 
-        /// <summary>The lowest living teammate in this map, local space, or null.</summary>
+        /// <summary>
+        /// A teammate silent this long (a load or network hitch) still has their levels kept: a destroyed level
+        /// can't come back. Same as the wait before the run is called over.
+        /// </summary>
+        private const float SilenceKept = 60f;
+
+        /// <summary>The lowest living teammate, local space, or null. One in a chamber counts where they'll come back out.</summary>
         internal static float? LowestTeammateY()
         {
             if (PlayerSync.Instance == null)
@@ -31,11 +37,19 @@ namespace Crew.World
             float? lowest = null;
             foreach (RemotePlayer remote in PlayerSync.Instance.Remotes.Values)
             {
-                if (remote == null || remote.Latest.Dead || !remote.Present || MapSync.InChamber(remote.SteamId))
+                if (remote == null || remote.Latest.Dead || Time.unscaledTime - remote.LastReceived > SilenceKept)
                 {
                     continue;
                 }
                 float y = remote.LocalPosition.y;
+                if (MapSync.InChamber(remote.SteamId))
+                {
+                    if (!MapSync.ChamberExit(remote.SteamId, out Vector3 exit))
+                    {
+                        continue;
+                    }
+                    y = exit.y;
+                }
                 if (!lowest.HasValue || y < lowest.Value)
                 {
                     lowest = y;
@@ -184,6 +198,15 @@ namespace Crew.World
     {
         private static readonly AccessTools.FieldRef<WorldLoader, bool> Loading = AccessTools.FieldRefAccess<WorldLoader, bool>("loading");
 
+        private static readonly System.Reflection.MethodInfo UnloadRange = AccessTools.Method(typeof(WorldLoader), "UnloadLevelRange");
+
+        /// <summary>The unload waiting for the build: its branch, the level it counts from, and how far back to keep.</summary>
+        private static WorldLoader.BranchInfo pendingBranch;
+        private static WorldLoader.LevelInfo pendingLevel;
+        private static int pendingOffset;
+        private static bool waiting;
+        private static WorldLoader waitingOn;
+
         [HarmonyPrefix]
         private static bool Prefix(WorldLoader __instance, int offset)
         {
@@ -191,21 +214,69 @@ namespace Crew.World
             {
                 return true;
             }
-            Plugin.Log.LogInfo("Unloading the old levels once the next stretch has finished building");
-            __instance.StartCoroutine(AfterBuild(__instance, offset));
+            // Remember what the trigger meant now: the build sets the branch's current level to the first new
+            // level when it finishes, and counting from there would unload the level the player is standing in.
+            WorldLoader.BranchInfo branch = __instance.currentBranch;
+            WorldLoader.LevelInfo level = branch?.currentLevel;
+            if (branch == null || level == null)
+            {
+                return false;
+            }
+            if (waiting && waitingOn != __instance)
+            {
+                waiting = false; // the old map's loader is gone, and its wait with it
+            }
+            if (waiting && pendingBranch == branch && pendingLevel != null)
+            {
+                // Several triggers while one build runs: keep the one that unloads the least.
+                int had = branch.levelTracker.IndexOf(pendingLevel) - pendingOffset;
+                int now = branch.levelTracker.IndexOf(level) - offset;
+                if (now < had)
+                {
+                    pendingLevel = level;
+                    pendingOffset = offset;
+                }
+                return false;
+            }
+            pendingBranch = branch;
+            pendingLevel = level;
+            pendingOffset = offset;
+            if (!waiting)
+            {
+                waiting = true;
+                waitingOn = __instance;
+                Plugin.Log.LogInfo("Unloading the old levels once the next stretch has finished building");
+                __instance.StartCoroutine(AfterBuild(__instance));
+            }
             return false;
         }
 
-        private static System.Collections.IEnumerator AfterBuild(WorldLoader loader, int offset)
+        private static System.Collections.IEnumerator AfterBuild(WorldLoader loader)
         {
             float giveUp = Time.unscaledTime + 120f;
             while (loader != null && Loading(loader) && Time.unscaledTime < giveUp)
             {
                 yield return null;
             }
-            if (loader != null && !Loading(loader))
+            waiting = false;
+            WorldLoader.BranchInfo branch = pendingBranch;
+            WorldLoader.LevelInfo level = pendingLevel;
+            int offset = pendingOffset;
+            pendingBranch = null;
+            pendingLevel = null;
+            if (loader == null || Loading(loader) || branch == null || level == null)
             {
-                loader.UnloadPreviousLevels(offset);
+                yield break;
+            }
+            if (loader.currentBranch != branch)
+            {
+                Plugin.Log.LogInfo("Skipped a waiting unload: the map switched branches meanwhile");
+                yield break;
+            }
+            int end = branch.levelTracker.IndexOf(level) - offset;
+            if (end >= 0)
+            {
+                UnloadRange.Invoke(loader, new object[] { 0, end });
             }
         }
     }

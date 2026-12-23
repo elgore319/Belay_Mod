@@ -57,6 +57,8 @@ namespace Crew.World
             public float LastHeard;
             public float NextSpawnTry;
             public bool Placed;
+            /// <summary>The wearer's Hunter is frozen by their level: it can't catch anyone.</summary>
+            public bool Frozen;
         }
 
         private readonly Dictionary<(ulong, int), Copy> copies = new Dictionary<(ulong, int), Copy>();
@@ -154,6 +156,11 @@ namespace Crew.World
                     w.Write(r.x); w.Write(r.y); w.Write(r.z); w.Write(r.w);
                     w.Write(h.health);
                 }
+                // Trailing (older versions stop reading before it): which of them are frozen by the level.
+                foreach (DEN_Hunter h in list)
+                {
+                    w.Write(Frozen(h));
+                }
             }, reliable: false);
         }
 
@@ -177,7 +184,7 @@ namespace Crew.World
                 EnemySync.Applying = true;
                 try
                 {
-                    pair.Key.Damage(Damageable.DamageInfo.CreateDamageInfo(amount, tag));
+                    pair.Key.Damage(RebuildHit(amount, tag));
                 }
                 catch (System.Exception e)
                 {
@@ -191,6 +198,24 @@ namespace Crew.World
             }
         }
 
+        private const string TagSeparator = "\u001f";
+
+        private static Damageable.DamageInfo RebuildHit(float amount, string packed)
+        {
+            if (packed == null || !packed.Contains(TagSeparator))
+            {
+                return Damageable.DamageInfo.CreateDamageInfo(amount, packed ?? "");
+            }
+            string[] parts = packed.Split(new[] { TagSeparator }, System.StringSplitOptions.None);
+            var info = Damageable.DamageInfo.CreateDamageInfo(amount, parts[0]);
+            info.tags.Clear();
+            for (int i = 1; i < parts.Length; i++)
+            {
+                if (!string.IsNullOrEmpty(parts[i])) info.tags.Add(parts[i]);
+            }
+            return info;
+        }
+
         // ---------------------------------------------------------------- Everyone else
 
         private void HandleStates(SteamId origin, BinaryReader r)
@@ -200,6 +225,7 @@ namespace Crew.World
                 return;
             }
             int count = r.ReadByte();
+            var heard = new List<Copy>(count);
             for (int i = 0; i < count; i++)
             {
                 int id = r.ReadInt32();
@@ -222,12 +248,63 @@ namespace Crew.World
                 c.Rot = rot;
                 c.Health = health;
                 c.LastHeard = Time.unscaledTime;
+                heard.Add(c);
                 if ((c.Hunter == null || c.Hunter.dead) && Time.unscaledTime >= c.NextSpawnTry)
                 {
                     c.NextSpawnTry = Time.unscaledTime + 5f;
                     MakeCopy(c, perkId, kindName);
                 }
             }
+            bool flags = r.BaseStream.Position + heard.Count <= r.BaseStream.Length;
+            for (int i = 0; i < heard.Count; i++)
+            {
+                heard[i].Frozen = flags && r.ReadBoolean();
+            }
+        }
+
+        private static readonly AccessTools.FieldRef<DEN_Hunter, bool> FrozenField = AccessTools.FieldRefAccess<DEN_Hunter, bool>("frozen");
+
+        internal static bool Frozen(DEN_Hunter h)
+        {
+            try { return FrozenField(h); } catch { return false; }
+        }
+
+        private static readonly List<UT_Hunter_Controller> controllers = new List<UT_Hunter_Controller>();
+        private static float nextControllerScan;
+
+        /// <summary>
+        /// This PC's level keeps Hunters off the player here (a safety room, or a freeze or door block that
+        /// would hold a Hunter at this spot). A copy isn't one of this PC's Hunters, so the level can't push it
+        /// away: it just mustn't catch anyone there.
+        /// </summary>
+        internal static bool SafeHere(Vector3 player, Vector3 hunter)
+        {
+            if (Time.unscaledTime >= nextControllerScan)
+            {
+                nextControllerScan = Time.unscaledTime + 1f;
+                controllers.Clear();
+                controllers.AddRange(FindObjectsByType<UT_Hunter_Controller>(FindObjectsSortMode.None));
+            }
+            foreach (UT_Hunter_Controller c in controllers)
+            {
+                if (c == null || !c.active || !c.isActiveAndEnabled)
+                {
+                    continue;
+                }
+                Vector3 at = c.transform.position;
+                float r = c.hunterActivationRadius;
+                switch (c.currentCommand)
+                {
+                    case UT_Hunter_Controller.HunterCommand.safety:
+                        if ((player - at).sqrMagnitude < r * r) return true;
+                        break;
+                    case UT_Hunter_Controller.HunterCommand.freeze:
+                    case UT_Hunter_Controller.HunterCommand.doorBlock:
+                        if ((hunter - at).sqrMagnitude <= r * r) return true;
+                        break;
+                }
+            }
+            return false;
         }
 
         private void MakeCopy(Copy c, string perkId, string kindName)
@@ -366,7 +443,8 @@ namespace Crew.World
                     if (snap && c.Placed) h.ResetSegments();
                     c.Placed = true;
                     // Only a player with the binding can be caught by it.
-                    if (wears && me != null && !me.dead && Vector3.Distance(me.transform.position, pos) < 2f)
+                    if (wears && !c.Frozen && me != null && !me.dead && Vector3.Distance(me.transform.position, pos) < 2f
+                        && !SafeHere(me.transform.position, pos))
                     {
                         me.Kill(h.objectType);
                     }
@@ -443,7 +521,11 @@ namespace Crew.World
                 {
                     continue;
                 }
-                string tag = info.tags != null && info.tags.Count > 0 ? info.tags[0] : "";
+                // The hit's type and every tag (multipliers, fire and buffs read later tags), in the one string the
+                // packet has always carried.
+                var parts = new List<string> { info.type ?? "" };
+                if (info.tags != null) parts.AddRange(info.tags);
+                string tag = string.Join(TagSeparator, parts);
                 NetSession.Instance.Send(PacketType.BindingHunterHit, w =>
                 {
                     w.Write(c.Owner);

@@ -44,6 +44,12 @@ namespace Crew.World
             {
                 return false; // Crew's vote terminals are each player's own
             }
+            if (owner.GetComponentInParent<DEN_HadalDiver>(true) != null)
+            {
+                // On the diver itself: each player rides their own copy, so its controls (like its zones) stay
+                // local. Pressing one here must not run it on a teammate's diver mid-ride (its exit destroys it).
+                return false;
+            }
             // Personal machines (upgrade consoles, shops, vending) are recognised by their objects' names too.
             for (Transform t = owner.transform; t != null && t != level.transform; t = t.parent)
             {

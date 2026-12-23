@@ -262,7 +262,7 @@ namespace Crew.World
         /// on everyone below. On the host, such rises are held just under the lowest living player until everyone
         /// is above.
         /// </summary>
-        private static void HoldScriptedJumps(DEN_DeathFloor goo)
+        private static void HoldScriptedJumps(DEN_DeathFloor goo, bool teleportsOnly = false)
         {
             if (goo != trackedGoo)
             {
@@ -281,7 +281,8 @@ namespace Crew.World
             float limit = WorldSpace.ToShared(new Vector3(0f, GooSync.LowestPlayerPosition(before).y, 0f)).y - ScriptedJumpMargin;
             float target = y;
             float rise = y - lastPostY;
-            bool jump = rise > 0.05f && rise > ScriptedJumpSpeed * Mathf.Max(Time.deltaTime, 0.001f);
+            // After the game's own update, only a snap counts (its normal climb can be fast late in endless).
+            bool jump = teleportsOnly ? rise > 2f : rise > 0.05f && rise > ScriptedJumpSpeed * Mathf.Max(Time.deltaTime, 0.001f);
             if (jump && y > limit)
             {
                 if (float.IsNaN(pendingJumpY))
@@ -381,11 +382,20 @@ namespace Crew.World
                     }
                     else if (hostDistance > 300f && lowestDistance <= 300f)
                     {
-                        if (float.IsNaN(savedFrameMult))
+                        // Undo the game's 4x. Through the rubberband when that's what sets the speed (the frame
+                        // multiplier also slows how fast the mass's base speed grows), else through the frame multiplier.
+                        if (__state > 0f && lowestDistance * 0.07f * __state * 0.25f >= 1f)
                         {
-                            savedFrameMult = ___speedMultFrameStorage;
+                            mult *= 0.25f;
                         }
-                        ___speedMultFrameStorage *= 0.25f;
+                        else
+                        {
+                            if (float.IsNaN(savedFrameMult))
+                            {
+                                savedFrameMult = ___speedMultFrameStorage;
+                            }
+                            ___speedMultFrameStorage *= 0.25f;
+                        }
                     }
                     ___rubberbandMult = __state * mult;
                 }
@@ -413,6 +423,9 @@ namespace Crew.World
             }
             if (NetSession.Instance.IsHost)
             {
+                // The game's own update can also pull the mass up under the host (a hunt flag, a distance buff):
+                // hold that the same way, so it can't jump past lower teammates.
+                HoldScriptedJumps(__instance, teleportsOnly: true);
                 lastPostY = WorldSpace.ToShared(((Component)__instance).transform.position).y;
             }
             else

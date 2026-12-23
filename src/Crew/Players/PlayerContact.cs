@@ -145,7 +145,7 @@ namespace Crew.Players
             Plugin.Log.LogInfo($"Knocked back {target.DisplayName} ({kind})");
             if (NetSession.Instance.IsLocalBot(target.SteamId))
             {
-                Bot.TestBot.Instance?.Knock(target.SteamId, direction * metersPerSecond);
+                Net.DevHooks.KnockBot?.Invoke(target.SteamId, direction * metersPerSecond);
                 return;
             }
             NetSession.Instance.Send(PacketType.Knockback, w =>

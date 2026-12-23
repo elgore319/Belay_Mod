@@ -104,6 +104,7 @@ namespace Crew.Revive
                 // runOver set, so the next time the whole team died nothing happened.
                 runManager = CL_GameManager.gMan;
                 ResetRun();
+                TeamDiskSave.NewRun();
             }
             if (!Active && runOver && gameOverCheckAt >= 0f && NetSession.Instance.InLobby)
             {
@@ -117,7 +118,7 @@ namespace Crew.Revive
                 return;
             }
             ENT_Player player = ENT_Player.playerObject;
-            if (Spectating && !player.dead)
+            if (Spectating && player != null && !player.dead)
             {
                 Spectating = false;
             }
@@ -131,6 +132,26 @@ namespace Crew.Revive
                 Prompt = "You died. A teammate can revive you at a terminal, or by using a totem.  [" + Plugin.SpectateNextKey.Value + "] next player";
             }
 
+            if (player != null && player.dead && !Spectating && !runOver && teamReloadAt < 0f && !pendingRevive)
+            {
+                // Dead but not spectating (a revive that never landed, or a death the patch missed): show the
+                // spectator again instead of leaving the player stuck on their body.
+                Spectating = true;
+            }
+            if (NetSession.Instance.IsHost && recentRevives.Count > 0)
+            {
+                PruneRecentRevives();
+            }
+            if (landingSince.Count > 0)
+            {
+                // Up again: a later death is a new one, open to totems.
+                List<SteamId> down = DeadMembers();
+                foreach (SteamId id in new List<SteamId>(landingSince.Keys))
+                {
+                    if (!down.Contains(id)) landingSince.Remove(id);
+                }
+            }
+
             if (pendingRevive && Time.unscaledTime >= nextPendingTry)
             {
                 nextPendingTry = Time.unscaledTime + 0.5f;
@@ -139,6 +160,26 @@ namespace Crew.Revive
 
             CheckRunOver();
             CheckGameOverStarted();
+        }
+
+        private void PruneRecentRevives()
+        {
+            List<SteamId> dead = DeadMembers();
+            List<SteamId> done = null;
+            foreach (KeyValuePair<SteamId, float> pair in recentRevives)
+            {
+                if (!dead.Contains(pair.Key) || Time.unscaledTime - pair.Value >= RecentReviveWindow)
+                {
+                    (done ??= new List<SteamId>()).Add(pair.Key);
+                }
+            }
+            if (done != null)
+            {
+                foreach (SteamId id in done)
+                {
+                    recentRevives.Remove(id);
+                }
+            }
         }
 
         private void ResetRun()
@@ -337,7 +378,7 @@ namespace Crew.Revive
                 && Time.timeScale > 0f
                 && !World.CoopPause.InPauseMenu
                 && !UI.CrewMenu.CapturingInput
-                && !Dev.DevTools.Open
+                && !Net.DevHooks.DevMenuOpen
                 && !OS_Manager.inUse
                 && !CommandConsole.IsConsoleVisible();
         }
@@ -371,7 +412,7 @@ namespace Crew.Revive
             {
                 if (id == NetSession.LocalId)
                 {
-                    if (ENT_Player.playerObject.dead)
+                    if (ENT_Player.playerObject != null && ENT_Player.playerObject.dead)
                     {
                         dead.Add(id);
                     }
@@ -658,6 +699,12 @@ namespace Crew.Revive
         {
             List<SteamId> dead = DeadMembers();
             dead.Remove(NetSession.LocalId);
+            // Not someone already revived who's still waiting for their ground: the host would refuse it and the
+            // totem would be used up for nothing.
+            if (Instance != null)
+            {
+                dead.RemoveAll(id => Instance.landingSince.TryGetValue(id, out float at) && Time.unscaledTime - at < RecentReviveWindow);
+            }
             target = dead.Count > 0 ? dead[0] : default;
             return dead.Count > 0;
         }
@@ -690,7 +737,7 @@ namespace Crew.Revive
             {
                 return false;
             }
-            if (Instance.recentRevives.TryGetValue(target, out float at) && Time.unscaledTime - at < 5f)
+            if (Instance.recentRevives.TryGetValue(target, out float at) && Time.unscaledTime - at < RecentReviveWindow)
             {
                 return false;
             }
@@ -757,11 +804,16 @@ namespace Crew.Revive
 
         private void HostApproveRevive(SteamId target, SteamId reviver, Vector3 sharedSpawn, bool free)
         {
-            if (!DeadMembers().Contains(target) || target == reviver)
+            if (!Active || target == reviver)
             {
                 return;
             }
-            if (recentRevives.TryGetValue(target, out float at) && Time.unscaledTime - at < 5f)
+            if (!DeadMembers().Contains(target))
+            {
+                recentRevives.Remove(target);
+                return;
+            }
+            if (recentRevives.TryGetValue(target, out float at) && Time.unscaledTime - at < RecentReviveWindow)
             {
                 return;
             }
@@ -791,8 +843,12 @@ namespace Crew.Revive
         /// <summary>Raised on every machine when someone is revived (target, reviver, spawn in shared space).</summary>
         public static event System.Action<SteamId, SteamId, Vector3> Revived;
 
+        // Every PC: when each teammate was last revived (they can stay down a while until their ground builds).
+        private readonly Dictionary<SteamId, float> landingSince = new Dictionary<SteamId, float>();
+
         private void ApplyRevive(SteamId target, SteamId reviver, Vector3 sharedSpawn, bool free)
         {
+            landingSince[target] = Time.unscaledTime;
             Revived?.Invoke(target, reviver, sharedSpawn);
             // Free revives come from a held totem, or from a climbing bot.
             bool totem = free && !NetSession.Instance.IsLocalBot(reviver);
@@ -811,7 +867,7 @@ namespace Crew.Revive
                 if (!free)
                 {
                     // Paid from the reviver's own wallet only.
-                    CL_GameManager.AddRoaches(-Cost);
+                    CL_GameManager.AddRoaches(-Mathf.Min(Cost, CL_GameManager.GetRoaches()));
                 }
                 RunFlowNotice("Revived " + NetSession.NameOf(target) + (free ? " with a totem" : ""));
             }
@@ -838,6 +894,10 @@ namespace Crew.Revive
 
         /// <summary>How long a revive waits for the ground at its spot before it goes ahead anyway.</summary>
         private const float ReviveWaitLimit = 45f;
+
+        // A revived teammate can stay down for up to ReviveWaitLimit while their ground builds; a second
+        // revive in that time would charge another reviver for nothing. Cleared once they're seen alive.
+        private const float RecentReviveWindow = ReviveWaitLimit + 5f;
 
         private void TryFinishRevive()
         {
@@ -1031,6 +1091,10 @@ namespace Crew.Revive
             if (ReviveSystem.AllowGameOver || ReviveSystem.AllowTeamReload || NetSession.Instance == null || !NetSession.Instance.InLobby)
             {
                 return true;
+            }
+            if (ReviveSystem.Instance.Spectating)
+            {
+                return false; // already down: don't replay the death or reset who you're watching
             }
             __instance.localPlayer.KillEffects(type);
             ReviveSystem.Instance.OnLocalDeath(type);

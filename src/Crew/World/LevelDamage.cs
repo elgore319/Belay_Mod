@@ -30,9 +30,13 @@ namespace Crew.World
 
         private class State
         {
+            public string Id;
             public byte Kind;
             public float Health;
         }
+
+        // A shootable part and a hitbox on one object share an id: keep them apart.
+        private static string Key(string id, byte kind) => kind + ":" + id;
 
         /// <summary>Lowest health per object id this run, from any PC.</summary>
         private readonly Dictionary<string, State> known = new Dictionary<string, State>();
@@ -50,6 +54,60 @@ namespace Crew.World
         private void Start()
         {
             NetSession.Instance.On(PacketType.LevelDamaged, HandleDamaged);
+            NetSession.Instance.OnPeerHello += CatchUpPeer;
+        }
+
+        /// <summary>
+        /// Host: a teammate joined (or came back) with a fresh map: send them what's been shot down so far, now and
+        /// again once they're surely in the run.
+        /// </summary>
+        private void CatchUpPeer(SteamId peer)
+        {
+            if (!NetSession.Instance.IsHost || known.Count == 0)
+            {
+                return;
+            }
+            SendKnownTo(peer);
+            StartCoroutine(SendKnownLater(peer));
+        }
+
+        private System.Collections.IEnumerator SendKnownLater(SteamId peer)
+        {
+            yield return new WaitForSecondsRealtime(20f);
+            if (NetSession.Instance.InLobby && NetSession.Instance.IsHost)
+            {
+                SendKnownTo(peer);
+            }
+        }
+
+        private void SendKnownTo(SteamId peer)
+        {
+            foreach (State st in known.Values)
+            {
+                string id = st.Id;
+                byte kind = st.Kind;
+                float health = st.Health;
+                NetSession.Instance.SendTo(peer, PacketType.LevelDamaged, w =>
+                {
+                    w.Write(id);
+                    w.Write(kind);
+                    w.Write(false);
+                    w.Write(0f);
+                    w.Write("");
+                    w.Write("");
+                    w.Write(health);
+                    w.WriteVector(Vector3.zero);
+                });
+            }
+            Plugin.Log.LogInfo($"Sent {known.Count} damaged object(s) to {NetSession.NameOf(peer)}");
+        }
+
+        /// <summary>The game put this object back to full health (a barnacle tongue letting go): forget its damage.</summary>
+        internal void OnLocalReset(Component c, byte kind)
+        {
+            string key = Key(ButtonSync.ObjectId(c), kind);
+            known.Remove(key);
+            pending.Remove(key);
         }
 
         internal static bool Live => Instance != null && !Applying && !EnemySync.Applying && NetSession.InLobbyRun;
@@ -107,14 +165,16 @@ namespace Crew.World
                 || info.HasTag("player");
         }
 
-        internal void OnLocalDrop(Component c, byte kind, float before, float after, Damageable.DamageInfo info)
+        internal void OnLocalDrop(Component c, byte kind, float before, float after, Damageable.DamageInfo info, float rawAmount, string rawTags)
         {
             string id = ButtonSync.ObjectId(c);
             Remember(id, kind, after);
             bool replay = FromLocalPlayer(info);
-            float amount = info?.amount ?? 0f;
+            // The hit as it came in: the game scales the amount (and may cut it) inside Damage, and the replay goes
+            // through the same Damage on the other PCs.
+            float amount = rawAmount;
             string type = info?.type ?? "";
-            string tags = info?.tags != null ? string.Join("|", info.tags) : "";
+            string tags = rawTags ?? "";
             Vector3 at = WorldSpace.ToShared(info != null && info.position != Vector3.zero ? info.position : c.transform.position);
             Plugin.Log.LogInfo($"Level damage here: {c.name} {before:0.##} -> {after:0.##}{(replay ? " (your hit)" : "")}");
             NetSession.Instance.Send(PacketType.LevelDamaged, w =>
@@ -132,9 +192,9 @@ namespace Crew.World
 
         private void Remember(string id, byte kind, float health)
         {
-            if (!known.TryGetValue(id, out State s))
+            if (!known.TryGetValue(Key(id, kind), out State s))
             {
-                known[id] = new State { Kind = kind, Health = health };
+                known[Key(id, kind)] = new State { Id = id, Kind = kind, Health = health };
             }
             else if (health < s.Health)
             {
@@ -159,15 +219,17 @@ namespace Crew.World
                 return;
             }
             Remember(id, kind, after);
+            string key = Key(id, kind);
             if (!WorldSpace.Ready)
             {
-                pending.Add(id);
+                pending.Add(key);
+                levelsChanged = true; // look again once the world is ready, even if no level spawns after
                 return;
             }
             Component c = Find(id, kind);
             if (c == null)
             {
-                pending.Add(id);
+                pending.Add(key);
                 return;
             }
             var info = new Damageable.DamageInfo
@@ -177,25 +239,25 @@ namespace Crew.World
                 tags = new List<string>(tags.Length > 0 ? tags.Split('|') : new string[0]),
                 position = WorldSpace.ToLocal(at),
             };
-            Apply(c, kind, replay ? info : null, known[id].Health);
+            Apply(c, kind, replay ? info : null, known[key].Health);
         }
 
         private void CatchUp()
         {
             var done = new List<string>();
-            foreach (string id in pending)
+            foreach (string key in pending)
             {
-                if (!known.TryGetValue(id, out State s))
+                if (!known.TryGetValue(key, out State s))
                 {
-                    done.Add(id);
+                    done.Add(key);
                     continue;
                 }
-                Component c = Find(id, s.Kind);
+                Component c = Find(s.Id, s.Kind);
                 if (c != null)
                 {
                     Plugin.Log.LogInfo($"Catching up a teammate's damage on {c.name}");
                     Apply(c, s.Kind, null, s.Health);
-                    done.Add(id);
+                    done.Add(key);
                 }
             }
             foreach (string id in done)
@@ -208,18 +270,19 @@ namespace Crew.World
 
         private static Component Find(string id, byte kind)
         {
-            if (found.TryGetValue(id, out Component hit))
+            string key = Key(id, kind);
+            if (found.TryGetValue(key, out Component hit))
             {
                 if (hit != null)
                 {
                     return hit;
                 }
-                found.Remove(id);
+                found.Remove(key);
             }
             hit = Search(id, kind);
             if (hit != null)
             {
-                found[id] = hit;
+                found[key] = hit;
             }
             return hit;
         }
@@ -364,33 +427,48 @@ namespace Crew.World
     [HarmonyPatch]
     internal static class LevelDamagePatches
     {
+        internal struct Before
+        {
+            public float Health;
+            public float Amount;
+            public string Tags;
+        }
+
+        private static Before Capture(float health, Damageable.DamageInfo info) => new Before
+        {
+            Health = health,
+            Amount = info?.amount ?? 0f,
+            Tags = info?.tags != null ? string.Join("|", info.tags) : "",
+        };
+
         [HarmonyPatch(typeof(UT_Damage), nameof(UT_Damage.Damage), new[] { typeof(Damageable.DamageInfo) })]
         [HarmonyPrefix]
-        private static void DamagePrefix(UT_Damage __instance, out float __state)
+        private static void DamagePrefix(UT_Damage __instance, Damageable.DamageInfo info, out Before __state)
         {
             // NaN: it couldn't be damaged, so the hit did nothing here.
-            __state = __instance != null && __instance.canDamage ? __instance.health : float.NaN;
+            __state = Capture(__instance != null && __instance.canDamage ? __instance.health : float.NaN, info);
         }
 
         [HarmonyPatch(typeof(UT_Damage), nameof(UT_Damage.Damage), new[] { typeof(Damageable.DamageInfo) })]
         [HarmonyPostfix]
-        private static void DamagePostfix(UT_Damage __instance, Damageable.DamageInfo info, float __state)
+        private static void DamagePostfix(UT_Damage __instance, Damageable.DamageInfo info, Before __state)
         {
+            float before = __state.Health;
             // maxHealth 0 means it can't be destroyed (reactive surfaces): nothing lasting to share.
-            if (!LevelDamage.Live || __instance == null || float.IsNaN(__state) || __instance.maxHealth <= 0f)
+            if (!LevelDamage.Live || __instance == null || float.IsNaN(before) || __instance.maxHealth <= 0f)
             {
                 return;
             }
             // Your hits always go out, even when health doesn't move: the Nest elevator's cable takes no damage
             // (damage multiplier 0) but any hit on it drops the elevator.
-            bool dropped = __instance.health < __state - 0.0001f;
+            bool dropped = __instance.health < before - 0.0001f;
             if (!dropped && !LevelDamage.FromLocalPlayer(info))
             {
                 return;
             }
             try
             {
-                LevelDamage.Instance.OnLocalDrop(__instance, LevelDamage.DamageKind, __state, __instance.health, info);
+                LevelDamage.Instance.OnLocalDrop(__instance, LevelDamage.DamageKind, before, __instance.health, info, __state.Amount, __state.Tags);
             }
             catch (System.Exception e)
             {
@@ -400,26 +478,36 @@ namespace Crew.World
 
         [HarmonyPatch(typeof(ENT_Hitbox), nameof(ENT_Hitbox.Damage), new[] { typeof(Damageable.DamageInfo) })]
         [HarmonyPrefix]
-        private static void HitboxPrefix(ENT_Hitbox __instance, out float __state)
+        private static void HitboxPrefix(ENT_Hitbox __instance, Damageable.DamageInfo info, out Before __state)
         {
-            __state = __instance != null ? __instance.health : 0f;
+            __state = Capture(__instance != null ? __instance.health : 0f, info);
         }
 
         [HarmonyPatch(typeof(ENT_Hitbox), nameof(ENT_Hitbox.Damage), new[] { typeof(Damageable.DamageInfo) })]
         [HarmonyPostfix]
-        private static void HitboxPostfix(ENT_Hitbox __instance, Damageable.DamageInfo info, float __state)
+        private static void HitboxPostfix(ENT_Hitbox __instance, Damageable.DamageInfo info, Before __state)
         {
-            if (!LevelDamage.Live || __instance == null || !__instance.independentHealth || __instance.health >= __state - 0.0001f)
+            if (!LevelDamage.Live || __instance == null || !__instance.independentHealth || __instance.health >= __state.Health - 0.0001f)
             {
                 return;
             }
             try
             {
-                LevelDamage.Instance.OnLocalDrop(__instance, LevelDamage.HitboxKind, __state, __instance.health, info);
+                LevelDamage.Instance.OnLocalDrop(__instance, LevelDamage.HitboxKind, __state.Health, __instance.health, info, __state.Amount, __state.Tags);
             }
             catch (System.Exception e)
             {
                 Plugin.Log.LogWarning($"Hit on {__instance.name} not shared: {e.Message}");
+            }
+        }
+
+        [HarmonyPatch(typeof(UT_Damage), nameof(UT_Damage.ResetHealth))]
+        [HarmonyPostfix]
+        private static void ResetHealthPostfix(UT_Damage __instance)
+        {
+            if (LevelDamage.Instance != null && __instance != null && NetSession.InLobbyRun)
+            {
+                LevelDamage.Instance.OnLocalReset(__instance, LevelDamage.DamageKind);
             }
         }
 

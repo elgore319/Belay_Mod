@@ -42,15 +42,16 @@ namespace Crew.World
             });
         }
 
-        private static T FindById<T>(string id) where T : Component => IdLookup.Find<T>(id, FindObjectsInactive.Exclude);
+        private static T FindById<T>(string id, bool inactive = false) where T : Component
+            => IdLookup.Find<T>(id, inactive ? FindObjectsInactive.Include : FindObjectsInactive.Exclude);
 
-        private static void Apply<T>(SteamId origin, string id, System.Action<T> act) where T : Component
+        private static void Apply<T>(SteamId origin, string id, System.Action<T> act, bool inactive = false) where T : Component
         {
             if (origin == NetSession.LocalId || !WorldSpace.Ready)
             {
                 return;
             }
-            T c = FindById<T>(id);
+            T c = FindById<T>(id, inactive);
             if (c == null)
             {
                 return; // already gone here, or not built yet
@@ -74,6 +75,20 @@ namespace Crew.World
         {
             string id = r.ReadString();
             string text = r.ReadString();
+            if (text == InteractorMark)
+            {
+                Apply<UT_ItemInteractor>(origin, id, slot =>
+                {
+                    usedInteractors.RemoveWhere(u => u == null);
+                    if (slot.disableOnInteract && !usedInteractors.Add(slot))
+                    {
+                        return; // already used here
+                    }
+                    ButtonSync.RunShared(() => slot.interactEvent?.Invoke(null), slot.interactEvent);
+                    if (slot.disableOnInteract) slot.DisableObject();
+                }, inactive: true); // some only switch on while the player holds an item up to them
+                return;
+            }
             Apply<UT_InsertableItem>(origin, id, slot =>
             {
                 if (!slot.active || slot.hasBeenPressed)
@@ -84,6 +99,21 @@ namespace Crew.World
                 slot.interactEvent?.Invoke(text);
                 slot.hasBeenPressed = true;
             });
+        }
+
+        // One use per slot each run: a teammate's replay never fires a slot twice.
+        internal static readonly System.Collections.Generic.HashSet<UT_ItemInteractor> usedInteractors = new System.Collections.Generic.HashSet<UT_ItemInteractor>();
+
+        // Rides the item-slot packet so older versions just ignore it.
+        internal const string InteractorMark = "\u0001interactor";
+
+        // Shops, lockers, vending and other personal machines keep their item slots to themselves.
+        internal static bool Personal(Component c)
+        {
+            return OnTerminal(c) || c.GetComponentInParent<ENV_EquipmentLocker>() != null || c.GetComponentInParent<ENV_VendingMachine>() != null
+                || c.GetComponentInParent<ENV_RoachTrader>() != null || c.GetComponentInParent<ENV_ArtifactDevice>() != null
+                || c.GetComponentInParent<ENV_ItemPrinter>() != null || c.GetComponentInParent<ENV_Recycler>() != null
+                || c.GetComponentInParent<ENV_Barterer>() != null || c.GetComponentInParent<ENV_ATM>() != null;
         }
 
         internal static bool OnTerminal(Component c) => c.GetComponentInParent<OS_Computer_Interface>() != null;
@@ -119,6 +149,39 @@ namespace Crew.World
             if (LevelBreaks.Live && !__instance.hasBeenPressed && !LevelBreaks.OnTerminal(__instance))
             {
                 LevelBreaks.Share(PacketType.ItemInserted, __instance, info?.interactionString ?? "");
+            }
+        }
+
+        [HarmonyPatch(typeof(UT_ItemInteractor), nameof(UT_ItemInteractor.Interact))]
+        [HarmonyPrefix]
+        private static void Interactor(UT_ItemInteractor __instance, Clickable.InteractionInfo info)
+        {
+            if (!LevelBreaks.Live || LevelBreaks.Personal(__instance) || !ButtonSync.Shareable(__instance, __instance.interactEvent))
+            {
+                return;
+            }
+            try
+            {
+                Item item = info?.hand?.GetHandItem()?.item;
+                if (item == null || !info.hand.GetHandItem().CanDrop())
+                {
+                    return;
+                }
+                if (__instance.allowBlockedInteraction
+                    && ((__instance.interactWhiteList != null && __instance.interactWhiteList.Count > 0 && !item.HasTagInList(__instance.interactWhiteList))
+                        || (__instance.interactBlockList != null && __instance.interactBlockList.Count > 0 && item.HasTagInList(__instance.interactBlockList))))
+                {
+                    return;
+                }
+                if (__instance.disableOnInteract && !LevelBreaks.usedInteractors.Add(__instance))
+                {
+                    return;
+                }
+                LevelBreaks.Share(PacketType.ItemInserted, __instance, LevelBreaks.InteractorMark);
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't share an item slot: " + e.Message);
             }
         }
 

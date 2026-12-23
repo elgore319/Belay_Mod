@@ -44,6 +44,12 @@ namespace Crew.World
             return IsGatedRoom(level) && Inside(level, worldPos);
         }
 
+        /// <summary>This spot is inside this particular gated room.</summary>
+        internal static bool InRoom(M_Level level, Vector3 worldPos)
+        {
+            return level != null && WorldCatchUp.LevelAt(worldPos) == level && Inside(level, worldPos);
+        }
+
         private static bool Inside(M_Level level, Vector3 worldPos)
         {
             Vector3 local = level.transform.worldToLocalMatrix.MultiplyPoint(worldPos);
@@ -73,11 +79,11 @@ namespace Crew.World
                 {
                     continue;
                 }
-                if (Bot.TestBot.Instance != null && Bot.TestBot.Instance.IsBot(remote.SteamId))
+                if (NetSession.Instance.IsLocalBot(remote.SteamId))
                 {
                     if (ENT_Player.playerObject != null && there(ENT_Player.playerObject.transform.position))
                     {
-                        Bot.TestBot.Instance.BringAlong(remote.SteamId, there);
+                        DevHooks.BringBotAlong?.Invoke(remote.SteamId, there);
                     }
                     continue;
                 }

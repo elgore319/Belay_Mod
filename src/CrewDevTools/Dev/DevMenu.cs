@@ -328,7 +328,7 @@ namespace Crew.Dev
         }
     }
 
-    /// <summary>The dev menu window. Only opens with Ctrl + Shift + F9.</summary>
+    /// <summary>The dev menu window. Opens with Ctrl + Shift + F9 once "Dev menu" is ticked on the main menu.</summary>
     internal class DevTools : MonoBehaviour
     {
         /// <summary>True while the dev window is open (CrewMenu frees the cursor for it).</summary>
@@ -349,11 +349,35 @@ namespace Crew.Dev
 
         private void Update()
         {
+            if (!DevPack.DevMenuEnabled.Value)
+            {
+                if (Open)
+                {
+                    SetOpen(false);
+                }
+                return;
+            }
             if (ShortcutPressed())
             {
                 SetOpen(!Open);
             }
             DevMenu.Tick();
+        }
+
+        /// <summary>Main menu only: the checkbox that turns the dev menu on (Ctrl + Shift + F9 does nothing until it's ticked).</summary>
+        private void DrawMainMenuToggle()
+        {
+            if (CL_GameManager.IsInGame())
+            {
+                return;
+            }
+            bool was = DevPack.DevMenuEnabled.Value;
+            bool now = GUI.Toggle(new Rect(12, Screen.height - 46, 320, 34), was, " Dev menu (Ctrl + Shift + F9)");
+            if (now != was)
+            {
+                DevPack.DevMenuEnabled.Value = now;
+                Plugin.Log.LogInfo("[Dev] Dev menu " + (now ? "enabled" : "disabled") + " from the main menu");
+            }
         }
 
         private void SetOpen(bool value)
@@ -381,10 +405,6 @@ namespace Crew.Dev
 
         private void OnGUI()
         {
-            if (!Open)
-            {
-                return;
-            }
             GUISkin previous = GUI.skin;
             if (UI.CrewTheme.Skin != null)
             {
@@ -392,7 +412,11 @@ namespace Crew.Dev
             }
             try
             {
-                window = GUILayout.Window(0x8E1D3, window, DrawWindow, "CREW DEV");
+                DrawMainMenuToggle();
+                if (Open)
+                {
+                    window = GUILayout.Window(0x8E1D3, window, DrawWindow, "CREW DEV");
+                }
             }
             finally
             {

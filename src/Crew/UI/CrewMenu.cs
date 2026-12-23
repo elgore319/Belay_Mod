@@ -78,7 +78,7 @@ namespace Crew.UI
                 // pause menu closing closes it too.
                 SetOpen(false);
             }
-            bool anyOpen = open || Dev.DevTools.Open;
+            bool anyOpen = open || Net.DevHooks.DevMenuOpen;
             CapturingInput = anyOpen && CL_GameManager.IsInGame();
             if (anyOpen)
             {
@@ -451,7 +451,7 @@ namespace Crew.UI
             {
                 string tag = member == net.HostId ? " (host)" : "";
                 string you = member == NetSession.LocalId ? " (you)" : "";
-                string mods = lobby.HasValue && !net.IsLocalBot(member) && member != LoopbackLink.ClientId
+                string mods = lobby.HasValue && !net.IsLocalBot(member) && member != TestLink.ClientId
                     ? lobby.Value.GetMemberData(new Friend(member), NetSession.KeyMods)
                     : null;
                 string mismatch = !string.IsNullOrEmpty(hostMods) && !string.IsNullOrEmpty(mods) && mods != hostMods

@@ -96,6 +96,11 @@ namespace Crew.Players
         {
             if (!Remotes.TryGetValue(id, out RemotePlayer remote) || remote == null)
             {
+                if (leftAt.TryGetValue(id, out float left) && Time.unscaledTime - left < 10f
+                    && !NetSession.Instance.MemberIds().Contains(id))
+                {
+                    return; // a last update still on its way after they left: don't bring back a ghost
+                }
                 remote = RemotePlayer.Create(id, NetSession.NameOf(id), ColorFor(id));
                 Remotes[id] = remote;
             }
@@ -119,8 +124,11 @@ namespace Crew.Players
             return Palette[(index < 0 ? Remotes.Count : index) % Palette.Length];
         }
 
+        private readonly Dictionary<SteamId, float> leftAt = new Dictionary<SteamId, float>();
+
         private void RemoveRemote(SteamId id)
         {
+            leftAt[id] = Time.unscaledTime;
             if (Remotes.TryGetValue(id, out RemotePlayer remote))
             {
                 if (remote != null)

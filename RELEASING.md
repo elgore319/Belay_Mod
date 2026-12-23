@@ -18,3 +18,7 @@ Rules:
 - Never run the release before the version bump is merged, or the release will report the old version.
 - A tag can't be reused. If a release goes wrong, move to the next version number.
 - `release/Crew.dll` is committed because GitHub's runners can't compile Crew: it builds against the game's DLLs, which must never be committed.
+
+## Dev tools are not in releases
+
+The dev menu, test bots and the local test client live in a separate plugin, `src/CrewDevTools` (see its README). `release/Crew.dll` is built from `src/Crew` alone, so releases never include them. Don't add the dev pack to `installer/make-package.sh` or the Release workflow.

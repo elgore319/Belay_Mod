@@ -56,10 +56,13 @@ namespace Crew.Net
         /// This game's id in the session. Use instead of SteamClient.SteamId, since a local test client has its
         /// own id.
         /// </summary>
-        public static SteamId LocalId => Instance != null && Instance.Loopback.IsClient ? LoopbackLink.ClientId : SteamClient.SteamId;
+        public static SteamId LocalId => Instance != null && Instance.Loopback.IsClient ? TestLink.ClientId : SteamClient.SteamId;
 
-        /// <summary>Second copy of the game on this PC, for solo testing (see LoopbackLink).</summary>
-        public readonly LoopbackLink Loopback = new LoopbackLink();
+        /// <summary>
+        /// Second copy of the game on this PC, for solo testing. Inert unless the dev pack installs its link
+        /// (see TestLink and UseTestLink).
+        /// </summary>
+        public TestLink Loopback { get; private set; } = TestLink.None;
         public bool IsTestClient => Loopback.IsClient;
         public string Status { get; private set; } = "Not connected";
 
@@ -79,9 +82,15 @@ namespace Crew.Net
         {
             Instance = this;
             sendWriter = new BinaryWriter(sendBuffer);
-            if (LoopbackLink.LaunchedAsClient)
+        }
+
+        /// <summary>Dev pack: use its local test client link (already started as client in a test client copy).</summary>
+        public void UseTestLink(TestLink link)
+        {
+            Loopback.Stop();
+            Loopback = link ?? TestLink.None;
+            if (Loopback.IsClient)
             {
-                Loopback.StartClient();
                 Status = "Test client: waiting for the host";
             }
         }
@@ -104,12 +113,12 @@ namespace Crew.Net
             if (Loopback.IsListening)
             {
                 bool wasAlive = Loopback.PeerAlive;
-                Loopback.Poll((channel, packet) => HandleSafe(LoopbackLink.ClientId, packet, channel));
+                Loopback.Poll((channel, packet) => HandleSafe(TestLink.ClientId, packet, channel));
                 if (wasAlive != Loopback.PeerAlive)
                 {
                     if (!Loopback.PeerAlive)
                     {
-                        OnPlayerLeft?.Invoke(LoopbackLink.ClientId);
+                        OnPlayerLeft?.Invoke(TestLink.ClientId);
                     }
                     OnLobbyChanged?.Invoke();
                 }
@@ -291,7 +300,7 @@ namespace Crew.Net
                 List<SteamId> ids = Members.Select(m => m.Id).ToList();
                 if (IsHost && Loopback.PeerAlive)
                 {
-                    ids.Add(LoopbackLink.ClientId);
+                    ids.Add(TestLink.ClientId);
                 }
                 memberCache = ids;
                 memberCacheFrame = Time.frameCount;
@@ -334,9 +343,9 @@ namespace Crew.Net
             {
                 return name;
             }
-            if (id == LoopbackLink.ClientId)
+            if (id == TestLink.ClientId)
             {
-                return LoopbackLink.ClientName;
+                return TestLink.ClientName;
             }
             if (Instance != null && Instance.Loopback.IsClient && Instance.Loopback.Names.TryGetValue(id, out string hostName) && !string.IsNullOrEmpty(hostName))
             {
@@ -547,9 +556,9 @@ namespace Crew.Net
         }
 
         /// <summary>Packets a client sends that the host passes on to every other client.</summary>
-        private static readonly HashSet<PacketType> RelayedByHost = new HashSet<PacketType> { PacketType.DoorOpen, PacketType.ButtonPress, PacketType.HoldInteract, PacketType.LeverAngle, PacketType.HandTouch, PacketType.ItemDrop, PacketType.DoorRequestClose, PacketType.RopePull, PacketType.ZoneEntered, PacketType.Knockback, PacketType.PropKill, PacketType.EnemyHurt, PacketType.EnemyKilled, PacketType.EnemyHit, PacketType.HandholdBroke, PacketType.PropShattered, PacketType.ItemInserted, PacketType.ProjectileFired, PacketType.PlayerGrabbed, PacketType.SpawnerFired, PacketType.PlayerAction, PacketType.PlayerDied, PacketType.RunWon, PacketType.ObjectPlaced, PacketType.ObjectHammered, PacketType.ObjectBroken, PacketType.ItemSettled, PacketType.HarpoonRope, PacketType.WaveSpawned, PacketType.TickSackBurst, PacketType.Blast, PacketType.LevelPulse, PacketType.GantryDrones, PacketType.SeatTaken, PacketType.TeamDiskSave, PacketType.LevelDamaged, PacketType.RunFlagSet, PacketType.MotherEnraged, PacketType.BindingHunterHit };
+        private static readonly HashSet<PacketType> RelayedByHost = new HashSet<PacketType> { PacketType.DoorOpen, PacketType.ButtonPress, PacketType.HoldInteract, PacketType.LeverAngle, PacketType.HandTouch, PacketType.ItemDrop, PacketType.DoorRequestClose, PacketType.RopePull, PacketType.ZoneEntered, PacketType.Knockback, PacketType.PropKill, PacketType.EnemyHurt, PacketType.EnemyKilled, PacketType.EnemyHit, PacketType.HandholdBroke, PacketType.PropShattered, PacketType.ItemInserted, PacketType.ProjectileFired, PacketType.PlayerGrabbed, PacketType.SpawnerFired, PacketType.PlayerAction, PacketType.PlayerDied, PacketType.RunWon, PacketType.ObjectPlaced, PacketType.ObjectHammered, PacketType.ObjectBroken, PacketType.ItemSettled, PacketType.HarpoonRope, PacketType.WaveSpawned, PacketType.TickSackBurst, PacketType.Blast, PacketType.LevelPulse, PacketType.GantryDrones, PacketType.SeatTaken, PacketType.TeamDiskSave, PacketType.LevelDamaged, PacketType.RunFlagSet, PacketType.MotherEnraged, PacketType.BindingHunterHit, PacketType.LeverSnap, PacketType.MapState };
         /// <summary>Frequent state the host passes on without delivery guarantees (a newer copy follows soon).</summary>
-        private static readonly HashSet<PacketType> RelayedUnreliable = new HashSet<PacketType> { PacketType.PropState, PacketType.EnemyStates, PacketType.EnemyShot, PacketType.ItemSound, PacketType.HeldLight, PacketType.LadderNightmare, PacketType.ItemEffect, PacketType.HeldEffects, PacketType.BindingHunters };
+        private static readonly HashSet<PacketType> RelayedUnreliable = new HashSet<PacketType> { PacketType.PropState, PacketType.EnemyStates, PacketType.EnemyShot, PacketType.ItemSound, PacketType.HeldLight, PacketType.LadderNightmare, PacketType.ItemEffect, PacketType.HeldEffects, PacketType.BindingHunters, PacketType.VentHand, PacketType.CraneState };
 
         private readonly Dictionary<PacketType, Action<SteamId, BinaryReader>> handlers =
             new Dictionary<PacketType, Action<SteamId, BinaryReader>>();
@@ -597,7 +606,7 @@ namespace Crew.Net
                 // A test client only ever talks to the host, over the local link.
                 Loopback.SendGame(channel, packet);
             }
-            else if (to == LoopbackLink.ClientId)
+            else if (to == TestLink.ClientId)
             {
                 if (Loopback.PeerAlive)
                 {

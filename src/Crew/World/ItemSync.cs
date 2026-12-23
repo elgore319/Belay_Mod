@@ -81,12 +81,17 @@ namespace Crew.World
 
         internal static bool Live => Instance != null && NetSession.InLobbyRun && !Applying;
 
+        private ulong lobbyId;
+
         private void Update()
         {
             NetSession net = NetSession.Instance;
-            if (net != null && net.InLobby && runId != net.CurrentRun.RunId)
+            ulong lobby = net != null && net.CurrentLobby.HasValue ? net.CurrentLobby.Value.Id.Value : 0;
+            if (net != null && net.InLobby && (runId != net.CurrentRun.RunId || lobby != lobbyId))
             {
+                // Run ids start over in every lobby, so a new lobby is a new run too.
                 runId = net.CurrentRun.RunId;
+                lobbyId = lobby;
                 byId.Clear();
                 idOf.Clear();
                 RemoteCopies.Clear();
@@ -177,6 +182,21 @@ namespace Crew.World
             }
             byId[id] = obj;
             idOf[obj] = id;
+        }
+
+        /// <summary>
+        /// This item is the local player's own (bought, printed, rolled for them): never shared. If it already got a
+        /// shared id (its Start ran before the machine's), that id is dropped.
+        /// </summary>
+        internal void MarkOwn(Item_Object obj)
+        {
+            if (obj == null)
+            {
+                return;
+            }
+            Personal.Add(obj);
+            Forget(obj);
+            levelKeyOf.Remove(obj);
         }
 
         private void Forget(Item_Object obj)
@@ -486,6 +506,11 @@ namespace Crew.World
             {
                 return;
             }
+            // BotTake kept it across scene loads; it belongs to this world again.
+            if (obj.transform.parent == null)
+            {
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(obj.gameObject, UnityEngine.SceneManagement.SceneManager.GetActiveScene());
+            }
             obj.transform.position = localPos;
             obj.gameObject.SetActive(true);
             Rigidbody rb = obj.GetComponent<Rigidbody>();
@@ -607,9 +632,9 @@ namespace Crew.World
                 return;
             }
             Item item = obj.itemData;
-            if (IsOneOff(obj, id))
+            if (oneOff || IsOneOff(obj, id))
             {
-                // One per player: the teammate took theirs, this one is still yours.
+                // One per player (on their PC or ours): the teammate took theirs, this one is still yours.
                 Plugin.Log.LogInfo("Teammate took their copy of " + (item?.prefabName ?? obj.name) + " (" + id + "), yours stays");
                 return;
             }
@@ -859,7 +884,7 @@ namespace Crew.World
             {
                 if (obj != null && !__state.Contains(obj))
                 {
-                    ItemSync.Instance.Personal.Add(obj);
+                    ItemSync.Instance.MarkOwn(obj);
                 }
             }
         }
@@ -873,6 +898,36 @@ namespace Crew.World
         [HarmonyPatch(typeof(ENV_ItemRecoverer), nameof(ENV_ItemRecoverer.SpawnRecoveryItems))]
         [HarmonyPostfix]
         private static void RecovererAfter(HashSet<Item_Object> __state) => PrinterAfter(__state);
+
+        // The shopkeeper's goods are bought by each player on their own PC with their own roaches: a totem, disk,
+        // gun or ammo there mustn't be shared, or the second buyer's paid item is taken away.
+        [HarmonyPatch(typeof(ENV_RoachTrader), "Start")]
+        [HarmonyPostfix]
+        private static void TraderAfter(ENV_RoachTrader __instance)
+        {
+            if (__instance == null || __instance.roachTradeGroups == null || ItemSync.Instance == null || !NetSession.Instance.InLobby)
+            {
+                return;
+            }
+            foreach (ENV_RoachTrader.RoachTradeGroup group in __instance.roachTradeGroups)
+            {
+                if (group?.spawnLocations == null)
+                {
+                    continue;
+                }
+                foreach (Transform spot in group.spawnLocations)
+                {
+                    if (spot == null)
+                    {
+                        continue;
+                    }
+                    foreach (Item_Object obj in spot.GetComponentsInChildren<Item_Object>(true))
+                    {
+                        ItemSync.Instance.MarkOwn(obj);
+                    }
+                }
+            }
+        }
 
         // Artifact pedestals roll each player's own choice of artifacts on their PC: whatever is on yours is
         // yours, even when a teammate rolled the same artifact on theirs.
@@ -888,7 +943,7 @@ namespace Crew.World
             {
                 if (obj != null)
                 {
-                    ItemSync.Instance.Personal.Add(obj);
+                    ItemSync.Instance.MarkOwn(obj);
                 }
             }
         }
@@ -915,7 +970,7 @@ namespace Crew.World
             {
                 if (obj != null && !before.Contains(obj))
                 {
-                    ItemSync.Instance.Personal.Add(obj);
+                    ItemSync.Instance.MarkOwn(obj);
                 }
             }
         }
