@@ -1,7 +1,7 @@
 # Avatar preview
 
-Renders the Belay climber (teammate model) without launching the game, so changes to
-`src/Belay/Players/Avatar/AvatarDesign.cs` can be reviewed as a picture.
+Renders the Crew climber (teammate model) without launching the game, so changes to
+`src/Crew/Players/Avatar/AvatarDesign.cs` can be reviewed as a picture.
 
 ```
 dotnet run -p:GameDir="<White Knuckle install>"   # writes preview.json (needs UnityEngine.CoreModule.dll)
@@ -31,7 +31,7 @@ right hand at the side) and a `grip:<item>` close-up of a right fist. `OLD=1` po
 
 ## Totem
 
-`TOTEM=1 dotnet run ...` adds the co-op disk totem (`src/Belay/Items/TotemLook.cs`): a `totem` figure at world
+`TOTEM=1 dotnet run ...` adds the co-op disk totem (`src/Crew/Items/TotemLook.cs`): a `totem` figure at world
 size and a `hold:Item_Floppy_T1` / `grip:Item_Floppy_T1` figure, and writes its first-person hand sprite to
 `totem-sprite.raw` (128x128 RGBA, rows bottom-up).
 

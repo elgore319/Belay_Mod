@@ -7,11 +7,11 @@ using System.Net.Sockets;
 using Steamworks;
 using UnityEngine;
 
-namespace Belay.Net
+namespace Crew.Net
 {
     /// <summary>
     /// Local link between two game copies on one PC, for solo testing. The host listens on 127.0.0.1 and a
-    /// -belay-testclient copy joins as a real client with a fake id, getting lobby data over this link. Datagram:
+    /// -crew-testclient copy joins as a real client with a fake id, getting lobby data over this link. Datagram:
     /// [kind][...]; 0 = game packet [channel][packet], 1 = host snapshot, 2 = client heartbeat.
     /// </summary>
     public class LoopbackLink : TestLink
@@ -42,7 +42,7 @@ namespace Belay.Net
             udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
             DisableConnReset(udp);
             peer = new IPEndPoint(IPAddress.Loopback, Port);
-            Plugin.Log.LogInfo("Belay test client: connecting to the host on 127.0.0.1:" + Port);
+            Plugin.Log.LogInfo("Crew test client: connecting to the host on 127.0.0.1:" + Port);
         }
 
         /// <summary>Host: start accepting a local test client. Returns false if the port is taken.</summary>
@@ -57,12 +57,12 @@ namespace Belay.Net
                 udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, Port));
                 DisableConnReset(udp);
                 peer = null;
-                Plugin.Log.LogInfo("Belay: listening for a local test client on 127.0.0.1:" + Port);
+                Plugin.Log.LogInfo("Crew: listening for a local test client on 127.0.0.1:" + Port);
                 return true;
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning("Belay: can't listen for a test client: " + e.Message);
+                Plugin.Log.LogWarning("Crew: can't listen for a test client: " + e.Message);
                 udp = null;
                 return false;
             }
@@ -116,7 +116,7 @@ namespace Belay.Net
             }
             catch (Exception e)
             {
-                Plugin.Log.LogDebug("Belay loopback send failed: " + e.Message);
+                Plugin.Log.LogDebug("Crew loopback send failed: " + e.Message);
             }
         }
 
@@ -169,7 +169,7 @@ namespace Belay.Net
                     if (peer == null || !peer.Equals(from))
                     {
                         peer = from;
-                        Plugin.Log.LogInfo("Belay: local test client connected from port " + from.Port);
+                        Plugin.Log.LogInfo("Crew: local test client connected from port " + from.Port);
                     }
                 }
                 lastHeard = Time.unscaledTime;

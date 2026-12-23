@@ -1,5 +1,4 @@
-# Crew (formerly Not Alone, Tethered, and before that Belay) installer for White Knuckle.
-# The plugin keeps its old file and folder names (plugins\Belay\Belay.dll) so updates keep working.
+# Crew installer for White Knuckle.
 # Started by "Install Crew.bat" / "Uninstall Crew.bat". Works with Windows PowerShell 5.1.
 param(
     [switch]$Uninstall,
@@ -108,14 +107,21 @@ try {
     Wait-GameClosed
 
     $plugins  = Join-Path $GameDir "BepInEx\plugins"
-    $belayDir = Join-Path $plugins "Belay"
+    $crewDir = Join-Path $plugins "Crew"
+
+    # Builds from before the move used other folder names. Remove those copies so only one loads.
+    # (Settings move over by themselves the first time Crew starts.)
+    $oldName = "Belay"
+    foreach ($old in @((Join-Path $plugins $oldName), (Join-Path $GameDir "BepInEx\patchers\$oldName"))) {
+        if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
+    }
 
     if ($Uninstall) {
         # Crew's launch updater (a BepInEx patcher it installs itself).
-        $patcherDir = Join-Path $GameDir "BepInEx\patchers\Belay"
+        $patcherDir = Join-Path $GameDir "BepInEx\patchers\Crew"
         if (Test-Path -LiteralPath $patcherDir) { Remove-Item -LiteralPath $patcherDir -Recurse -Force }
-        if (Test-Path -LiteralPath $belayDir) {
-            Remove-Item -LiteralPath $belayDir -Recurse -Force
+        if (Test-Path -LiteralPath $crewDir) {
+            Remove-Item -LiteralPath $crewDir -Recurse -Force
             Say "Crew removed. BepInEx and your other mods were left alone." "Green"
         } else {
             Say "Crew isn't installed in this folder." "Yellow"
@@ -143,14 +149,14 @@ try {
         }
     }
 
-    # 2. Crew itself (still Belay.dll on disk).
+    # 2. Crew itself.
     Say "Installing Crew..."
-    Copy-Item-Safe (Join-Path $Payload "BepInEx\plugins\Belay\Belay.dll") (Join-Path $belayDir "Belay.dll")
+    Copy-Item-Safe (Join-Path $Payload "BepInEx\plugins\Crew\Crew.dll") (Join-Path $crewDir "Crew.dll")
 
     # 3. Other multiplayer mods conflict with Crew. Offer to switch them off (reversible).
     if (Test-Path -LiteralPath $plugins) {
         $others = Get-ChildItem -LiteralPath $plugins -Recurse -Filter "*.dll" -File |
-                  Where-Object { $_.FullName -notlike "$belayDir*" -and $_.Name -match "multi ?player|WKMP|WKMultiMod" }
+                  Where-Object { $_.FullName -notlike "$crewDir*" -and $_.Name -match "multi ?player|WKMP|WKMultiMod" }
         foreach ($dll in $others) {
             Say ""
             Say "Found another multiplayer mod: $($dll.Name)" "Yellow"
@@ -164,7 +170,7 @@ try {
 
     Say ""
     Say "Done! Crew is installed." "Green"
-    Say "Start White Knuckle and pick CREW in the main menu (or press F7)."
+    Say "Start White Knuckle and pick CREW in the main menu."
     Say "Host a lobby and invite friends through Steam. Everyone needs the same Crew version."
     exit 0
 }

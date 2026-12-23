@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using Belay.Players;
+using Crew.Players;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
     /// <summary>
     /// How a climbing bot deals with creatures: it hurries past nearby enemies and swings at one that gets right

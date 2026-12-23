@@ -9,5 +9,5 @@ Use: on the main menu, tick "Dev menu" (bottom left). Then Ctrl + Shift + F9 ope
 
 Remove: double-click "Uninstall Crew Dev Tools.bat".
 
-CrewDevTools.dll here is built from the same commit as release/Belay.dll. After Crew updates, get the
+CrewDevTools.dll here is built from the same commit as release/Crew.dll. After Crew updates, get the
 matching CrewDevTools.dll from that version of the repo and run the installer again.

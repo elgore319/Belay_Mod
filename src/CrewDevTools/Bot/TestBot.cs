@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using Belay.Net;
-using Belay.Players;
-using Belay.Revive;
+using Crew.Net;
+using Crew.Players;
+using Crew.Revive;
 using Steamworks;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
     public enum BotMode
     {
@@ -1400,7 +1400,7 @@ namespace Belay.Bot
                     WorkingDirectory = System.IO.Path.GetDirectoryName(exe),
                 };
                 // Doorstop marks this game with DOORSTOP_* variables so it doesn't load BepInEx twice, and a
-                // child process inherits them, so the copy would start without BepInEx (and without Belay) and
+                // child process inherits them, so the copy would start without BepInEx (and without Crew) and
                 // sit on the main menu. Clear them so the copy loads mods like a normal launch.
                 var inherited = new List<string>();
                 foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())
@@ -1417,7 +1417,7 @@ namespace Belay.Bot
                 }
                 System.Diagnostics.Process.Start(start);
                 testClientLaunched = Time.unscaledTime;
-                Plugin.Log.LogInfo("Started a Belay test client: " + exe);
+                Plugin.Log.LogInfo("Started a Crew test client: " + exe);
             }
             catch (System.Exception e)
             {

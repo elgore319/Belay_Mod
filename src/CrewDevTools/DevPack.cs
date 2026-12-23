@@ -1,10 +1,10 @@
 using BepInEx;
 using BepInEx.Configuration;
-using Belay.Net;
+using Crew.Net;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Belay
+namespace Crew
 {
     /// <summary>
     /// The Crew dev pack: dev menu (Ctrl + Shift + F9), test bots and the local test client. A separate plugin so
@@ -14,7 +14,7 @@ namespace Belay
     [BepInDependency(Plugin.Guid, BepInDependency.DependencyFlags.HardDependency)]
     public class DevPack : BaseUnityPlugin
     {
-        public const string Guid = "elgore319.crew.devtools";
+        public const string Guid = "brasswhuckle.crew.devtools";
         public const string Name = "Crew Dev Tools";
         public const string Version = "1.0.0";
 

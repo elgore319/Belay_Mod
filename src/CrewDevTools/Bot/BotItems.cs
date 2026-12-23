@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using Belay.Players;
-using Belay.World;
+using Crew.Players;
+using Crew.World;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
     /// <summary>
     /// What a climbing bot carries: picks up items it passes, eats when hurt or low on grip, hands items over from
