@@ -556,17 +556,23 @@ namespace Belay.Net
         }
 
         /// <summary>Packets a client sends that the host passes on to every other client.</summary>
-        private static readonly HashSet<PacketType> RelayedByHost = new HashSet<PacketType> { PacketType.DoorOpen, PacketType.ButtonPress, PacketType.HoldInteract, PacketType.LeverAngle, PacketType.HandTouch, PacketType.ItemDrop, PacketType.DoorRequestClose, PacketType.RopePull, PacketType.ZoneEntered, PacketType.Knockback, PacketType.PropKill, PacketType.EnemyHurt, PacketType.EnemyKilled, PacketType.EnemyHit, PacketType.HandholdBroke, PacketType.PropShattered, PacketType.ItemInserted, PacketType.ProjectileFired, PacketType.PlayerGrabbed, PacketType.SpawnerFired, PacketType.PlayerAction, PacketType.PlayerDied, PacketType.RunWon, PacketType.ObjectPlaced, PacketType.ObjectHammered, PacketType.ObjectBroken, PacketType.ItemSettled, PacketType.HarpoonRope, PacketType.WaveSpawned, PacketType.TickSackBurst, PacketType.Blast, PacketType.LevelPulse, PacketType.GantryDrones, PacketType.SeatTaken, PacketType.TeamDiskSave, PacketType.LevelDamaged, PacketType.RunFlagSet, PacketType.MotherEnraged, PacketType.BindingHunterHit };
+        private static readonly bool[] RelayedByHost = Flags(PacketType.DoorOpen, PacketType.ButtonPress, PacketType.HoldInteract, PacketType.LeverAngle, PacketType.HandTouch, PacketType.ItemDrop, PacketType.DoorRequestClose, PacketType.RopePull, PacketType.ZoneEntered, PacketType.Knockback, PacketType.PropKill, PacketType.EnemyHurt, PacketType.EnemyKilled, PacketType.EnemyHit, PacketType.HandholdBroke, PacketType.PropShattered, PacketType.ItemInserted, PacketType.ProjectileFired, PacketType.PlayerGrabbed, PacketType.SpawnerFired, PacketType.PlayerAction, PacketType.PlayerDied, PacketType.RunWon, PacketType.ObjectPlaced, PacketType.ObjectHammered, PacketType.ObjectBroken, PacketType.ItemSettled, PacketType.HarpoonRope, PacketType.WaveSpawned, PacketType.TickSackBurst, PacketType.Blast, PacketType.LevelPulse, PacketType.GantryDrones, PacketType.SeatTaken, PacketType.TeamDiskSave, PacketType.LevelDamaged, PacketType.RunFlagSet, PacketType.MotherEnraged, PacketType.BindingHunterHit);
         /// <summary>Frequent state the host passes on without delivery guarantees (a newer copy follows soon).</summary>
-        private static readonly HashSet<PacketType> RelayedUnreliable = new HashSet<PacketType> { PacketType.PropState, PacketType.EnemyStates, PacketType.EnemyShot, PacketType.ItemSound, PacketType.HeldLight, PacketType.LadderNightmare, PacketType.ItemEffect, PacketType.HeldEffects, PacketType.BindingHunters };
+        private static readonly bool[] RelayedUnreliable = Flags(PacketType.PropState, PacketType.EnemyStates, PacketType.EnemyShot, PacketType.ItemSound, PacketType.HeldLight, PacketType.LadderNightmare, PacketType.ItemEffect, PacketType.HeldEffects, PacketType.BindingHunters);
 
-        private readonly Dictionary<PacketType, Action<SteamId, BinaryReader>> handlers =
-            new Dictionary<PacketType, Action<SteamId, BinaryReader>>();
+        private static bool[] Flags(params PacketType[] types)
+        {
+            var flags = new bool[256];
+            foreach (PacketType t in types) flags[(byte)t] = true;
+            return flags;
+        }
+
+        private readonly Action<SteamId, BinaryReader>[] handlers = new Action<SteamId, BinaryReader>[256];
 
         /// <summary>Register the handler for a gameplay packet type. The origin is the player who sent it.</summary>
         public void On(PacketType type, Action<SteamId, BinaryReader> handler)
         {
-            handlers[type] = handler;
+            handlers[(byte)type] = handler;
         }
 
         /// <summary>Sends a gameplay packet: client to host (which may relay), or host to every client.</summary>
@@ -688,12 +694,12 @@ namespace Belay.Net
                     {
                         SendToAllExcept(data, sender, channel, P2PSend.UnreliableNoDelay);
                     }
-                    else if (RelayedUnreliable.Contains(type))
+                    else if (RelayedUnreliable[(byte)type])
                     {
                         // Passed on the way it came: most updates unreliable, the final one reliable.
                         SendToAllExcept(data, sender, channel, channel == Channels.Reliable ? P2PSend.Reliable : P2PSend.UnreliableNoDelay);
                     }
-                    else if (RelayedByHost.Contains(type))
+                    else if (RelayedByHost[(byte)type])
                     {
                         SendToAllExcept(data, sender, channel, P2PSend.Reliable);
                     }
@@ -725,7 +731,8 @@ namespace Belay.Net
                         OnPlayerLeft?.Invoke(origin);
                         break;
                     default:
-                        if (handlers.TryGetValue(type, out Action<SteamId, BinaryReader> handler))
+                        Action<SteamId, BinaryReader> handler = handlers[(byte)type];
+                        if (handler != null)
                         {
                             handler(origin, reader);
                         }

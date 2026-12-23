@@ -44,6 +44,23 @@ namespace Belay.Revive
         public const string LateJoinDeath = "latejoin";
         public string Prompt { get; private set; }
 
+        private string promptHead, promptName;
+        private KeyCode promptKey;
+
+        // Rebuilds the prompt only when its parts change.
+        private void SetPrompt(string head, string name)
+        {
+            KeyCode key = Plugin.SpectateNextKey.Value;
+            if (Prompt != null && ReferenceEquals(head, promptHead) && name == promptName && key == promptKey)
+            {
+                return;
+            }
+            promptHead = head;
+            promptName = name;
+            promptKey = key;
+            Prompt = name == null ? head + key + "] next player" : head + name + ".  [" + key + "] next player";
+        }
+
         private string lastDeathType = "";
         private int spectateIndex;
         private float allDeadSince = -1f;
@@ -128,7 +145,7 @@ namespace Belay.Revive
                 {
                     spectateIndex++;
                 }
-                Prompt = "You died. A teammate can revive you at a terminal, or by using a totem.  [" + Plugin.SpectateNextKey.Value + "] next player";
+                SetPrompt("You died. A teammate can revive you at a terminal, or by using a totem.  [", null);
             }
 
             if (pendingRevive && Time.unscaledTime >= nextPendingTry)
@@ -302,7 +319,7 @@ namespace Belay.Revive
                     EnsureLevelAt(target.LocalPosition);
                 }
             }
-            Prompt = "Spectating " + target.DisplayName + ".  [" + Plugin.SpectateNextKey.Value + "] next player";
+            SetPrompt("Spectating ", target.DisplayName);
         }
 
         /// <summary>

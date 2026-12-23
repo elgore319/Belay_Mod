@@ -20,6 +20,7 @@ namespace Belay.World
         private const float AboardSlack = 1f;
 
         private readonly Dictionary<Component, System.Action> held = new Dictionary<Component, System.Action>();
+        private readonly List<KeyValuePair<Component, System.Action>> scratch = new List<KeyValuePair<Component, System.Action>>();
 
         private void Awake()
         {
@@ -119,7 +120,9 @@ namespace Belay.World
                 held.Clear();
                 return;
             }
-            foreach (var pair in new List<KeyValuePair<Component, System.Action>>(held))
+            scratch.Clear();
+            scratch.AddRange(held);
+            foreach (var pair in scratch)
             {
                 if (pair.Key == null)
                 {

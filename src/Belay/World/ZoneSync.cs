@@ -17,6 +17,9 @@ namespace Belay.World
         public static ZoneSync Instance { get; private set; }
 
         private readonly Dictionary<UT_TriggerZone, Transform> waiting = new Dictionary<UT_TriggerZone, Transform>();
+        private readonly List<KeyValuePair<UT_TriggerZone, Transform>> scratch = new List<KeyValuePair<UT_TriggerZone, Transform>>();
+
+        internal static readonly AccessTools.FieldRef<UT_TriggerZone, bool> ZoneHasRun = AccessTools.FieldRefAccess<UT_TriggerZone, bool>("hasRun");
 
         internal static bool Applying;
 
@@ -127,10 +130,12 @@ namespace Belay.World
                 if (!Live) waiting.Clear();
                 return;
             }
-            foreach (var pair in new List<KeyValuePair<UT_TriggerZone, Transform>>(waiting))
+            scratch.Clear();
+            scratch.AddRange(waiting);
+            foreach (var pair in scratch)
             {
                 UT_TriggerZone zone = pair.Key;
-                if (zone == null || !Shared(zone, out M_Level level) || Traverse.Create(zone).Field("hasRun").GetValue<bool>())
+                if (zone == null || !Shared(zone, out M_Level level) || ZoneHasRun(zone))
                 {
                     waiting.Remove(zone);
                     continue;
@@ -164,7 +169,7 @@ namespace Belay.World
 
         private static void Fire(UT_TriggerZone zone, Transform who)
         {
-            Traverse.Create(zone).Field("hasRun").SetValue(true);
+            ZoneHasRun(zone) = true;
             zone.onEnter?.Invoke(who != null ? who : zone.transform);
         }
 
@@ -203,8 +208,7 @@ namespace Belay.World
             else zone = IdLookup.Find<UT_TriggerZone>(id);
             if (zone != null)
             {
-                var hasRun = Traverse.Create(zone).Field("hasRun");
-                if (hasRun.GetValue<bool>())
+                if (ZoneHasRun(zone))
                 {
                     return true;
                 }
@@ -216,7 +220,7 @@ namespace Belay.World
                 ButtonSync.Applying = true;
                 try
                 {
-                    hasRun.SetValue(true);
+                    ZoneHasRun(zone) = true;
                     ButtonSync.RunShared(() => zone.onEnter?.Invoke(who), zone.onEnter);
                     Plugin.Log.LogInfo("Teammate started a room sequence: " + id);
                 }
@@ -311,7 +315,7 @@ namespace Belay.World
             {
                 return true; // not our player (items, creatures): leave it to the game
             }
-            if (__instance.runOnce && Traverse.Create(__instance).Field("hasRun").GetValue<bool>())
+            if (__instance.runOnce && ZoneSync.ZoneHasRun(__instance))
             {
                 return true;
             }
