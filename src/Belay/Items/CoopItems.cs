@@ -240,7 +240,7 @@ namespace Belay.Items
                 {
                     continue;
                 }
-                Sprite sprite = def.ButtonSprite ?? SpriteFor(def) ?? sample.purchaseSprite;
+                Sprite sprite = def.ButtonSprite != null ? FitButtonSprite(def, vendor) : SpriteFor(def) ?? sample.purchaseSprite;
                 vendor.purchaseList.Add(new ENV_VendingMachine.Purchase
                 {
                     name = def.Id,
@@ -255,6 +255,140 @@ namespace Belay.Items
                     ignoreUnlocked = true,
                 });
             }
+        }
+
+        private static readonly Dictionary<Sprite, Rect> opaqueRects = new Dictionary<Sprite, Rect>();
+        private static readonly Dictionary<Definition, Sprite> fittedButtons = new Dictionary<Definition, Sprite>();
+
+        // Our own button art is drawn at hand size; shrink it to match the machine's item pictures.
+        private static Sprite FitButtonSprite(Definition def, ENV_VendingMachine vendor)
+        {
+            if (fittedButtons.TryGetValue(def, out Sprite fitted) && fitted != null)
+            {
+                return fitted;
+            }
+            try
+            {
+                var heights = new List<float>();
+                var widths = new List<float>();
+                foreach (ENV_VendingMachine.Purchase p in vendor.purchaseList)
+                {
+                    if (p?.itemObject == null || p.purchaseSprite == null || p.purchaseSprite == def.ButtonSprite)
+                    {
+                        continue;
+                    }
+                    Rect r = OpaqueRect(p.purchaseSprite);
+                    if (r.width > 0 && r.height > 0)
+                    {
+                        heights.Add(r.height / p.purchaseSprite.pixelsPerUnit);
+                        widths.Add(r.width / p.purchaseSprite.pixelsPerUnit);
+                    }
+                }
+                if (heights.Count == 0)
+                {
+                    return def.ButtonSprite;
+                }
+                heights.Sort();
+                widths.Sort();
+                float wantH = heights[heights.Count / 2], wantW = widths[widths.Count / 2];
+                Sprite art = def.ButtonSprite;
+                Rect own = OpaqueRect(art);
+                if (own.width <= 0 || own.height <= 0)
+                {
+                    own = new Rect(0, 0, art.rect.width, art.rect.height);
+                }
+                float ppu = Mathf.Max(own.height / wantH, own.width / wantW);
+                Rect crop = new Rect(art.rect.x + own.x, art.rect.y + own.y, own.width, own.height);
+                fitted = Sprite.Create(art.texture, crop, new Vector2(0.5f, 0.5f), ppu, 0, SpriteMeshType.FullRect);
+                fitted.name = art.name + "_Vendor";
+                fittedButtons[def] = fitted;
+                return fitted;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't fit a vending button picture: " + e.Message);
+                return def.ButtonSprite;
+            }
+        }
+
+        // Pixel box of a sprite's visible part, read back from the GPU since game textures aren't readable.
+        private static Rect OpaqueRect(Sprite sprite)
+        {
+            if (opaqueRects.TryGetValue(sprite, out Rect cached))
+            {
+                return cached;
+            }
+            Rect result = Rect.zero;
+            Texture2D tex = sprite.texture;
+            Rect area = sprite.rect;
+            try
+            {
+                if (sprite.packed)
+                {
+                    area = sprite.textureRect;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            int w = Mathf.RoundToInt(area.width), h = Mathf.RoundToInt(area.height);
+            if (tex != null && w > 0 && h > 0)
+            {
+                RenderTexture rt = null;
+                RenderTexture before = RenderTexture.active;
+                var read = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                try
+                {
+                    Color32[] px;
+                    if (tex.isReadable)
+                    {
+                        Color[] c = tex.GetPixels(Mathf.RoundToInt(area.x), Mathf.RoundToInt(area.y), w, h);
+                        px = new Color32[c.Length];
+                        for (int i = 0; i < c.Length; i++)
+                        {
+                            px[i] = c[i];
+                        }
+                    }
+                    else
+                    {
+                        rt = RenderTexture.GetTemporary(tex.width, tex.height, 0, RenderTextureFormat.ARGB32);
+                        Graphics.Blit(tex, rt);
+                        RenderTexture.active = rt;
+                        read.ReadPixels(new Rect(area.x, area.y, w, h), 0, 0, false);
+                        read.Apply(false);
+                        px = read.GetPixels32();
+                    }
+                    int minX = w, minY = h, maxX = -1, maxY = -1;
+                    for (int y = 0; y < h; y++)
+                    {
+                        for (int x = 0; x < w; x++)
+                        {
+                            if (px[y * w + x].a > 25)
+                            {
+                                minX = Mathf.Min(minX, x);
+                                maxX = Mathf.Max(maxX, x);
+                                minY = Mathf.Min(minY, y);
+                                maxY = Mathf.Max(maxY, y);
+                            }
+                        }
+                    }
+                    if (maxX >= minX && maxY >= minY)
+                    {
+                        result = new Rect(minX, minY, maxX - minX + 1, maxY - minY + 1);
+                    }
+                }
+                finally
+                {
+                    RenderTexture.active = before;
+                    if (rt != null)
+                    {
+                        RenderTexture.ReleaseTemporary(rt);
+                    }
+                    UnityEngine.Object.Destroy(read);
+                }
+            }
+            opaqueRects[sprite] = result;
+            return result;
         }
 
         private static void RememberSprite(ENV_VendingMachine.Purchase p)
