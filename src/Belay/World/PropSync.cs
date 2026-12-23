@@ -145,7 +145,7 @@ namespace Belay.World
         /// <summary>A local test bot only exists on this PC, so its body really does knock props around.</summary>
         private static bool IsLocalBot(RemoteBody body)
         {
-            return body != null && body.Owner != null && Bot.TestBot.Instance != null && Bot.TestBot.Instance.IsBot(body.Owner.SteamId);
+            return body != null && body.Owner != null && NetSession.Instance.IsLocalBot(body.Owner.SteamId);
         }
 
         private static void IgnorePair(Collider body, List<Collider> colliders)

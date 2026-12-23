@@ -337,7 +337,7 @@ namespace Belay.Revive
                 && Time.timeScale > 0f
                 && !World.CoopPause.InPauseMenu
                 && !UI.BelayMenu.CapturingInput
-                && !Dev.DevTools.Open
+                && !Net.DevHooks.DevMenuOpen
                 && !OS_Manager.inUse
                 && !CommandConsole.IsConsoleVisible();
         }

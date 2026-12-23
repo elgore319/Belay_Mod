@@ -33,9 +33,6 @@ namespace Belay
         public static ConfigEntry<KeyCode> VoteNoKey;
         public static ConfigEntry<bool> AutoUpdate;
         public static ConfigEntry<string> UpdateRepo;
-        public static ConfigEntry<KeyCode> BotPovKey;
-        public static ConfigEntry<float> BotFollowDelay;
-        public static ConfigEntry<KeyCode> TestClientAutopilotKey;
         public static ConfigEntry<bool> SolidTeammates;
         public static ConfigEntry<bool> SyncProps;
 
@@ -53,9 +50,6 @@ namespace Belay
             SpectateNextKey = Config.Bind("Revive", "SpectateNextKey", KeyCode.Tab, "While dead, switch which teammate you watch.");
             SendRate = Config.Bind("Network", "SendRate", 20, "Player state updates sent per second.");
             AutoUpdate = Config.Bind("Updates", "AutoUpdate", true, "Install new Crew releases when the game starts, and check for new ones every 10 minutes while it runs.");
-            BotPovKey = Config.Bind("Test Bot", "PovWindowKey", KeyCode.F8, "Shows or hides the test bot's point-of-view window.");
-            TestClientAutopilotKey = Config.Bind("Test Bot", "TestClientAutopilotKey", KeyCode.F9, "In the test client window: switch between following you automatically and playing it yourself.");
-            BotFollowDelay = Config.Bind("Test Bot", "FollowDelay", 2f, "Seconds the test client window trails behind you when it follows you.");
             SolidTeammates = Config.Bind("Teammates", "SolidTeammates", true, "Teammates are solid: you bump into them, can stand on them, grip them to climb them, and lift them while you stand or hold the wall.");
             SyncProps = Config.Bind("World", "SyncProps", true, "Boxes and other loose physics objects move the same for everyone.");
             UpdateRepo = Config.Bind("Updates", "UpdateRepo", "elgore319/Belay_Mod", "GitHub repo (owner/name) whose releases Crew updates from.");
@@ -77,8 +71,6 @@ namespace Belay
             gameObject.AddComponent<InteractionSync>();
             gameObject.AddComponent<ItemSync>();
             gameObject.AddComponent<PlacedSync>();
-            gameObject.AddComponent<Dev.DevTools>();
-            gameObject.AddComponent<Dev.PlacementPhotos>();
             gameObject.AddComponent<PropSync>();
             gameObject.AddComponent<EnemySync>();
             gameObject.AddComponent<EnemyMotion>();
@@ -119,16 +111,12 @@ namespace Belay
             gameObject.AddComponent<GameMenuEntry>();
             gameObject.AddComponent<DeathFeed>();
             gameObject.AddComponent<Diagnostics.FocusLog>();
-            if (Net.LoopbackLink.LaunchedAsClient)
+            // Dev tools (dev menu, test bots, test client) live in the separate CrewDevTools pack, not here.
+            if (!TestLink.LaunchedAsClient)
             {
-                // Second copy of the game for solo testing: never self-update, never write saves.
-                Bot.TestClient.Install(gameObject, harmony);
-            }
-            else
-            {
+                // A second copy of the game started for solo testing never self-updates.
                 gameObject.AddComponent<Updater>();
             }
-            gameObject.AddComponent<Bot.TestBot>();
 
             Log.LogInfo($"{Name} {Version} loaded");
         }

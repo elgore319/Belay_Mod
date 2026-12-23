@@ -73,11 +73,11 @@ namespace Belay.World
                 {
                     continue;
                 }
-                if (Bot.TestBot.Instance != null && Bot.TestBot.Instance.IsBot(remote.SteamId))
+                if (NetSession.Instance.IsLocalBot(remote.SteamId))
                 {
                     if (ENT_Player.playerObject != null && there(ENT_Player.playerObject.transform.position))
                     {
-                        Bot.TestBot.Instance.BringAlong(remote.SteamId, there);
+                        DevHooks.BringBotAlong?.Invoke(remote.SteamId, there);
                     }
                     continue;
                 }
