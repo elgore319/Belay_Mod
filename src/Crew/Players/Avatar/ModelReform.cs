@@ -4,10 +4,6 @@ using UnityEngine.Rendering;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// Totem revive on a teammate shown as a game model (<see cref="ReformModel"/>): bones and muscle along its
-    /// rig, then skin, then the model itself. Works on mesh copies and restores the originals after.
-    /// </summary>
     internal sealed class ModelReform
     {
         private sealed class Surface
@@ -19,7 +15,6 @@ namespace Crew.Players.Avatar
             public int[] Triangles;
             public float[] Keys, SkinKeys;
             public float ClothesBuilt = -1f, SkinBuilt = -1f;
-            /// <summary>No copy could be made: the model just appears once the clothes are half grown.</summary>
             public bool Pop;
         }
 
@@ -42,7 +37,6 @@ namespace Crew.Players.Avatar
 
         private static readonly HashSet<string> warned = new HashSet<string>();
 
-        /// <summary>Everything this revive draws; the climber leaves these on while it hides itself.</summary>
         public Transform Holder => holder;
 
         public static ModelReform Create(GameModelAvatar model, Transform parent, Mesh boneMesh, Material bone, Material muscle, Material skin)
@@ -65,7 +59,6 @@ namespace Crew.Players.Avatar
             holder = new GameObject("ModelReform").transform;
             holder.SetParent(parent, false);
 
-            // The rig: every bone any of the model's renderers is skinned to.
             var bones = new List<Transform>();
             foreach (SkinnedMeshRenderer r in model.Model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
@@ -126,8 +119,6 @@ namespace Crew.Players.Avatar
                 }
             }
 
-            // Bone positions in the model's own space, as it stands now (just built, at rest), and the
-            // body's surface in the same space, to measure how thick it is around each bone.
             Matrix4x4 toModel = model.Model.worldToLocalMatrix;
             var bonePositions = new Vector3[bones.Count];
             for (int i = 0; i < bones.Count; i++)
@@ -141,7 +132,6 @@ namespace Crew.Players.Avatar
                 {
                     continue;
                 }
-                // The copy goes on now (fully grown until the first frame), so it can be baked in its pose.
                 s.Renderer.sharedMesh = s.Clothes;
                 var baked = new Mesh();
                 s.Renderer.BakeMesh(baked, true);
@@ -175,7 +165,6 @@ namespace Crew.Players.Avatar
                 p.Muscle.GetComponent<MeshFilter>().sharedMesh = stageMuscle[p.Stage];
             }
 
-            // Spread keys and the skin, per surface, in each mesh's own (bind) space.
             int seed = 0;
             foreach (Surface s in surfaces)
             {
@@ -201,7 +190,6 @@ namespace Crew.Players.Avatar
                 }
                 s.Keys = ReformModel.SpreadKeys(s.Vertices, s.Triangles, meshBones, meshParents.ToArray(), 31 + seed);
                 s.SkinKeys = ReformModel.SpreadKeys(s.Vertices, s.Triangles, meshBones, meshParents.ToArray(), 977 + seed);
-                // The inset is measured in the model's space; the mesh may be in other units.
                 float meshUnits = MeshUnitsPerModelUnit(s, model.Model);
                 s.Inset = ReformModel.Inset(s.Vertices, s.Clothes.normals, inset * meshUnits);
                 s.Skin = Object.Instantiate(s.Clothes);
@@ -231,7 +219,6 @@ namespace Crew.Players.Avatar
 
         private static float MeshUnitsPerModelUnit(Surface s, Transform model)
         {
-            // How long one unit of the model's space is in the mesh's bind space, from the renderer's transform.
             Vector3 scale = (model.worldToLocalMatrix * s.Renderer.transform.localToWorldMatrix).lossyScale;
             return 1f / Mathf.Max(1e-4f, Mathf.Abs(scale.x));
         }
@@ -248,7 +235,6 @@ namespace Crew.Players.Avatar
             return go.transform;
         }
 
-        /// <summary>This frame of the revive, <paramref name="t"/> seconds in.</summary>
         public void Apply(float t, bool visible)
         {
             if (holder.gameObject.activeSelf != visible)
@@ -329,7 +315,6 @@ namespace Crew.Players.Avatar
                 {
                     continue;
                 }
-                // Thickness from the rest pose, scaled with how big the model is in the world now.
                 float radius = p.Radius * length / Mathf.Max(1e-4f, p.BindLength);
                 Vector3 scale = ReformModel.SegmentScale(radius, length);
                 Vector3 dir = (b - a) / length;
@@ -359,7 +344,6 @@ namespace Crew.Players.Avatar
             mesh.vertices = s.Output;
         }
 
-        /// <summary>Puts the model's own meshes back and throws the revive's pieces away.</summary>
         public void End()
         {
             foreach (Surface s in surfaces)
@@ -396,10 +380,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>
-        /// The mesh split into small separate triangles (<see cref="ReformModel.Split"/>) with UVs and bone
-        /// weights carried over.
-        /// </summary>
         private static Mesh Split(Mesh source)
         {
             Vector3[] vertices = source.vertices;
@@ -486,7 +466,7 @@ namespace Crew.Players.Avatar
             mix[bone] = had + weight;
         }
 
-        /// <summary>The four strongest bones of a blend, normalized, as Unity's 4-bone skinning wants.</summary>
+        // The four strongest bones of a blend, normalized, as Unity's 4-bone skinning wants
         private static BoneWeight Strongest(Dictionary<int, float> mix)
         {
             var top = new List<KeyValuePair<int, float>>(mix);
@@ -505,10 +485,6 @@ namespace Crew.Players.Avatar
             return w;
         }
 
-        /// <summary>
-        /// A modifiable mesh copy. Game meshes usually aren't CPU-readable, so buffers are read back from the GPU
-        /// into a matching mesh. Null if that fails.
-        /// </summary>
         private static Mesh ReadableCopy(Mesh source)
         {
             if (source.isReadable)
@@ -557,7 +533,6 @@ namespace Crew.Players.Avatar
                 }
                 copy.bindposes = source.bindposes;
                 copy.bounds = source.bounds;
-                // Check it came back: the positions should fill the mesh's own bounds.
                 Bounds expected = source.bounds;
                 Vector3[] v = copy.vertices;
                 Bounds got = new Bounds(v.Length > 0 ? v[0] : Vector3.zero, Vector3.zero);

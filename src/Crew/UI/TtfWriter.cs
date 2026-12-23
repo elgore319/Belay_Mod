@@ -5,23 +5,14 @@ using System.Text;
 
 namespace Crew.UI
 {
-    /// <summary>
-    /// Writes a minimal TrueType font made of square pixels, so the game's bitmap font loads at any size (see
-    /// GameFont). No Unity dependencies.
-    /// </summary>
     internal static class TtfWriter
     {
-        /// <summary>One character: a grid of filled pixels, row 0 at the top.</summary>
         internal class Glyph
         {
             public int Codepoint;
-            /// <summary>Horizontal advance in pixels.</summary>
             public int Advance;
-            /// <summary>Left edge of the pixel grid, in pixels from the pen position.</summary>
             public int Left;
-            /// <summary>Top edge of the pixel grid, in pixels above the baseline.</summary>
             public int Top;
-            /// <summary>[x, y] with y = 0 the top row.</summary>
             public bool[,] Pixels;
         }
 
@@ -30,7 +21,6 @@ namespace Crew.UI
             public int X0, Y0, X1, Y1;
         }
 
-        /// <param name="unitsPerPixel">Font units per source pixel; unitsPerEm = pixelsPerEm * unitsPerPixel.</param>
         public static byte[] Build(string family, IList<Glyph> glyphs, int pixelsPerEm, int ascentPx, int descentPx, int unitsPerPixel = 10)
         {
             int upp = unitsPerPixel;
@@ -38,7 +28,6 @@ namespace Crew.UI
             var sorted = new List<Glyph>(glyphs);
             sorted.RemoveAll(g => g.Codepoint <= 0 || g.Codepoint > 0xFFFE);
             sorted.Sort((a, b) => a.Codepoint.CompareTo(b.Codepoint));
-            // Drop duplicates.
             for (int i = sorted.Count - 1; i > 0; i--)
             {
                 if (sorted[i].Codepoint == sorted[i - 1].Codepoint)
@@ -47,7 +36,7 @@ namespace Crew.UI
                 }
             }
 
-            int numGlyphs = sorted.Count + 1; // + .notdef
+            int numGlyphs = sorted.Count + 1;
             var glyf = new MemoryStream();
             var loca = new List<uint> { 0 };
             var advances = new List<int> { 0 };
@@ -55,7 +44,7 @@ namespace Crew.UI
             int maxPoints = 0, maxContours = 0;
             int xMinAll = 0, yMinAll = 0, xMaxAll = 0, yMaxAll = 0, advMax = 0;
             bool any = false;
-            loca.Add(0); // .notdef is empty
+            loca.Add(0);
 
             foreach (Glyph g in sorted)
             {
@@ -69,14 +58,12 @@ namespace Crew.UI
                     loca.Add((uint)glyf.Length);
                     continue;
                 }
-                // Pixel (x, y) covers font units [Left + x, Left + x + 1] by [Top - y - 1, Top - y].
                 int xMin = int.MaxValue, yMin = int.MaxValue, xMax = int.MinValue, yMax = int.MinValue;
                 var pts = new List<int[]>();
                 foreach (Rect r in rects)
                 {
                     int x0 = (g.Left + r.X0) * upp, x1 = (g.Left + r.X1) * upp;
                     int yTop = (g.Top - r.Y0) * upp, yBottom = (g.Top - r.Y1) * upp;
-                    // Clockwise with y up: bottom-left, top-left, top-right, bottom-right.
                     pts.Add(new[] { x0, yBottom });
                     pts.Add(new[] { x0, yTop });
                     pts.Add(new[] { x1, yTop });
@@ -104,10 +91,10 @@ namespace Crew.UI
                 {
                     w.U16(i * 4 + 3);
                 }
-                w.U16(0); // no instructions
+                w.U16(0);
                 for (int i = 0; i < pts.Count; i++)
                 {
-                    glyf.WriteByte(0x01); // on curve, 16-bit deltas
+                    glyf.WriteByte(0x01);
                 }
                 int px = 0;
                 foreach (int[] p in pts)
@@ -132,17 +119,15 @@ namespace Crew.UI
             int descent = Math.Abs(descentPx) * upp;
             var tables = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
 
-            // head
             {
                 var s = new MemoryStream(); var w = new BigEndian(s);
                 w.U32(0x00010000); w.U32(0x00010000); w.U32(0); w.U32(0x5F0F3CF5);
                 w.U16(0x000B); w.U16(unitsPerEm);
-                w.U32(0); w.U32(0); w.U32(0); w.U32(0); // created, modified
+                w.U32(0); w.U32(0); w.U32(0); w.U32(0);
                 w.I16(xMinAll); w.I16(yMinAll); w.I16(xMaxAll); w.I16(yMaxAll);
                 w.U16(0); w.U16(8); w.I16(2); w.I16(1); w.I16(0);
                 tables["head"] = s.ToArray();
             }
-            // hhea
             {
                 var s = new MemoryStream(); var w = new BigEndian(s);
                 w.U32(0x00010000); w.I16(ascent); w.I16(-descent); w.I16(0);
@@ -152,14 +137,12 @@ namespace Crew.UI
                 w.I16(0); w.U16(numGlyphs);
                 tables["hhea"] = s.ToArray();
             }
-            // maxp
             {
                 var s = new MemoryStream(); var w = new BigEndian(s);
                 w.U32(0x00010000); w.U16(numGlyphs); w.U16(maxPoints); w.U16(maxContours);
                 w.U16(0); w.U16(0); w.U16(2); w.U16(0); w.U16(0); w.U16(0); w.U16(0); w.U16(0); w.U16(0); w.U16(0); w.U16(0);
                 tables["maxp"] = s.ToArray();
             }
-            // hmtx
             {
                 var s = new MemoryStream(); var w = new BigEndian(s);
                 for (int i = 0; i < numGlyphs; i++)
@@ -168,7 +151,6 @@ namespace Crew.UI
                 }
                 tables["hmtx"] = s.ToArray();
             }
-            // loca (long)
             {
                 var s = new MemoryStream(); var w = new BigEndian(s);
                 foreach (uint o in loca)
@@ -183,7 +165,6 @@ namespace Crew.UI
                 tables["glyf"] = new byte[4];
             }
             tables["cmap"] = Cmap(sorted);
-            // OS/2 version 4
             {
                 var s = new MemoryStream(); var w = new BigEndian(s);
                 int avg = sorted.Count > 0 ? advances[1] : unitsPerEm / 2;
@@ -192,8 +173,8 @@ namespace Crew.UI
                 {
                     w.I16(unitsPerEm / 2);
                 }
-                w.I16(0); // sFamilyClass
-                s.Write(new byte[10], 0, 10); // panose
+                w.I16(0);
+                s.Write(new byte[10], 0, 10);
                 w.U32(1); w.U32(0); w.U32(0); w.U32(0);
                 s.Write(Encoding.ASCII.GetBytes("BLAY"), 0, 4);
                 w.U16(0x40);
@@ -206,7 +187,6 @@ namespace Crew.UI
                 tables["OS/2"] = s.ToArray();
             }
             tables["name"] = Name(family);
-            // post version 3
             {
                 var s = new MemoryStream(); var w = new BigEndian(s);
                 w.U32(0x00030000); w.U32(0); w.I16(-upp); w.I16(upp); w.U32(1); w.U32(0); w.U32(0); w.U32(0); w.U32(0);
@@ -216,7 +196,6 @@ namespace Crew.UI
             return Assemble(tables);
         }
 
-        /// <summary>Covers the filled pixels with rectangles: runs in each row, merged downwards when identical.</summary>
         private static List<Rect> Rectangles(bool[,] pixels)
         {
             var result = new List<Rect>();
@@ -225,7 +204,7 @@ namespace Crew.UI
                 return result;
             }
             int w = pixels.GetLength(0), h = pixels.GetLength(1);
-            var open = new Dictionary<long, int>(); // (x0, x1) -> index into result of the rect ending at the previous row
+            var open = new Dictionary<long, int>();
             for (int y = 0; y < h; y++)
             {
                 var next = new Dictionary<long, int>();
@@ -263,7 +242,6 @@ namespace Crew.UI
 
         private static byte[] Cmap(List<Glyph> sorted)
         {
-            // Format 4, one segment per run of consecutive codepoints with consecutive glyph ids.
             var starts = new List<int>();
             var ends = new List<int>();
             var deltas = new List<int>();

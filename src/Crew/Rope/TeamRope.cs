@@ -5,42 +5,28 @@ using UnityEngine;
 
 namespace Crew.Rope
 {
-    /// <summary>
-    /// One rope between two teammates, simulated like the game's ENV_Rope (verlet points, gravity, drag, length)
-    /// and tied to each harness. It drapes and catches on ledges, draws with the game's rope model, and every segment is a
-    /// handhold. Each PC simulates ropes itself; only player positions are networked.
-    /// </summary>
     public class TeamRope : MonoBehaviour
     {
-        /// <summary>Rest distance between simulated points (meters).</summary>
         private const float NodeSpacing = 0.4f;
         private const float Radius = 0.017f;
-        /// <summary>How far points are kept off surfaces.</summary>
         private const float SurfaceGap = 0.03f;
-        /// <summary>
-        /// Matches the game's heavy gravity (bots use 16); at 9.81 the rope floated like it was underwater.
-        /// </summary>
+        // Matches the game's heavy gravity; at 9.81 the rope floated like it was underwater
         private const float Gravity = 18f;
-        /// <summary>Velocity kept per step (air drag).</summary>
         private const float Damping = 0.98f;
-        /// <summary>Share of sliding speed lost per step while touching a surface.</summary>
         private const float Friction = 0.35f;
         private const int Iterations = 24;
-        /// <summary>A held point weighs this much more than a bare rope point (it's carrying a climber).</summary>
         private const float HeldInverseMass = 0.04f;
-        /// <summary>Segments next to your own harness can't be grabbed, so looking down while climbing grabs the wall.</summary>
+        // Segments next to your own harness can't be grabbed, so looking down while climbing grabs the wall
         private const float NoGrabNearHarness = 1.2f;
 
-        // The game's swinging ropes: swingSpeed 4 * 2.5 as push, swingDrag 20 on the hands.
+        // The game's swinging ropes: swingSpeed 4 * 2.5 as push, swingDrag 20 on the hands
         private const float SwingAccel = 16f;
         private const float SwingHandDrag = 20f;
-        /// <summary>ENT_Player velocity units per m/s (it moves vel * 175 m per second), and AddForce(v) adds v / 10.</summary>
         private const float VelToMetersPerSecond = 175f;
         private const float ForceToVel = 0.1f;
 
         private const int Sides = 6;
         private const int Subdivisions = 3;
-        /// <summary>Rope length covered by one repeat of the texture.</summary>
         private const float TextureMeters = 0.32f;
 
         public SteamId EndA { get; private set; }
@@ -48,10 +34,9 @@ namespace Crew.Rope
         public float Length { get; private set; }
         public bool Live { get; private set; }
 
-        /// <summary>True while the local player is swinging on this rope (sprint held, like the game's ropes).</summary>
+        // True while the local player is swinging on this rope
         public bool Swinging { get; private set; }
 
-        /// <summary>The point the local player is hanging from, or -1.</summary>
         public int HeldNode { get; private set; } = -1;
 
         private int count;
@@ -86,10 +71,6 @@ namespace Crew.Rope
             return rope;
         }
 
-        /// <summary>
-        /// A rope hanging from a fixed anchor (e.g. a harpoon head with nothing behind you): top pinned, bottom
-        /// free.
-        /// </summary>
         public static TeamRope CreateHanging(Vector3 anchorShared, float length)
         {
             var go = new GameObject("Crew_HangingRope");
@@ -101,7 +82,6 @@ namespace Crew.Rope
             return rope;
         }
 
-        /// <summary>A rope between two fixed points (a harpoon line): both ends pinned, the middle sags.</summary>
         public static TeamRope CreateFixed(Vector3 anchorShared, Vector3 otherShared, float length)
         {
             var go = new GameObject("Crew_FixedRope");
@@ -118,10 +98,8 @@ namespace Crew.Rope
         private bool hanging;
         private bool fixedEnd;
 
-        /// <summary>For a fixed rope: its second pinned end, in shared space.</summary>
         public Vector3 OtherShared { get; private set; }
 
-        /// <summary>For a hanging rope: its fixed top, in shared (offset-free) space.</summary>
         public Vector3 AnchorShared { get; private set; }
 
         public bool Hanging => hanging;
@@ -129,8 +107,6 @@ namespace Crew.Rope
         public bool Joins(SteamId a, SteamId b) => EndA == a && EndB == b;
 
         public bool AttachedTo(SteamId id) => EndA == id || EndB == id;
-
-        // ------------------------------------------------------------------ setup
 
         private void Build(float length)
         {
@@ -177,10 +153,7 @@ namespace Crew.Rope
             }
         }
 
-        /// <summary>
-        /// A layer grab casts see. "Interactable No Collide" is what game ropes use, so the rope never shoves the
-        /// player.
-        /// </summary>
+        // A layer grab casts see
         private static int HoldLayer
         {
             get
@@ -232,8 +205,6 @@ namespace Crew.Rope
             mesh.triangles = triangles;
         }
 
-        // ------------------------------------------------------------------ ends
-
         private static Vector3 LocalHarness(ENT_Player player) => player.transform.position + Vector3.down * 0.4f;
 
         private static bool TryEnd(SteamId id, out Vector3 point)
@@ -258,7 +229,6 @@ namespace Crew.Rope
             return true;
         }
 
-        /// <summary>Where an end is pinned. A hanging rope's bottom end is free, so it has none.</summary>
         private bool TryEndAt(int end, out Vector3 point)
         {
             if (hanging)
@@ -276,9 +246,6 @@ namespace Crew.Rope
 
         private bool IsLocal(int end) => !hanging && (end == 0 ? EndA : EndB) == NetSession.LocalId;
 
-        // ------------------------------------------------------------------ simulation
-
-        /// <summary>Runs one physics step. Returns false (and hides the rope) when an end is missing.</summary>
         public bool Step(float dt, bool visible)
         {
             bool freeEnd = hanging && !fixedEnd;
@@ -299,7 +266,6 @@ namespace Crew.Rope
             {
                 Vector3 delta = Vector3.up * (offset - lastOffset);
                 Shift(delta);
-                // The ends moved with the world: that isn't a teleport, so the rope keeps its swing.
                 lastA += delta;
                 lastB += delta;
                 if (freeEnd)
@@ -320,15 +286,13 @@ namespace Crew.Rope
             int held = FindHeldNode(player);
             if (held != HeldNode && held >= 0 && HeldNode < 0)
             {
-                // First grab: the rope takes the climber's momentum at the grab point. Never upward: a rope
-                // can't be thrown up by grabbing it (jumping and regrabbing would climb the air).
+                // First grab: the rope takes the climber's momentum at the grab point
                 Vector3 v = player.GetVelocity() * VelToMetersPerSecond;
                 v.y = Mathf.Min(v.y, 0f);
                 prev[held] = pos[held] - v * dt;
             }
             HeldNode = held;
-            // Holding your own rope: the bit between your harness and your hands is slack and must never
-            // lift the point you hang from, or climbing up would drag the grip up with you, forever.
+            // Holding your own rope: never lift the hang point, or the grip climbs with you
             slackFrom = slackTo = -1;
             if (held > 0 && held < count - 1)
             {
@@ -364,8 +328,6 @@ namespace Crew.Rope
 
             if (held > 0 && held < count - 1)
             {
-                // Which point the climber hangs from on each side: the far end, or the ledge in between.
-                // Our own harness doesn't count: the rope between it and our hands is slack.
                 for (int end = 0; end < 2; end++)
                 {
                     heldPivots[end] = IsLocal(end) || freeEnd && end == 1 ? -1 : PivotIndex(held, pos[held], end == 0 ? 0 : count - 1);
@@ -385,7 +347,7 @@ namespace Crew.Rope
                 {
                     HoldUp(held, heldPivots);
                 }
-                // Only harpoon ropes rest on the world; the team rope passes through objects so it can't snag.
+                // Only harpoon ropes rest on the world; the team rope passes through objects so it can't snag
                 if (hanging && (it == Iterations / 2 || it == Iterations - 1))
                 {
                     Collide();
@@ -424,7 +386,7 @@ namespace Crew.Rope
             }
         }
 
-        /// <summary>A rope only pulls: points may bunch up but never sit farther apart than the spacing.</summary>
+        // A rope only pulls: points may bunch up but never sit farther apart than the spacing
         private void Constrain(int j)
         {
             float w0 = invMass[j], w1 = invMass[j + 1];
@@ -449,10 +411,7 @@ namespace Crew.Rope
             pos[j + 1] -= fix * w1;
         }
 
-        /// <summary>
-        /// A hanging climber would stretch the chain, so the grabbed point is held within its share of rope from
-        /// each far end (or the edge it runs over): it swings but can't drop further.
-        /// </summary>
+        // Clamp the grabbed point so a hanging climber can't stretch the chain
         private void HoldUp(int held, int[] pivots)
         {
             for (int end = 0; end < 2; end++)
@@ -460,7 +419,7 @@ namespace Crew.Rope
                 int pivotIndex = pivots[end];
                 if (pivotIndex < 0)
                 {
-                    continue; // our own harness: the rope between it and our hands is just slack
+                    continue;
                 }
                 Vector3 pivot = pos[pivotIndex];
                 float available = Mathf.Max(0.3f, Mathf.Abs(pivotIndex - held) * spacing);
@@ -496,14 +455,10 @@ namespace Crew.Rope
             }
         }
 
-        /// <summary>
-        /// From <paramref name="from"/> toward an end, the last point in straight line of sight from <paramref
-        /// name="fromPos"/>: the end itself, or the ledge the rope bends over.
-        /// </summary>
         public int PivotIndex(int from, Vector3 fromPos, int endIndex)
         {
             int step = endIndex > from ? 1 : -1;
-            // The team rope passes through objects, so it never bends round a ledge: it pulls straight at the end.
+            // The team rope passes through objects, so it never bends round a ledge: it pulls straight at the end
             if (!hanging || !WorldProbe.Blocked(fromPos, pos[endIndex]))
             {
                 return endIndex;
@@ -520,7 +475,6 @@ namespace Crew.Rope
             return last == from ? from + step : last;
         }
 
-        /// <summary>For the local player's end of this rope: the point the rope pulls them toward.</summary>
         public void LocalPivot(Vector3 me, out Vector3 pivot, out float available, out bool wrapped)
         {
             bool localIsA = EndA == NetSession.LocalId;
@@ -529,11 +483,8 @@ namespace Crew.Rope
             int index = PivotIndex(from, me, far);
             pivot = pos[index];
             wrapped = index != far;
-            // Past a ledge, only the rope between us and it counts; on a clear line, all of it.
             available = wrapped ? Mathf.Max(0.3f, Mathf.Abs(index - from) * spacing) : Length;
         }
-
-        // ------------------------------------------------------------------ hands on the rope
 
         private int FindHeldNode(ENT_Player player)
         {
@@ -552,7 +503,6 @@ namespace Crew.Rope
                 Vector3 grip = hand.GetHoldWorldPosition();
                 int node = (grip - pos[hold.Segment]).sqrMagnitude < (grip - pos[hold.Segment + 1]).sqrMagnitude
                     ? hold.Segment : hold.Segment + 1;
-                // Two hands on the rope: the higher one carries the weight.
                 if (grip.y > bestY)
                 {
                     bestY = grip.y;
@@ -566,7 +516,7 @@ namespace Crew.Rope
             return best;
         }
 
-        /// <summary>The game's rope swing: sprint (or the "directional swing" setting) turns move keys into a push.</summary>
+        // The game's rope swing: sprint turns move keys into a push
         private Vector3 SwingInput(ENT_Player player)
         {
             bool swing;
@@ -611,14 +561,12 @@ namespace Crew.Rope
         {
             if (jumped && player != null && HeldNode >= 0 && boostFrame != Time.frameCount)
             {
-                // Let go with a jump: keep the swing's momentum. Once per jump, though both hands let go.
                 boostFrame = Time.frameCount;
                 player.AddForce(heldVelocity / VelToMetersPerSecond / ForceToVel);
             }
             Swinging = false;
         }
 
-        /// <summary>Whether a point (a teammate's hand) is on this rope.</summary>
         public bool Touches(Vector3 point, float within)
         {
             if (!Live || !initialized)
@@ -643,8 +591,6 @@ namespace Crew.Rope
             if (player != null && holdsIgnoreFor != player && player.cCon != null)
             {
                 holdsIgnoreFor = player;
-                // Built before there was a player (a teammate's harpoon while loading)? The grab layer was a
-                // guess then; use the player's now so the rope can be grabbed.
                 int layer = HoldLayer;
                 foreach (RopeHold hold in holds)
                 {
@@ -737,16 +683,12 @@ namespace Crew.Rope
             }
         }
 
-        // ------------------------------------------------------------------ drawing
-
         private void LateUpdate()
         {
             if (!Live || !initialized || meshRenderer == null || !meshRenderer.enabled)
             {
                 return;
             }
-            // Blend between the last two physics steps so the rope moves smoothly at any frame rate, and pin
-            // the ends to where the harnesses are drawn this frame.
             float alpha = Time.fixedDeltaTime > 0f ? Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime) : 1f;
             if (drawPoints == null || drawPoints.Length != count)
             {
@@ -760,7 +702,7 @@ namespace Crew.Rope
             if (TryEndAt(0, out Vector3 a)) points[0] = a;
             if (TryEndAt(1, out Vector3 b)) points[count - 1] = b;
 
-            // Draw with the game's own rope segment model once one has been found; the tube is the fallback.
+            // Draw with the game's own rope segment model once one has been found; the tube is the fallback
             if (GameRopeModel.TryGet(out GameRopeModel.Part[] model, out Vector3 modelScale))
             {
                 meshRenderer.forceRenderingOff = true;
@@ -793,7 +735,6 @@ namespace Crew.Rope
                     tangent = Vector3.down;
                 }
                 tangent.Normalize();
-                // Parallel transport keeps the tube from twisting as it bends.
                 normal = r == 0 || normal.sqrMagnitude < 1e-6f
                     ? Vector3.Cross(tangent, Mathf.Abs(tangent.y) < 0.9f ? Vector3.up : Vector3.right).normalized
                     : Vector3.ProjectOnPlane(normal, tangent).normalized;

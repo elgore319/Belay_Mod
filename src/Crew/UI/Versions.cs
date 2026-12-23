@@ -2,10 +2,9 @@ using System;
 
 namespace Crew.UI
 {
-    /// <summary>Reads and compares Crew version tags ("0.9.8", "v0.9.8").</summary>
     public static class Versions
     {
-        /// <summary>0 when either can't be read.</summary>
+        // 0 when either can't be read
         public static int Compare(string a, string b)
         {
             if (!TryParse(a, out var va) || !TryParse(b, out var vb)) return 0;

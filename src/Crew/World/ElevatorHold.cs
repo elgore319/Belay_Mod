@@ -6,15 +6,10 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// An interlude elevator with some of the team aboard won't leave until every living player is on, quietly.
-    /// Empty elevators are never held. Every PC checks for its own copy. Covers UT_PathMover and UT_Platform.
-    /// </summary>
     public class ElevatorHold : MonoBehaviour
     {
         public static ElevatorHold Instance { get; private set; }
 
-        /// <summary>Set while Crew releases a held start, so the patches let it through.</summary>
         internal static bool Releasing;
 
         private const float AboardSlack = 1f;
@@ -29,7 +24,6 @@ namespace Crew.World
 
         internal static bool Live => Instance != null && !Releasing && NetSession.InLobbyRun;
 
-        /// <summary>Returns false (hold it) when this mover should wait for the team before starting.</summary>
         internal bool OnStart(Component mover, Transform car, System.Action start)
         {
             M_Level level = mover.GetComponentInParent<M_Level>();
@@ -50,7 +44,6 @@ namespace Crew.World
             return false;
         }
 
-        /// <summary>True when someone is aboard but not every living player is.</summary>
         private static bool ShouldWait(M_Level level, Transform car, out List<string> missing, out bool anyoneAboard)
         {
             Bounds bounds;
@@ -81,7 +74,6 @@ namespace Crew.World
             return anyoneAboard && missing.Count > 0;
         }
 
-        /// <summary>The space the car takes up: its solid colliders, a little bigger.</summary>
         private static bool CarBounds(Transform car, out Bounds bounds)
         {
             bounds = default;
@@ -105,7 +97,6 @@ namespace Crew.World
             if (any)
             {
                 bounds.Expand(AboardSlack * 2f);
-                // Room to stand on the floor.
                 bounds.Encapsulate(bounds.max + Vector3.up * 2f);
             }
             return any;
@@ -124,7 +115,6 @@ namespace Crew.World
             }
             if (!NetSession.Instance.InLobby)
             {
-                // Out of the lobby (the host closed it, or we left): nobody to wait for, so a held elevator goes.
                 ReleaseAll();
                 return;
             }
@@ -145,7 +135,7 @@ namespace Crew.World
                 }
                 if (car != null && !anyoneAboard)
                 {
-                    continue; // everyone stepped off: it waits for the team to board rather than leaving empty
+                    continue;
                 }
                 held.Remove(pair.Key);
                 Plugin.Log.LogInfo("Everyone's aboard, elevator going: " + ButtonSync.ObjectId(pair.Key));
@@ -175,7 +165,7 @@ namespace Crew.World
             }
         }
 
-        /// <summary>The game stopped this mover itself: a start held from before mustn't run later.</summary>
+        // The game stopped this mover itself: a start held from before mustn't run later
         internal void Forget(Component mover)
         {
             held.Remove(mover);

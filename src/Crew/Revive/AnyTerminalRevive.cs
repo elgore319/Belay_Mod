@@ -4,10 +4,6 @@ using UnityEngine;
 
 namespace Crew.Revive
 {
-    /// <summary>
-    /// In co-op, sitting at any terminal while a teammate is down offers a revive for roaches. Disk functions stay
-    /// vanilla (team saves, see TeamDiskSave).
-    /// </summary>
     [HarmonyPatch(typeof(OS_Manager), nameof(OS_Manager.Activate))]
     internal static class AnyTerminalRevive
     {

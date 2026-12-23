@@ -7,24 +7,16 @@ using HarmonyLib;
 
 namespace Crew.Patches
 {
-    /// <summary>
-    /// The winter update's Daily mode picks its gamemode and starting loadout from the current UTC date. Players
-    /// who start a few seconds apart around midnight UTC could get different ones. The host's start time rides
-    /// along with the run (as an extra run setting, which older versions ignore), and every PC reads the date
-    /// from it instead of its own clock.
-    /// </summary>
     [HarmonyPatch(typeof(M_Gamemode_Daily), nameof(M_Gamemode_Daily.SetupRandomAttributes))]
     internal static class DailySync
     {
         private const string Tag = "daily:";
 
-        /// <summary>Host: the time this Daily run starts, as a run setting, or null if this isn't a Daily.</summary>
         internal static string HostCode(M_Gamemode mode)
         {
             return mode is M_Gamemode_Daily ? Tag + DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) : null;
         }
 
-        /// <summary>The run's Daily time from the host, or this PC's clock.</summary>
         private static DateTime Now()
         {
             NetSession net = NetSession.Instance;

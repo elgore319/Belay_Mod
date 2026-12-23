@@ -6,16 +6,10 @@ using UnityEngine;
 
 namespace Crew.Revive
 {
-    /// <summary>
-    /// In co-op a disk save belongs to the team. The game's own save (its level, later levels and the mass) is
-    /// sent to everyone under the same id. It's only used when the whole team is down: the host tells everyone to
-    /// run the game's disk revive, so the team lands back together.
-    /// </summary>
     internal static class TeamDiskSave
     {
         private const CL_SaveManager.SaveState.SaveType Disk = CL_SaveManager.SaveState.SaveType.disk;
 
-        /// <summary>What a disk save looks like on the wire. The player part stays on each PC.</summary>
         [Serializable]
         private class Wire
         {
@@ -31,11 +25,8 @@ namespace Crew.Revive
             public Vector3 playerLastTravelCheckpointOffset;
         }
 
-        // Lives per disk save as last sent or received, to spot changes made at a terminal (moving or recycling
-        // lives) that need sending.
         private static readonly Dictionary<string, int> known = new Dictionary<string, int>();
 
-        /// <summary>A new run: the last run's saves are gone.</summary>
         internal static void NewRun() => known.Clear();
 
         internal static void Listen()
@@ -44,11 +35,7 @@ namespace Crew.Revive
             NetSession.Instance.OnPeerHello += CatchUp;
         }
 
-        /// <summary>
-        /// Host: a teammate joined (or came back). Send them the team's disk saves, now and again once they're
-        /// surely in the run (the game replaces its save list as the run starts), or they'd be left out of a team
-        /// disk revive.
-        /// </summary>
+        // Host: a teammate joined
         private static void CatchUp(SteamId peer)
         {
             if (!NetSession.Instance.IsHost || ReviveSystem.Instance == null)
@@ -56,8 +43,7 @@ namespace Crew.Revive
                 return;
             }
             SendAllTo(peer);
-            // Again later: the game replaces its save list when the joiner's run scene starts, which can take a
-            // while on a slow PC.
+            // Again later: the game replaces its save list when the joiner's run scene starts, which can take a while on a slow PC
             ReviveSystem.Instance.StartCoroutine(SendLater(peer, 20f));
             ReviveSystem.Instance.StartCoroutine(SendLater(peer, 60f));
         }
@@ -78,7 +64,6 @@ namespace Crew.Revive
                 return;
             }
             int n = 0;
-            // Oldest first, so the newest lands last on their list too.
             foreach (CL_SaveManager.SaveState save in CL_SaveManager.saveStates.ToArray())
             {
                 if (save != null && save.type == Disk && save.amount > 0)
@@ -97,10 +82,6 @@ namespace Crew.Revive
             }
         }
 
-        /// <summary>
-        /// The save page just changed lives here (moved between saves, recycled, or made an empty save for this
-        /// terminal): send what changed, so every PC agrees on which save the team comes back from.
-        /// </summary>
         internal static void ShareChanges()
         {
             if (!NetSession.InLobbyRun || CL_SaveManager.saveStates == null)
@@ -125,7 +106,6 @@ namespace Crew.Revive
                 if (!present.Contains(id))
                 {
                     known.Remove(id);
-                    // Removed here (all its lives moved away): an empty save with no levels says so.
                     string json = JsonUtility.ToJson(new Wire { id = id, amount = -1, levelData = new List<M_Level.SaveData>() });
                     NetSession.Instance.Send(PacketType.TeamDiskSave, w => w.Write(json));
                     Plugin.Log.LogInfo("Team disk save removed: " + id);
@@ -133,13 +113,12 @@ namespace Crew.Revive
             }
         }
 
-        /// <summary>The local player just made (or added to) the disk save with this id: send it to the team.</summary>
         internal static void Share(string id)
         {
             CL_SaveManager.SaveState save = Find(id);
             if (save == null)
             {
-                // No terminal id: the save the game just made is the newest one.
+                // No terminal id: the save the game just made is the newest one
                 save = string.IsNullOrEmpty(id) ? CL_SaveManager.GetMostRecentSaveStateByType(Disk) : null;
             }
             if (save == null)
@@ -178,7 +157,6 @@ namespace Crew.Revive
             };
             foreach (M_Level.SaveData level in save.levelData ?? new List<M_Level.SaveData>())
             {
-                // A disk revive rebuilds the level fresh, without its saved creatures and loose items.
                 var copy = JsonUtility.FromJson<M_Level.SaveData>(JsonUtility.ToJson(level));
                 copy.baseEntitySaves = new List<GameEntity.BaseEntitySaveData>();
                 wire.levelData.Add(copy);
@@ -195,7 +173,7 @@ namespace Crew.Revive
             Wire wire = JsonUtility.FromJson<Wire>(json);
             if (wire != null && wire.amount < 0 && !string.IsNullOrEmpty(wire.id))
             {
-                // A teammate moved every life off this save, so the game removed it there.
+                // A teammate moved every life off this save, so the game removed it there
                 CL_SaveManager.SaveState gone = Find(wire.id);
                 if (gone != null)
                 {
@@ -222,7 +200,6 @@ namespace Crew.Revive
             save.levelData = wire.levelData;
             save.levelGenerationList = wire.levelGenerationList;
             save.gooData = wire.gooData;
-            // Travel distances are each player's own (like the player part): keep this PC's, as if it saved here.
             try
             {
                 save.playerTravelDistance = CL_GameManager.GetPlayerLastTravelDistance();
@@ -237,7 +214,6 @@ namespace Crew.Revive
             save.clearItems = false;
             try
             {
-                // Refreshed from the player again right before it's used; this just keeps it whole.
                 if (ENT_Player.playerObject != null)
                 {
                     save.UpdatePlayerData(ENT_Player.playerObject);
@@ -248,8 +224,7 @@ namespace Crew.Revive
                 Plugin.Log.LogWarning("Team disk save: couldn't record the player: " + e.Message);
             }
             known[save.id] = save.amount;
-            // The game updates an existing save where it sits and adds a new one as the newest; do the same, so
-            // every PC agrees on which save is newest.
+            // The game updates an existing save where it sits and adds a new one as the newest; do the same, so every PC agrees on which save is newest
             if (isNew)
             {
                 CL_SaveManager.saveStates.Add(save);
@@ -273,14 +248,14 @@ namespace Crew.Revive
             return null;
         }
 
-        /// <summary>The game revives from the newest disk save, so put this one last.</summary>
+        // The game revives from the newest disk save, so put this one last
         private static void MakeMostRecent(CL_SaveManager.SaveState save)
         {
             CL_SaveManager.saveStates.Remove(save);
             CL_SaveManager.saveStates.Add(save);
         }
 
-        /// <summary>The disk save the team would come back from now, if there's one with a life left.</summary>
+        // The disk save the team would come back from now, if there's one with a life left
         internal static bool Available(out string id)
         {
             CL_SaveManager.SaveState save = CL_SaveManager.GetMostRecentSaveStateByType(Disk, includeEmpty: false);
@@ -288,10 +263,7 @@ namespace Crew.Revive
             return id != null;
         }
 
-        /// <summary>
-        /// Makes the save with this id the one the disk revive uses (or the newest one if it never arrived). False
-        /// if there is none.
-        /// </summary>
+        // Makes the save with this id the one the disk revive uses
         internal static bool Prepare(string id)
         {
             CL_SaveManager.SaveState save = Find(id);

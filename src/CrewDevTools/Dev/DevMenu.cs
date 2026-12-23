@@ -6,9 +6,6 @@ using UnityEngine;
 
 namespace Crew.Dev
 {
-    /// <summary>
-    /// Dev menu Teleport page: teleport around the map, invincibility and flying. Only moves your own player.
-    /// </summary>
     internal static class DevMenu
     {
         private static Vector2 levelScroll;
@@ -19,9 +16,7 @@ namespace Crew.Dev
         private static Vector3 saved;
         private static string lastAction = "";
 
-        /// <summary>
-        /// Re-applies god mode and noclip every frame while ticked, since the game turns them off in places.
-        /// </summary>
+        // Re-applies god mode and noclip every frame while ticked, since the game turns them off in places
         internal static void Tick()
         {
             ENT_Player player = ENT_Player.playerObject;
@@ -61,7 +56,7 @@ namespace Crew.Dev
                 return;
             }
             pendingNextStep = Time.unscaledTime + 0.5f;
-            // The game only builds on ahead of the level you're in, so wait at the top of what's built.
+            // The game only builds on ahead of the level you're in, so wait at the top of what's built
             Vector3? spot = World.WorldCatchUp.TopSpot();
             if (spot.HasValue && (player.transform.position - spot.Value).sqrMagnitude > 4f)
             {
@@ -104,7 +99,6 @@ namespace Crew.Dev
                 player.noclip = fly;
                 if (!fly)
                 {
-                    // Landing from a flight shouldn't count as one long fall.
                     player.ResetFallingHeight();
                     player.AddIgnoreFallDamageTime(3f);
                 }
@@ -116,7 +110,7 @@ namespace Crew.Dev
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Next level"))
             {
-                // The game's own console command: it generates the next level first if it isn't there yet.
+                // The game's own console command: it generates the next level first if it isn't there yet
                 try
                 {
                     loader.TeleportPlayerToNextLevel(new string[0]);
@@ -195,7 +189,6 @@ namespace Crew.Dev
                 GUILayout.Label(LevelName(level));
                 if (GUILayout.Button("Go", GUILayout.Width(50)))
                 {
-                    // The seat is a spot on the floor; the player's position is the middle of its capsule.
                     Teleport(player, seat + Vector3.up * (Players.Avatar.ClimberAvatar.FeetDrop + 0.1f), "At the vote terminal in " + LevelName(level));
                 }
                 GUILayout.EndHorizontal();
@@ -246,7 +239,7 @@ namespace Crew.Dev
                 lastAction = "Nothing within 500 m in that direction";
                 return;
             }
-            // Step back off the surface so you don't end up inside a wall.
+            // Step back off the surface so you don't end up inside a wall
             Vector3 target = hit.point + hit.normal * 0.8f;
             if (hit.normal.y > 0.5f)
             {
@@ -255,7 +248,6 @@ namespace Crew.Dev
             Teleport(player, target, $"Teleported {Vector3.Distance(player.transform.position, target):0} m");
         }
 
-        // A teleport to somewhere the map isn't built yet waits at the top of the map while it builds.
         private static System.Func<Vector3> pendingTarget;
         private static string pendingWhat;
         private static float pendingUntil;
@@ -290,15 +282,11 @@ namespace Crew.Dev
             if (moveGoo && player != null && MassIsHere(goo)
                 && goo.transform.position.y > player.transform.position.y)
             {
-                // Same rule as the game's own level teleport: only a mass that's above you gets pushed down.
+                // Same rule as the game's own level teleport: only a mass that's above you gets pushed down
                 goo.Teleport(player.transform.position - Vector3.up * 20f);
             }
         }
 
-        /// <summary>
-        /// Whether the mass is active here. If not (area without one, or not rising yet), teleporting leaves it
-        /// alone.
-        /// </summary>
         private static bool MassIsHere(DEN_DeathFloor goo)
         {
             if (goo == null || !goo.gameObject.activeInHierarchy || !goo.IsActive())
@@ -328,10 +316,8 @@ namespace Crew.Dev
         }
     }
 
-    /// <summary>The dev menu window. Opens with Ctrl + Shift + F9 once "Dev menu" is ticked on the main menu.</summary>
     internal class DevTools : MonoBehaviour
     {
-        /// <summary>True while the dev window is open (CrewMenu frees the cursor for it).</summary>
         internal static bool Open { get; private set; }
 
         private static readonly string[] Pages = { "Teleport", "Tilesets", "Bots" };
@@ -364,7 +350,6 @@ namespace Crew.Dev
             DevMenu.Tick();
         }
 
-        /// <summary>Main menu only: the checkbox that turns the dev menu on (Ctrl + Shift + F9 does nothing until it's ticked).</summary>
         private void DrawMainMenuToggle()
         {
             if (CL_GameManager.IsInGame())
@@ -444,7 +429,6 @@ namespace Crew.Dev
             }
             else
             {
-                // Bots are a dev tool only: they're not offered in the lobby pages.
                 botScroll = GUILayout.BeginScrollView(botScroll);
                 if (Bot.TestBot.Instance != null)
                 {

@@ -4,10 +4,6 @@ using UnityEngine.Events;
 
 namespace Crew.Rope
 {
-    /// <summary>
-    /// One grabbable piece of a team rope, like CL_Handhold_Rope: a capsule along a segment you can grip, climb
-    /// and swing on.
-    /// </summary>
     public class RopeHold : CL_Handhold
     {
         public const float GripRadius = 0.07f;
@@ -16,7 +12,7 @@ namespace Crew.Rope
         public int Segment { get; private set; }
         public CapsuleCollider Collider { get; private set; }
 
-        /// <summary>Climbing speed while swinging (the game's ropes use 0: you hang on while swinging).</summary>
+        // Climbing speed while swinging
         private const float SwingClimb = 0f;
 
         public static RopeHold Create(TeamRope rope, int segment, int layer)

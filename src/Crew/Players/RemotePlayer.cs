@@ -4,27 +4,18 @@ using UnityEngine;
 
 namespace Crew.Players
 {
-    /// <summary>
-    /// A teammate's body: the <see cref="ClimberAvatar"/> plus a name tag, played back from snapshots (<see
-    /// cref="MotionBuffer"/>). No colliders.
-    /// </summary>
     public class RemotePlayer : MonoBehaviour
     {
         public Steamworks.SteamId SteamId;
         public string DisplayName;
 
-        /// <summary>Never solid (e.g. the test bot camera's stand-in for you, which sits where you are).</summary>
+        // Never solid
         public bool Ghost;
         public PlayerState Latest;
         public float LastReceived;
 
-        /// <summary>
-        /// How long a silent teammate still counts as in the run. Level loads can freeze a PC for seconds; real
-        /// leaves come from Steam.
-        /// </summary>
         public const float PresenceTimeout = 15f;
 
-        /// <summary>Heard from recently enough to hold doors, the elevator, the mass and the run for.</summary>
         public bool Present => Time.unscaledTime - LastReceived <= PresenceTimeout;
 
         private ClimberAvatar avatar;
@@ -43,10 +34,8 @@ namespace Crew.Players
         public Vector3 LocalPosition => transform.position;
         public bool IsHanging => Latest.LeftHanging || Latest.RightHanging;
 
-        /// <summary>Where a hand is drawn on this PC (0 = left, 1 = right).</summary>
         public Vector3 HandPosition(int index) => index == 0 ? leftHand : rightHand;
 
-        /// <summary>Where a rope to this player should attach: their harness.</summary>
         public Vector3 RopeAnchor => avatar != null && hasState ? avatar.RopeAnchor : transform.position + Vector3.down * 0.4f;
 
         public static RemotePlayer Create(Steamworks.SteamId id, string displayName, Color color)
@@ -95,7 +84,6 @@ namespace Crew.Players
             }
         }
 
-        /// <summary>Shows an item action (a hammer swing, setting a piton...) on this teammate's arm.</summary>
         public void PlayAction(int hand, PlayerAction action)
         {
             avatar?.PlayAction(hand, action);
@@ -113,11 +101,9 @@ namespace Crew.Players
 
         private void LateUpdate()
         {
-            // Someone in another map (the shop, an artifact room) isn't drawn where their room overlaps ours.
             bool visible = hasState && WorldSpace.Ready && !Latest.Dead && Crew.World.MapSync.SameMap(SteamId);
             if (visible && !wasVisible && Crew.Revive.TotemRevive.TakeReform(SteamId))
             {
-                // Brought back with a totem: rebuilt from the inside out as they reappear.
                 avatar.StartReform();
                 Crew.Revive.ReviveSounds.PlayFlesh(transform, Crew.Players.Avatar.Reform.Duration);
             }
@@ -134,14 +120,11 @@ namespace Crew.Players
             {
                 Snap();
             }
-            // Drawn a few hundredths of a second in the past, on a curve through the snapshots, so the
-            // body glides at an even pace however unevenly the packets arrive.
             MotionBuffer.Frame frame = motion.Sample(Time.unscaledTime, dt);
             PlayerState shown = frame.State;
             transform.position = frame.Body;
             leftHand = frame.LeftHand;
             rightHand = frame.RightHand;
-            // The avatar's walk/fall blending reads this; a light filter keeps footsteps from twitching.
             velocity = Vector3.Lerp(velocity, frame.Velocity, 1f - Mathf.Exp(-12f * dt));
 
             HandSkins.PublishTick();
@@ -167,7 +150,6 @@ namespace Crew.Players
             }
             Vector3 fromCam = anchor - cam.transform.position;
             float distance = fromCam.magnitude;
-            // Grow with distance so far-off teammates stay readable, up to a cap.
             float size = 0.04f * Mathf.Clamp(distance / 6f, 1f, 5f);
             string label = distance > 15f ? DisplayName + "  " + Mathf.RoundToInt(distance) + "m" : DisplayName;
             Quaternion facing = Quaternion.LookRotation(fromCam);
@@ -185,7 +167,6 @@ namespace Crew.Players
             }
         }
 
-        /// <summary>The solid, grippable capsule (made once the level is up, since its layer comes from the player).</summary>
         private void UpdateBody(bool visible)
         {
             bool solid = visible && Plugin.SolidTeammates.Value && !Ghost;

@@ -5,15 +5,8 @@ using UnityEngine;
 
 namespace Crew.Players
 {
-    /// <summary>
-    /// Teammates are physical: solid bodies (<see cref="RemoteBody"/>) you can bump and stand on; grip one to ride
-    /// along as they climb, or lift and throw them if you're standing or holding the wall (they jump to wriggle
-    /// free); hammer hits knock back but never hurt. Each PC moves only its own player; grip and carry point ride
-    /// in PlayerState.
-    /// </summary>
     public class PlayerContact : MonoBehaviour
     {
-        // ENT_Player moves by vel * fixedDeltaTime * 175, and AddForce(v) adds v / 10 to vel.
         private const float VelToMetersPerSecond = 175f;
         private const float ForceToVel = 0.1f;
 
@@ -26,10 +19,6 @@ namespace Crew.Players
 
         private static int bodyLayer = -1;
 
-        /// <summary>
-        /// Layer for teammate bodies that grab casts see and the player capsule collides with. Worked out from the
-        /// live player.
-        /// </summary>
         public static int BodyLayer
         {
             get
@@ -77,9 +66,6 @@ namespace Crew.Players
 
         private static bool Live => NetSession.InLobbyRun && Plugin.SolidTeammates.Value;
 
-        // ---------------------------------------------------------------- Outgoing state
-
-        /// <summary>Adds the grip/carry fields to the state we send.</summary>
         public void FillLocal(ref PlayerState state)
         {
             ENT_Player player = ENT_Player.playerObject;
@@ -121,13 +107,10 @@ namespace Crew.Players
             state.Anchored = otherHandOnWall || player.IsGrounded(true);
         }
 
-        // ---------------------------------------------------------------- Knockback
-
         private void Update()
         {
             if (carriedBy.Value != 0 && Live && InputManager.GetButton("Jump").Down)
             {
-                // Wriggle free.
                 escapedUntil[carriedBy] = Time.time + EscapeTime;
                 AddVelocity(ENT_Player.playerObject, Vector3.up * 3f);
                 Plugin.Log.LogInfo("Wriggled free of " + NetSession.NameOf(carriedBy));
@@ -135,7 +118,6 @@ namespace Crew.Players
             }
         }
 
-        /// <summary>Knock a teammate back. They move on their own PC; nobody takes damage.</summary>
         public void SendKnockback(RemotePlayer target, Vector3 direction, float metersPerSecond, string kind)
         {
             if (target == null || !NetSession.Instance.InLobby)
@@ -173,7 +155,6 @@ namespace Crew.Players
                 return;
             }
             Plugin.Log.LogInfo($"{NetSession.NameOf(origin)} hit you ({kind})");
-            // Gripping the wall soaks most of it up; you're not knocked off.
             float scale = player.IsHanging() ? 0.35f : 1f;
             AddVelocity(player, dir.normalized * speed * scale);
             player.AddIgnoreFallDamageTime(1f);
@@ -184,8 +165,6 @@ namespace Crew.Players
         {
             player.AddForce(metersPerSecond / VelToMetersPerSecond / ForceToVel);
         }
-
-        // ---------------------------------------------------------------- Being carried
 
         private void FixedUpdate()
         {
@@ -212,7 +191,6 @@ namespace Crew.Players
                 Plugin.Log.LogInfo(carrier.DisplayName + " picked you up");
             }
 
-            // Pull the gripped spot on our body to the carrier's carry point.
             Vector3 grip = player.transform.position + carrier.Latest.HeldOffset;
             Vector3 error = WorldSpace.ToLocal(carrier.Latest.CarryPoint) - grip;
             Vector3 wanted = Vector3.ClampMagnitude(error * CarryStiffness, CarryMaxSpeed);
@@ -226,7 +204,6 @@ namespace Crew.Players
         {
             if (player.IsHanging())
             {
-                // Holding the wall yourself: your own grip wins any tug of war.
                 return null;
             }
             ulong me = NetSession.LocalId.Value;
@@ -244,7 +221,6 @@ namespace Crew.Players
                 }
                 if (IsHolding(player, remote))
                 {
-                    // We grip each other: nobody gets lifted.
                     continue;
                 }
                 if (best == null || remote.SteamId.Value < best.SteamId.Value)

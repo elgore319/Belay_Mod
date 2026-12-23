@@ -8,17 +8,6 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Shootable level objects (UT_Damage, and ENT_Hitbox parts with their own health) used to take damage on the
-    /// shooter's PC only, so things like the Nest elevator you shoot down or the plants you shoot only reacted
-    /// there. Every health drop is now shared:
-    /// - A hit from the local player is replayed on every PC with the same damage, so the object's per-weapon
-    ///   events, damage tiers and kill run everywhere.
-    /// - Any other drop (fall, blast, the level's own script) is shared as the health it left; a PC that is
-    ///   higher takes it down to that, so damage that happened on several PCs isn't counted twice.
-    /// The lowest health seen per object is kept, so a PC that builds that part of the map later (or a hidden
-    /// object that turns on later) catches up when it appears.
-    /// </summary>
     public class LevelDamage : MonoBehaviour
     {
         private const byte KindDamage = 0, KindHitbox = 1;
@@ -35,12 +24,9 @@ namespace Crew.World
             public float Health;
         }
 
-        // A shootable part and a hitbox on one object share an id: keep them apart.
         private static string Key(string id, byte kind) => kind + ":" + id;
 
-        /// <summary>Lowest health per object id this run, from any PC.</summary>
         private readonly Dictionary<string, State> known = new Dictionary<string, State>();
-        /// <summary>Known states not applied here yet (the object isn't built or switched on here).</summary>
         private readonly HashSet<string> pending = new HashSet<string>();
         private float nextScan;
         private bool levelsChanged;
@@ -57,10 +43,6 @@ namespace Crew.World
             NetSession.Instance.OnPeerHello += CatchUpPeer;
         }
 
-        /// <summary>
-        /// Host: a teammate joined (or came back) with a fresh map: send them what's been shot down so far, now and
-        /// again once they're surely in the run.
-        /// </summary>
         private void CatchUpPeer(SteamId peer)
         {
             if (!NetSession.Instance.IsHost || known.Count == 0)
@@ -102,7 +84,7 @@ namespace Crew.World
             Plugin.Log.LogInfo($"Sent {known.Count} damaged object(s) to {NetSession.NameOf(peer)}");
         }
 
-        /// <summary>The game put this object back to full health (a barnacle tongue letting go): forget its damage.</summary>
+        // The game put this object back to full health: forget its damage
         internal void OnLocalReset(Component c, byte kind)
         {
             string key = Key(ButtonSync.ObjectId(c), kind);
@@ -137,7 +119,6 @@ namespace Crew.World
             CatchUp();
         }
 
-        /// <summary>New run, or the world was rebuilt from a save: earlier damage no longer applies.</summary>
         internal void Forget()
         {
             found.Clear();
@@ -150,8 +131,6 @@ namespace Crew.World
             levelsChanged = true;
             nextScan = Mathf.Max(nextScan, Time.unscaledTime + 1f);
         }
-
-        // ---------------------------------------------------------------- Local damage
 
         internal static bool FromLocalPlayer(Damageable.DamageInfo info)
         {
@@ -170,8 +149,7 @@ namespace Crew.World
             string id = ButtonSync.ObjectId(c);
             Remember(id, kind, after);
             bool replay = FromLocalPlayer(info);
-            // The hit as it came in: the game scales the amount (and may cut it) inside Damage, and the replay goes
-            // through the same Damage on the other PCs.
+            // The hit as it came in: the game scales the amount inside Damage, and the replay goes through the same Damage on the other PCs
             float amount = rawAmount;
             string type = info?.type ?? "";
             string tags = rawTags ?? "";
@@ -202,8 +180,6 @@ namespace Crew.World
             }
         }
 
-        // ---------------------------------------------------------------- Teammates
-
         private void HandleDamaged(SteamId origin, BinaryReader r)
         {
             string id = r.ReadString();
@@ -223,7 +199,7 @@ namespace Crew.World
             if (!WorldSpace.Ready)
             {
                 pending.Add(key);
-                levelsChanged = true; // look again once the world is ready, even if no level spawns after
+                levelsChanged = true;
                 return;
             }
             Component c = Find(id, kind);
@@ -339,8 +315,6 @@ namespace Crew.World
             }
             if (replay != null)
             {
-                // The teammate's own hit: same weapon, same multipliers, same events. Turn damage on in case this
-                // PC hasn't reached the point where the level allows it yet.
                 bool could = d.canDamage;
                 d.canDamage = true;
                 d.Damage(replay);
@@ -350,7 +324,7 @@ namespace Crew.World
             {
                 return;
             }
-            // Bring health down to the team's, running what the game runs on the way.
+            // Bring health down to the team's, running what the game runs on the way
             float amount = d.health - target;
             foreach (UT_Damage.DamageTiers tier in d.damageTiers)
             {
@@ -380,7 +354,6 @@ namespace Crew.World
             {
                 return;
             }
-            // The enemy behind the part keeps its own health sync, so only the part itself is hit here.
             GameEntity entity = h.entity;
             if (replay != null)
             {
@@ -405,7 +378,6 @@ namespace Crew.World
             {
                 h.onDestroyEvent?.Invoke();
                 HitboxDestroyed(h) = true;
-                // The enemy's own death (if this part kills it) comes through enemy sync.
                 if (h.killEntityOnDestroy && entity != null && !EnemySync.Tracked(entity) && !entity.dead)
                 {
                     entity.Kill("");
@@ -445,7 +417,6 @@ namespace Crew.World
         [HarmonyPrefix]
         private static void DamagePrefix(UT_Damage __instance, Damageable.DamageInfo info, out Before __state)
         {
-            // NaN: it couldn't be damaged, so the hit did nothing here.
             __state = Capture(__instance != null && __instance.canDamage ? __instance.health : float.NaN, info);
         }
 
@@ -454,13 +425,11 @@ namespace Crew.World
         private static void DamagePostfix(UT_Damage __instance, Damageable.DamageInfo info, Before __state)
         {
             float before = __state.Health;
-            // maxHealth 0 means it can't be destroyed (reactive surfaces): nothing lasting to share.
+            // maxHealth 0 means it can't be destroyed: nothing lasting to share
             if (!LevelDamage.Live || __instance == null || float.IsNaN(before) || __instance.maxHealth <= 0f)
             {
                 return;
             }
-            // Your hits always go out, even when health doesn't move: the Nest elevator's cable takes no damage
-            // (damage multiplier 0) but any hit on it drops the elevator.
             bool dropped = __instance.health < before - 0.0001f;
             if (!dropped && !LevelDamage.FromLocalPlayer(info))
             {

@@ -10,15 +10,11 @@ namespace Crew.Bot
 {
     public enum BotMode
     {
-        /// <summary>Climb with you on its own: its own body, holds, grip and pace.</summary>
         Climb,
-        /// <summary>Retrace your own path a few seconds behind you.</summary>
         Follow,
-        /// <summary>Stay put (optionally gripping the wall, so it anchors the rope).</summary>
         Hold,
     }
 
-    /// <summary>One fake teammate. Lives only on this machine.</summary>
     public class BotPlayer
     {
         public SteamId Id;
@@ -26,40 +22,33 @@ namespace Crew.Bot
         public BotMode Mode = BotMode.Climb;
         public BotStyle Style = BotStyle.Steady;
 
-        /// <summary>Climb mode: its body, and where it is along the way you went.</summary>
         public BotClimber Climber;
         public int RouteIndex;
         public float Stuck;
         public int ProgressIndex;
         public float ProgressDistance = float.MaxValue;
         public int FailedHops;
-        /// <summary>A point further along your way that it can walk straight to, skipping your detours.</summary>
         public int Shortcut = -1;
         public float ShortcutCheck;
         public string Activity = "";
 
-        /// <summary>You're down: where it's heading to bring you back.</summary>
         public bool HasReviveGoal;
         public Vector3 ReviveGoal;
         public bool ReviveAtTerminal;
         public float ReviveSearch;
         public float ReviveRunTime;
 
-        /// <summary>Who it climbs with and revives: you (default) or another teammate.</summary>
         public SteamId FollowId;
 
-        /// <summary>What it carries (see BotItems).</summary>
         public readonly List<Item> Items = new List<Item>();
         public bool PickUpItems = true;
         public float ItemScan;
         public string EatingItem;
         public float EatingTimer;
 
-        /// <summary>The creature it's reacting to, if any (see BotThreats).</summary>
         public string Threat;
         public float StrikeTimer;
 
-        /// <summary>A barnacle has it (see BotThreats).</summary>
         public DEN_Barnacle GrabbedBarnacle;
         public int BarnacleHits;
         public float BiteTimer;
@@ -71,28 +60,19 @@ namespace Crew.Bot
         public PlayerState State;
         public bool HasState;
 
-        /// <summary>Shove from a hit, added on top of the path and fading out.</summary>
         public Vector3 KnockOffset;
         public Vector3 KnockVelocity;
 
-        /// <summary>Seconds a closed door (or anything solid) has blocked its path.</summary>
         public float Blocked;
 
-        /// <summary>Follow mode: the point in your recorded trail the bot is replaying.</summary>
         public float Playhead = -1f;
 
-        /// <summary>Hazard triggers it's standing in, and when each one hurts it next.</summary>
         public readonly Dictionary<UT_DamageTrigger, float> Hazards = new Dictionary<UT_DamageTrigger, float>();
 
-        /// <summary>When it was first seen outside a room you're waiting in (-1 when not).</summary>
         public float OutsideSince = -1f;
         public float OutsideChecked = -1f;
     }
 
-    /// <summary>
-    /// Bots: AI teammates that exist only on this PC but count as full teammates. Climb mode moves its own body
-    /// (BotClimber) and revives you at terminals; Retrace mode replays your path. Watch it with BotPov.
-    /// </summary>
     public class TestBot : MonoBehaviour
     {
         private const ulong BotIdBase = 0x00BE1A7000000000UL;
@@ -101,10 +81,9 @@ namespace Crew.Bot
         private const float KeepDistance = 1.6f;
         private const float MinBotSpacing = 0.9f;
         private const float SpawnDistance = 1.6f;
-        /// <summary>Same health pool as you (the game's player has 10), so hits hurt a bot like they'd hurt you.</summary>
+        // Same health pool as you, so hits hurt a bot like they'd hurt you
         public static float MaxHealth => ENT_Player.playerObject != null ? ENT_Player.playerObject.maxHealth : 10f;
 
-        /// <summary>How far behind you (along your path) a following bot walks.</summary>
         private const float FollowGap = 2.6f;
 
         private struct Sample
@@ -119,9 +98,7 @@ namespace Crew.Bot
 
         private readonly List<Sample> trail = new List<Sample>();
 
-        /// <summary>Where you've been (shared space), a point every CrumbSpacing meters: the way up a climbing bot takes.</summary>
         private readonly Dictionary<ulong, List<Vector3>> routes = new Dictionary<ulong, List<Vector3>>();
-        /// <summary>The route of the bot being worked on right now (its leader's crumbs).</summary>
         private List<Vector3> crumbs = new List<Vector3>();
         private const float CrumbSpacing = 0.8f;
         private const int MaxCrumbs = 900;
@@ -146,8 +123,6 @@ namespace Crew.Bot
             NetSession.Instance.OnLobbyChanged += HandleLobbyChanged;
             ReviveSystem.Revived += HandleRevived;
         }
-
-        // ---------------------------------------------------------------- Spawning
 
         public void StartSoloTest()
         {
@@ -212,7 +187,6 @@ namespace Crew.Bot
             NetSession net = NetSession.Instance;
             if (!net.InLobby)
             {
-                // Left the lobby: drop every bot (RemoveLocalBot raises this event again, so clear first).
                 var gone = new List<BotPlayer>(Bots);
                 Bots.Clear();
                 foreach (BotPlayer bot in gone)
@@ -229,8 +203,6 @@ namespace Crew.Bot
             }
         }
 
-        // ---------------------------------------------------------------- Actions
-
         public void TeleportToYou(BotPlayer bot)
         {
             if (!WorldSpace.Ready)
@@ -246,7 +218,7 @@ namespace Crew.Bot
             bot.State.Dead = bot.Dead;
             bot.State.LeftHanging = bot.State.RightHanging = bot.Anchored && bot.Mode == BotMode.Hold;
             bot.HasState = true;
-            // Start replaying from now, never from a point on your path where you're still standing.
+            // Start replaying from now, never from a point on your path where you're still standing
             bot.Playhead = trail.Count > 0 ? trail[trail.Count - 1].Time : float.MaxValue;
             PlaceClimber(bot, bot.State.Position, you.Yaw);
             bot.RouteIndex = 0;
@@ -284,9 +256,6 @@ namespace Crew.Bot
             bot.Shortcut = -1;
         }
 
-        /// <summary>
-        /// Teammates are solid, so try spots behind, beside, in front of and above you until one is clear.
-        /// </summary>
         private Vector3 ClearSpotNear(Vector3 you, float yaw)
         {
             Quaternion facing = Quaternion.Euler(0f, yaw, 0f);
@@ -310,7 +279,6 @@ namespace Crew.Bot
 
         private static readonly Collider[] spotOverlap = new Collider[32];
 
-        /// <summary>A body-sized space here (world space of this PC) touches nothing solid except bots' bodies.</summary>
         private static bool SpotIsClear(Vector3 c)
         {
             int n = Physics.OverlapCapsuleNonAlloc(c - Vector3.up * 0.55f, c + Vector3.up * 0.55f, RemoteBody.Radius + 0.05f, spotOverlap,
@@ -326,7 +294,7 @@ namespace Crew.Bot
             return true;
         }
 
-        /// <summary>True if a body at this shared position would touch you or another bot.</summary>
+        // True if a body at this shared position would touch you or another bot
         private bool Crowded(BotPlayer bot, Vector3 shared, Vector3 you, bool youAlive)
         {
             if (youAlive && Vector3.Distance(shared, you) < KeepDistance)
@@ -343,7 +311,6 @@ namespace Crew.Bot
             return false;
         }
 
-        /// <summary>A teammate punched or hammered this bot: shove it (a following bot walks back after).</summary>
         public void Knock(SteamId id, Vector3 velocity)
         {
             BotPlayer bot = Bots.Find(b => b.Id == id);
@@ -359,9 +326,6 @@ namespace Crew.Bot
             bot.KnockVelocity += velocity;
         }
 
-        /// <summary>
-        /// Non-teammate damage (enemy, trap, projectile). Bots die like players and wait for a revive.
-        /// </summary>
         public bool Hurt(SteamId id, float amount, string what, string deathType = null)
         {
             BotPlayer bot = Bots.Find(b => b.Id == id);
@@ -400,7 +364,6 @@ namespace Crew.Bot
 
         private void HandleRevived(SteamId target, SteamId reviver, Vector3 sharedSpawn)
         {
-            // Someone's back up: their way on starts again from where they are.
             RouteOf(target).Clear();
             foreach (BotPlayer b in Bots)
             {
@@ -425,15 +388,13 @@ namespace Crew.Bot
             bot.State.LeftHand = sharedSpawn + new Vector3(-0.3f, 0.2f, 0.3f);
             bot.State.RightHand = sharedSpawn + new Vector3(0.3f, 0.2f, 0.3f);
             bot.HasState = true;
-            // Pick up the trail from where you are now instead of replaying the climb it missed.
+            // Pick up the trail from where you are now instead of replaying the climb it missed
             bot.Playhead = trail.Count > 0 ? trail[trail.Count - 1].Time : -1f;
             PlaceClimber(bot, sharedSpawn, bot.State.Yaw);
             bot.RouteIndex = 0;
             bot.ProgressIndex = 0;
             Push(bot);
         }
-
-        // ---------------------------------------------------------------- Simulation
 
         private void Update()
         {
@@ -458,7 +419,6 @@ namespace Crew.Bot
                 return;
             }
 
-            // Paused: bots hold still (your camera can wander in menus) but keep reporting where they are.
             bool paused = CL_GameManager.gMan != null && CL_GameManager.gMan.isPaused;
             if (!paused)
             {
@@ -500,7 +460,7 @@ namespace Crew.Bot
                         }
                         catch (Exception e)
                         {
-                            // Never let a climbing bug break your game: this bot goes back to retracing your path.
+                            // Never let a climbing bug break your game: this bot goes back to retracing your path
                             Plugin.Log.LogError($"{bot.Name}'s climbing failed, switching it to Retrace: {e}");
                             bot.Mode = BotMode.Follow;
                             bot.Playhead = -1f;
@@ -511,7 +471,6 @@ namespace Crew.Bot
                         bot.Health = Mathf.Min(MaxHealth, bot.Health + Time.deltaTime * 0.15f);
                         continue;
                     }
-                    // Work on the bot's path position; a shove from a hit rides on top of it.
                     PlayerState path = Offset(bot.State, -bot.KnockOffset);
                     if (bot.Mode == BotMode.Follow)
                     {
@@ -529,11 +488,9 @@ namespace Crew.Bot
                     {
                         Face(bot, you);
                     }
-                    // A bot copies your moves, not your menus.
                     bot.State.InventoryOpen = false;
                     CheckGoo(bot);
                     CheckHazards(bot);
-                    // Slow regeneration, like yours.
                     bot.Health = Mathf.Min(MaxHealth, bot.Health + Time.deltaTime * 0.15f);
                 }
             }
@@ -550,7 +507,7 @@ namespace Crew.Bot
         private void Record()
         {
             ENT_Player player = ENT_Player.playerObject;
-            // While you're dead the game moves your body around for spectating; don't let bots follow that.
+            // While you're dead the game moves your body around for spectating; don't let bots follow that
             if (player.dead)
             {
                 return;
@@ -574,8 +531,6 @@ namespace Crew.Bot
             }
         }
 
-        // ---------------------------------------------------------------- Climb mode
-
         private List<Vector3> RouteOf(SteamId id)
         {
             if (!routes.TryGetValue(id.Value, out List<Vector3> list))
@@ -585,7 +540,7 @@ namespace Crew.Bot
             return list;
         }
 
-        /// <summary>Who this bot climbs with: its chosen teammate while they're in the game, otherwise you.</summary>
+        // Who this bot climbs with: its chosen teammate while they're in the game, otherwise you
         private SteamId LeaderId(BotPlayer bot)
         {
             if (bot.FollowId.Value == 0 || bot.FollowId == NetSession.LocalId || IsBot(bot.FollowId))
@@ -639,7 +594,6 @@ namespace Crew.Bot
             }
         }
 
-        /// <summary>Teammates' ways up, for bots that climb with them.</summary>
         private void RecordTeammates()
         {
             foreach (KeyValuePair<SteamId, RemotePlayer> pair in PlayerSync.Instance.Remotes)
@@ -655,10 +609,6 @@ namespace Crew.Bot
 
         private static int GapCrumbs(BotStyle style) => style == BotStyle.Careful ? 5 : style == BotStyle.Bold ? 2 : 3;
 
-        /// <summary>
-        /// One frame of a climbing bot: follows your route a few meters behind, or heads for a terminal to revive
-        /// you when you're down.
-        /// </summary>
         private void StepClimb(BotPlayer bot, Vector3 yourShared, bool youAreAlive)
         {
             BotClimber c = bot.Climber;
@@ -667,7 +617,6 @@ namespace Crew.Bot
                 PlaceClimber(bot, bot.State.Position, bot.State.Yaw);
                 c = bot.Climber;
             }
-            // "You" below is whoever it climbs with.
             LeaderState(bot, out SteamId leader, out Vector3 youShared, out bool youAlive);
             crumbs = RouteOf(leader);
             Vector3 me = WorldSpace.ToLocal(c.Shared);
@@ -693,7 +642,6 @@ namespace Crew.Bot
             }
 
             bool alarmed = BotThreats.Step(bot);
-            // Something's close: it hurries on, whatever its usual pace.
             c.Step(Time.deltaTime, goal, alarmed ? BotStyle.Bold : bot.Style, idle);
             if (bot.Dead)
             {
@@ -712,7 +660,6 @@ namespace Crew.Bot
                 : c.Falling ? "falling"
                 : idle ? "waiting for " + whom : "walking";
 
-            // Report it like a player.
             bool dead = bot.State.Dead;
             bot.State.Position = c.Shared;
             bot.State.Yaw = c.Yaw;
@@ -733,7 +680,6 @@ namespace Crew.Bot
             }
         }
 
-        /// <summary>The next point along your way that it's heading for; false when it's close enough behind you.</summary>
         private bool RouteGoal(BotPlayer bot, Vector3 me, Vector3 youShared, out Vector3 goal)
         {
             goal = me;
@@ -742,11 +688,9 @@ namespace Crew.Bot
                 return false;
             }
             Vector3 meShared = WorldSpace.ToShared(me);
-            // Where along the way is it? Look a little ahead of where it was; if it's wandered far off, look everywhere.
             int start = Mathf.Clamp(bot.RouteIndex, 0, crumbs.Count - 1);
             int best = start;
             float bestDistance = Vector3.Distance(crumbs[start], meShared);
-            // Heading for a shortcut: look as far as that too, so it picks up the way again there.
             int window = Mathf.Max(start + 12, bot.Shortcut + 3);
             for (int i = start; i < Mathf.Min(crumbs.Count, window); i++)
             {
@@ -768,7 +712,6 @@ namespace Crew.Bot
                         best = i;
                     }
                 }
-                // Your way crosses itself when you walk back and forth: take the latest pass by here, not the first.
                 for (int i = crumbs.Count - 1; i > best; i--)
                 {
                     if (Vector3.Distance(crumbs[i], meShared) < bestDistance + 1f)
@@ -788,7 +731,7 @@ namespace Crew.Bot
                 return false;
             }
             int next = Mathf.Min(best + 2, stopAt);
-            // You were moved (an elevator, a revive, a shortcut ride): it can't walk that, so it rides along too.
+            // You were moved: it can't walk that, so it rides along too
             for (int i = best; i < next; i++)
             {
                 if (Vector3.Distance(crumbs[i], crumbs[i + 1]) > 4f)
@@ -815,9 +758,6 @@ namespace Crew.Bot
 
         private const int ShortcutLookahead = 30;
 
-        /// <summary>
-        /// Furthest point on your path it can walk straight to, so it skips your detours. -1 when none.
-        /// </summary>
         private int FindShortcut(BotPlayer bot, Vector3 me, int best, int stopAt)
         {
             BotClimber c = bot.Climber;
@@ -833,7 +773,7 @@ namespace Crew.Bot
             bot.ShortcutCheck = Time.time + 0.3f;
             bot.Shortcut = -1;
             int last = Mathf.Min(stopAt, best + ShortcutLookahead);
-            // Not past a ride (an elevator, a revive): that part can't be walked.
+            // Not past a ride: that part can't be walked
             for (int i = best; i < last; i++)
             {
                 if (Vector3.Distance(crumbs[i], crumbs[i + 1]) > 4f)
@@ -853,7 +793,6 @@ namespace Crew.Bot
             return bot.Shortcut;
         }
 
-        /// <summary>While you're down: nearest terminal ahead, else the level exit, else straight up.</summary>
         private bool ReviveGoalFor(BotPlayer bot, Vector3 me, out Vector3 goal)
         {
             bot.ReviveSearch -= Time.deltaTime;
@@ -898,11 +837,9 @@ namespace Crew.Bot
             return true;
         }
 
-        /// <summary>At a terminal, or inside a room that waits for the team: bring you back next to it.</summary>
         private bool ReachedRevive(BotPlayer bot, SteamId target, Vector3 me, Vector3 goal, bool givingUp)
         {
-            // A minute and more without finding a way: it brings you back where it is rather than leave you
-            // spectating a bot that can't get anywhere.
+            // Stuck over a minute: revive the player where the bot is
             bool there = givingUp
                 || bot.HasReviveGoal && bot.ReviveAtTerminal && Vector3.Distance(me, goal) < 2.6f
                 || World.InterludeGate.InGatedRoom(me);
@@ -918,16 +855,11 @@ namespace Crew.Bot
             return true;
         }
 
-        /// <summary>
-        /// Stuck for a while: try a short hop along your path (if nothing solid is in the way); after a few fails,
-        /// come to you.
-        /// </summary>
+        // Stuck for a while: try a short hop along your path; after a few fails, come to you
         private void TrackProgress(BotPlayer bot, Vector3 me, Vector3 goal, bool idle, bool youAlive, SteamId leader, Vector3 leaderShared)
         {
             Vector3 meShared = WorldSpace.ToShared(me);
             float toGoal = Vector3.Distance(me, goal);
-            // Progress is getting further along your way or closer to where it's going, not just moving:
-            // running around in circles isn't getting anywhere.
             bool along = youAlive && bot.RouteIndex > bot.ProgressIndex;
             bool closer = toGoal < bot.ProgressDistance - 0.7f;
             if (idle || along || closer || toGoal < 1.2f)
@@ -977,11 +909,11 @@ namespace Crew.Bot
                 }
                 if (!clear)
                 {
-                    // Shut out (a blast door): stays put, like you would. "Bring to me" fetches it.
+                    // Shut out: stays put, like you would
                     bot.Blocked = 10f;
                     return;
                 }
-                // The way is open but it can't make the move: after a few tries, it comes to you.
+                // The way is open but it can't make the move: after a few tries, it comes to you
                 if (++bot.FailedHops >= 3)
                 {
                     if (leader == NetSession.LocalId)
@@ -998,7 +930,6 @@ namespace Crew.Bot
                 }
                 return;
             }
-            // Revive run with nobody's way to follow: scramble a couple of meters toward the goal, or up.
             Vector3 toward = goal - me;
             Vector3[] tries = { me + Vector3.ClampMagnitude(toward, 2.2f), me + Vector3.up * 2.2f };
             foreach (Vector3 t in tries)
@@ -1034,7 +965,6 @@ namespace Crew.Bot
             float newest = trail[trail.Count - 1].Time;
             if (bot.Playhead == float.MaxValue)
             {
-                // Just placed next to you: pick up the trail from here on.
                 bot.Playhead = newest;
             }
             else if (bot.Playhead < oldest)
@@ -1042,8 +972,7 @@ namespace Crew.Bot
                 bot.Playhead = oldest;
             }
 
-            // Walk your path at your pace, a fixed distance behind you. It speeds up the further behind it
-            // is (up to 3x) and eases off as it closes in, so it never stops and starts.
+            // Walk your path at your pace, a fixed distance behind you
             float target = TimeAtPathDistance(FollowGap * place);
             float behind = target - bot.Playhead;
             if (behind <= 0f)
@@ -1055,13 +984,11 @@ namespace Crew.Bot
             PlayerState candidate = SampleAt(next);
             if (Crowded(bot, candidate.Position, you, youAlive))
             {
-                // Bodies are solid: wait where it is rather than step into you (that launches you).
                 return;
             }
             if (PathBlocked(path.Position, candidate.Position))
             {
-                // A blast door (or anything solid) closed after you went through: it's shut out, like a
-                // player would be. "Bring to me" fetches it.
+                // A blast door closed after you went through: it's shut out, like a player would be
                 bot.Blocked += Time.deltaTime;
                 return;
             }
@@ -1070,7 +997,6 @@ namespace Crew.Bot
             path = candidate;
         }
 
-        /// <summary>The trail time that lies this far (in meters along your path) behind your newest point.</summary>
         private float TimeAtPathDistance(float meters)
         {
             float walked = 0f;
@@ -1079,7 +1005,7 @@ namespace Crew.Bot
                 float step = Vector3.Distance(trail[i].State.Position, trail[i - 1].State.Position);
                 if (step > 3f)
                 {
-                    // A teleport (revive, elevator, world shift): don't count it as walking.
+                    // A teleport: don't count it as walking
                     step = 0f;
                 }
                 walked += step;
@@ -1091,7 +1017,6 @@ namespace Crew.Bot
             return trail[0].Time;
         }
 
-        /// <summary>True if something solid that isn't a player sits between two points on the path.</summary>
         private static bool PathBlocked(Vector3 fromShared, Vector3 toShared)
         {
             Vector3 from = WorldSpace.ToLocal(fromShared);
@@ -1122,27 +1047,20 @@ namespace Crew.Bot
                 return;
             }
             float dt = Time.deltaTime;
-            // A hard pipe swing is up to 14 m/s: sweep the body along the shove so walls and floors stop it
-            // instead of it passing straight through.
+            // Sweep the shove so fast hits can't pass through walls
             Vector3 move = SweepKnock(path.Position + bot.KnockOffset, bot.KnockVelocity * dt, ref bot.KnockVelocity);
             bot.KnockVelocity = Vector3.Lerp(bot.KnockVelocity, Vector3.zero, dt * 6f);
             if (bot.Mode == BotMode.Hold)
             {
-                // A holding bot stays where it was pushed.
                 path = Offset(path, move);
                 bot.KnockOffset = Vector3.zero;
             }
             else
             {
-                // A following bot drifts back onto your path after the shove.
                 bot.KnockOffset = Vector3.Lerp(bot.KnockOffset + move, Vector3.zero, dt * 1.5f);
             }
         }
 
-        /// <summary>
-        /// How far the body can move before touching the level; the blocked part of the velocity is removed so it
-        /// slides.
-        /// </summary>
         private static Vector3 SweepKnock(Vector3 fromShared, Vector3 move, ref Vector3 velocity)
         {
             float distance = move.magnitude;
@@ -1163,12 +1081,11 @@ namespace Crew.Bot
                 if (col == null || RemoteBody.Of(col) != null || col.GetComponentInParent<ENT_Player>() != null
                     || col.attachedRigidbody != null && !col.attachedRigidbody.isKinematic)
                 {
-                    // Players, bots and loose props don't stop a shove.
+                    // Players, bots and loose props don't stop a shove
                     continue;
                 }
                 if (hit.distance <= 0f && hit.point == Vector3.zero)
                 {
-                    // Already overlapping at the start (the body hugs walls on your path): no direction to judge.
                     continue;
                 }
                 if (hit.distance < best)
@@ -1212,7 +1129,7 @@ namespace Crew.Bot
             Sample a = trail[lo];
             Sample b = trail[hi];
             float t = b.Time > a.Time ? Mathf.Clamp01((time - a.Time) / (b.Time - a.Time)) : 0f;
-            // Big jumps (teleports, world offset shifts) snap instead of sliding through walls.
+            // Big jumps snap instead of sliding through walls
             if ((b.State.Position - a.State.Position).sqrMagnitude > 9f)
             {
                 return t < 0.5f ? a.State : b.State;
@@ -1256,9 +1173,6 @@ namespace Crew.Bot
         private static readonly Collider[] overlap = new Collider[48];
         private static readonly HashSet<UT_DamageTrigger> touching = new HashSet<UT_DamageTrigger>();
 
-        /// <summary>
-        /// Hazard volumes only react to the real player, so check the bot against them and apply the same damage.
-        /// </summary>
         private void CheckHazards(BotPlayer bot)
         {
             if (bot.Dead || !PlayerSync.Instance.Remotes.TryGetValue(bot.Id, out RemotePlayer remote) || remote == null)
@@ -1337,10 +1251,6 @@ namespace Crew.Bot
             return false;
         }
 
-        /// <summary>
-        /// Rooms that wait for the team count a bot as there once you are: if it's still outside a few seconds
-        /// later, it's brought to you.
-        /// </summary>
         public void BringAlong(SteamId id, Func<Vector3, bool> insideLocal)
         {
             BotPlayer bot = Bots.Find(b => b.Id == id);
@@ -1350,7 +1260,6 @@ namespace Crew.Bot
             }
             if (Time.time - bot.OutsideChecked > 0.5f)
             {
-                // First check in a while (a different room, or you just arrived): start the wait over.
                 bot.OutsideSince = -1f;
             }
             bot.OutsideChecked = Time.time;
@@ -1378,9 +1287,7 @@ namespace Crew.Bot
             return s;
         }
 
-        // ---------------------------------------------------------------- Test client
-
-        /// <summary>Start a second copy of the game that joins this lobby over the local link.</summary>
+        // Start a second copy of the game that joins this lobby over the local link
         public void LaunchTestClient()
         {
             testClientError = null;
@@ -1399,9 +1306,7 @@ namespace Crew.Bot
                     UseShellExecute = false,
                     WorkingDirectory = System.IO.Path.GetDirectoryName(exe),
                 };
-                // Doorstop marks this game with DOORSTOP_* variables so it doesn't load BepInEx twice, and a
-                // child process inherits them, so the copy would start without BepInEx (and without Crew) and
-                // sit on the main menu. Clear them so the copy loads mods like a normal launch.
+                // Clear inherited DOORSTOP_* variables or the copy starts without BepInEx
                 var inherited = new List<string>();
                 foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())
                 {
@@ -1425,8 +1330,6 @@ namespace Crew.Bot
                 Plugin.Log.LogWarning(testClientError);
             }
         }
-
-        // ---------------------------------------------------------------- Menu tab
 
         public void DrawTab()
         {
@@ -1601,7 +1504,6 @@ namespace Crew.Bot
                 bot.Style = (BotStyle)GUILayout.Toolbar((int)bot.Style, StyleLabels);
                 GUILayout.EndHorizontal();
 
-                // Who it climbs with: you or any other (real) teammate.
                 var people = new List<SteamId> { NetSession.LocalId };
                 foreach (SteamId id in NetSession.Instance.MemberOrder())
                 {
