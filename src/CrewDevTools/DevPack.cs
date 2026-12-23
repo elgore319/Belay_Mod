@@ -21,11 +21,13 @@ namespace Belay
         public static ConfigEntry<KeyCode> BotPovKey;
         public static ConfigEntry<float> BotFollowDelay;
         public static ConfigEntry<KeyCode> TestClientAutopilotKey;
+        public static ConfigEntry<bool> DevMenuEnabled;
 
         private void Awake()
         {
             BotPovKey = Config.Bind("Test Bot", "PovWindowKey", KeyCode.F8, "Shows or hides the test bot's point-of-view window.");
             TestClientAutopilotKey = Config.Bind("Test Bot", "TestClientAutopilotKey", KeyCode.F9, "In the test client window: switch between following you automatically and playing it yourself.");
+            DevMenuEnabled = Config.Bind("Dev Menu", "Enabled", false, "Lets Ctrl + Shift + F9 open the dev menu. Same as the Dev menu checkbox on the main menu.");
             BotFollowDelay = Config.Bind("Test Bot", "FollowDelay", 2f, "Seconds the test client window trails behind you when it follows you.");
 
             if (Plugin.Instance == null || NetSession.Instance == null)

@@ -21,9 +21,11 @@ This builds Crew too. Output: `src/CrewDevTools/bin/Release/CrewDevTools.dll`.
 
 ## Install
 
-Copy `CrewDevTools.dll` to `BepInEx\plugins\CrewDevTools\CrewDevTools.dll`, next to Crew (`BepInEx\plugins\Belay\Belay.dll`). Delete it to go back to the plain release. Its settings live in `BepInEx\config\elgore319.crew.devtools.cfg`.
+Easiest: run `devpack/Install Crew Dev Tools.bat` (it finds the game and copies the prebuilt `devpack/CrewDevTools.dll`). Then tick **Dev menu** at the bottom left of the main menu; Ctrl + Shift + F9 does nothing until it's ticked (setting `[Dev Menu] Enabled`).
 
-The auto-updater only updates Crew. After Crew updates, rebuild the dev pack from that release's commit; it logs a warning when the Crew version it was built for doesn't match.
+By hand: copy `CrewDevTools.dll` to `BepInEx\plugins\CrewDevTools\CrewDevTools.dll`, next to Crew (`BepInEx\plugins\Belay\Belay.dll`). Delete it to go back to the plain release. Its settings live in `BepInEx\config\elgore319.crew.devtools.cfg`.
+
+When you change the dev pack or bump Crew, rebuild it and copy the DLL to `devpack/CrewDevTools.dll`. The auto-updater only updates Crew. After Crew updates, rebuild the dev pack from that release's commit; it logs a warning when the Crew version it was built for doesn't match.
 
 ## How it plugs in
 

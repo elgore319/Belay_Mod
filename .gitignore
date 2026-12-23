@@ -9,3 +9,4 @@ lib/
 *.pdb
 # Our own built plugin, for the release workflow
 !release/Belay.dll
+!devpack/CrewDevTools.dll
