@@ -1,6 +1,6 @@
 # Crew, a co-op mod for White Knuckle
 
-_**Crew** is a co-op mod for White Knuckle, formerly called Not Alone, then Tethered (and before that Belay). It is unofficial and not made or endorsed by Dark Machine Games or DreadXP. The plugin keeps its old internal name (`Belay.dll`, `BepInEx\plugins\Belay\`, `elgore319.belay.cfg`, GUID `elgore319.belay`) so existing installs, settings and the auto-updater keep working._
+_**Crew** is a co-op mod for White Knuckle. It is unofficial and not made or endorsed by Dark Machine Games or DreadXP._
 
 Seamless co-op for **White Knuckle**: up to 8 climbers in one superstructure, roped together.
 
@@ -27,7 +27,7 @@ Not synced yet: enemies, items, pitons, or crank-operated doors. See [docs/ARCHI
 ## Playing
 
 1. Install BepInEx 5 (x64) into the game folder if it isn't there yet.
-2. Put `Belay.dll` in `BepInEx\plugins\Belay\`.
+2. Put `Crew.dll` in `BepInEx\plugins\Crew\`.
 3. Start the game and pick **CREW** in the main menu.
 4. Host a lobby (or join one). The host picks a gamemode from the main menu and everyone follows automatically.
 
@@ -38,7 +38,7 @@ If another White Knuckle multiplayer mod is installed, switch it off in the Crew
 Requires the .NET SDK (6 or newer) and a White Knuckle install with BepInEx.
 
 ```
-dotnet build src/Belay -c Release -p:DeployToGame=true
+dotnet build src/Crew -c Release -p:DeployToGame=true
 ```
 
 The build finds the game by itself in the usual Steam folders (`C:\Program Files (x86)\Steam`, or a `SteamLibrary` on drives C to F). If yours is elsewhere, either pass `-p:GameDir="<path to White Knuckle>"`, set a `WHITE_KNUCKLE_DIR` environment variable, or create `src/GameDir.props.user` (git-ignored):
@@ -47,8 +47,18 @@ The build finds the game by itself in the usual Steam folders (`C:\Program Files
 <Project><PropertyGroup><GameDir>E:\Games\White Knuckle</GameDir></PropertyGroup></Project>
 ```
 
-Without an install, copy the game DLLs into `lib/` at the repo root (`lib/White Knuckle_Data/Managed/*.dll` and `lib/BepInEx/core/*.dll`). With `DeployToGame=true` the DLL is copied into `BepInEx\plugins\Belay` after each build. Game DLLs are never committed.
+Without an install, copy the game DLLs into `lib/` at the repo root (`lib/White Knuckle_Data/Managed/*.dll` and `lib/BepInEx/core/*.dll`). With `DeployToGame=true` the DLL is copied into `BepInEx\plugins\Crew` after each build. Game DLLs are never committed.
 
 ## Config
 
-`BepInEx\config\elgore319.belay.cfg`: menu key, default rope length, rope visibility, network send rate.
+`BepInEx\config\brasswhuckle.crew.cfg`: menu key, default rope length, rope visibility, network send rate.
+
+## Made with AI
+
+Crew's code, models and packaging were written with the help of Claude, an AI model by Anthropic. The team designed, directed and playtested everything. The DLLs say so in their `AI_Assisted_Creation` and `AI_Model_Vendor` assembly metadata.
+
+## Downloads and license
+
+Releases: https://github.com/BrassWhuckle/Crew/releases (download page: https://tinkerwithwandsanywhere.com).
+
+Crew is open source under the MIT license (see [LICENSE.txt](LICENSE.txt)), copyright BrassWhuckle. The installer bundles BepInEx, which keeps its own licenses ([THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)).

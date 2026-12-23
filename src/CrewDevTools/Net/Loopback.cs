@@ -7,13 +7,8 @@ using System.Net.Sockets;
 using Steamworks;
 using UnityEngine;
 
-namespace Belay.Net
+namespace Crew.Net
 {
-    /// <summary>
-    /// Local link between two game copies on one PC, for solo testing. The host listens on 127.0.0.1 and a
-    /// -belay-testclient copy joins as a real client with a fake id, getting lobby data over this link. Datagram:
-    /// [kind][...]; 0 = game packet [channel][packet], 1 = host snapshot, 2 = client heartbeat.
-    /// </summary>
     public class LoopbackLink : TestLink
     {
         public const int Port = 27815;
@@ -30,7 +25,6 @@ namespace Belay.Net
         private float heartbeatTimer;
         private string lastSnapshotKey;
 
-        /// <summary>This game is a host that accepts a local test client.</summary>
         public override bool IsListening => !IsClient && udp != null;
 
         public override bool PeerAlive => udp != null && peer != null && Time.unscaledTime - lastHeard < Timeout;
@@ -42,10 +36,9 @@ namespace Belay.Net
             udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
             DisableConnReset(udp);
             peer = new IPEndPoint(IPAddress.Loopback, Port);
-            Plugin.Log.LogInfo("Belay test client: connecting to the host on 127.0.0.1:" + Port);
+            Plugin.Log.LogInfo("Crew test client: connecting to the host on 127.0.0.1:" + Port);
         }
 
-        /// <summary>Host: start accepting a local test client. Returns false if the port is taken.</summary>
         public override bool StartListening()
         {
             if (udp != null)
@@ -57,12 +50,12 @@ namespace Belay.Net
                 udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, Port));
                 DisableConnReset(udp);
                 peer = null;
-                Plugin.Log.LogInfo("Belay: listening for a local test client on 127.0.0.1:" + Port);
+                Plugin.Log.LogInfo("Crew: listening for a local test client on 127.0.0.1:" + Port);
                 return true;
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning("Belay: can't listen for a test client: " + e.Message);
+                Plugin.Log.LogWarning("Crew: can't listen for a test client: " + e.Message);
                 udp = null;
                 return false;
             }
@@ -83,7 +76,6 @@ namespace Belay.Net
 
         private static void DisableConnReset(UdpClient client)
         {
-            // Windows reports "connection reset" on the next receive after sending to a closed port. Turn that off.
             try
             {
                 const int SIO_UDP_CONNRESET = -1744830452;
@@ -91,7 +83,6 @@ namespace Belay.Net
             }
             catch
             {
-                // Not supported here; Poll catches the exception instead.
             }
         }
 
@@ -116,14 +107,10 @@ namespace Belay.Net
             }
             catch (Exception e)
             {
-                Plugin.Log.LogDebug("Belay loopback send failed: " + e.Message);
+                Plugin.Log.LogDebug("Crew loopback send failed: " + e.Message);
             }
         }
 
-        /// <summary>
-        /// Reads everything waiting; game packets go to onGame. True when members, lobby data or link state
-        /// changed.
-        /// </summary>
         public override bool Poll(Action<int, byte[]> onGame)
         {
             if (udp == null)
@@ -165,11 +152,10 @@ namespace Belay.Net
                 }
                 else
                 {
-                    // Host: the newest local client is the peer.
                     if (peer == null || !peer.Equals(from))
                     {
                         peer = from;
-                        Plugin.Log.LogInfo("Belay: local test client connected from port " + from.Port);
+                        Plugin.Log.LogInfo("Crew: local test client connected from port " + from.Port);
                     }
                 }
                 lastHeard = Time.unscaledTime;
@@ -205,7 +191,6 @@ namespace Belay.Net
             return changed;
         }
 
-        /// <summary>Client: say we're here, once a second.</summary>
         public override void ClientTick()
         {
             if (!IsClient || udp == null)
@@ -220,7 +205,6 @@ namespace Belay.Net
             }
         }
 
-        /// <summary>Host: send the lobby (members, names, data) to the test client twice a second.</summary>
         public override void HostTick(SteamId hostId, List<SteamId> members, Func<SteamId, string> nameOf, IEnumerable<KeyValuePair<string, string>> lobbyData)
         {
             if (!IsListening || !PeerAlive)

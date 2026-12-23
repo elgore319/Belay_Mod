@@ -1,20 +1,16 @@
 using BepInEx;
 using BepInEx.Configuration;
-using Belay.Net;
+using Crew.Net;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Belay
+namespace Crew
 {
-    /// <summary>
-    /// The Crew dev pack: dev menu (Ctrl + Shift + F9), test bots and the local test client. A separate plugin so
-    /// the released mod carries no dev tools; it plugs into Crew through NetSession and DevHooks.
-    /// </summary>
     [BepInPlugin(Guid, Name, Version)]
     [BepInDependency(Plugin.Guid, BepInDependency.DependencyFlags.HardDependency)]
     public class DevPack : BaseUnityPlugin
     {
-        public const string Guid = "elgore319.crew.devtools";
+        public const string Guid = "brasswhuckle.crew.devtools";
         public const string Name = "Crew Dev Tools";
         public const string Version = "1.0.0";
 
@@ -35,7 +31,6 @@ namespace Belay
                 Logger.LogError("Crew isn't loaded, so the dev tools are off.");
                 return;
             }
-            // Plugin.Version is a const, so read the running Crew's version from BepInEx rather than the copy baked in here.
             string running = Plugin.Instance.Info?.Metadata?.Version?.ToString() ?? "?";
             if (running != BuiltForCrew)
             {
@@ -45,12 +40,11 @@ namespace Belay
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(DevPack).Assembly);
 
-            // Crew's manager object survives scene loads, so the dev tools live on it too.
             GameObject host = Plugin.Instance.gameObject;
             var link = new LoopbackLink();
             if (TestLink.LaunchedAsClient)
             {
-                // Second copy of the game for solo testing: joins the host over the loopback link, never writes saves.
+                // Second copy of the game for solo testing: joins the host over the loopback link, never writes saves
                 link.StartClient();
                 Bot.TestClient.Install(host, harmony);
             }
@@ -68,7 +62,6 @@ namespace Belay
             Logger.LogInfo($"{Name} {Version} loaded (built for Crew {BuiltForCrew})");
         }
 
-        /// <summary>The Crew version this pack was built with (baked in at compile time).</summary>
         private const string BuiltForCrew = Plugin.Version;
     }
 }

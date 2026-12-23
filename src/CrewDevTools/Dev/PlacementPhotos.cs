@@ -2,18 +2,12 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using Belay.Revive;
-using Belay.World;
+using Crew.Revive;
+using Crew.World;
 using UnityEngine;
 
-namespace Belay.Dev
+namespace Crew.Dev
 {
-    /// <summary>
-    /// Dev menu Photos page: photographs every vote terminal copy and biochamber placed so far, from a camera of
-    /// its own (your view doesn't move), into BepInEx/CrewPhotos/&lt;time&gt;/. "Tour the run" also climbs
-    /// level by level with the game's own next-level teleport and photographs each new one as it's placed.
-    /// Putting a file named Crew.phototour in BepInEx/config starts the tour by itself once a lobby run starts.
-    /// </summary>
     internal class PlacementPhotos : MonoBehaviour
     {
         internal static PlacementPhotos Instance { get; private set; }
@@ -36,8 +30,56 @@ namespace Belay.Dev
 
         internal bool Touring => tour != null;
 
+        private bool levelsLaunched;
+
+        // A "levels: a b c" line in the flag file loads just those levels (level tester) from the menu while hosting
+        private void LaunchLevelList()
+        {
+            if (levelsLaunched || CL_GameManager.IsInGame())
+            {
+                return;
+            }
+            Net.NetSession net = Net.NetSession.Instance;
+            if (net == null || !net.InLobby || !net.IsHost)
+            {
+                return;
+            }
+            string flag = Path.Combine(BepInEx.Paths.ConfigPath, "Crew.phototour");
+            if (!File.Exists(flag))
+            {
+                return;
+            }
+            var names = new List<string>();
+            foreach (string line in File.ReadAllLines(flag))
+            {
+                string t = line.Trim();
+                if (t.StartsWith("levels:"))
+                {
+                    names.AddRange(t.Substring(7).Split(new[] { ' ', ',' }, System.StringSplitOptions.RemoveEmptyEntries));
+                }
+            }
+            levelsLaunched = true;
+            if (names.Count == 0)
+            {
+                return;
+            }
+            M_Gamemode tester = CL_AssetManager.GetGamemodeAsset("GM_Level_Tester");
+            if (tester == null)
+            {
+                Plugin.Log.LogWarning("[Dev] Photo tour: no level tester gamemode");
+                return;
+            }
+            var args = HarmonyLib.Traverse.Create(typeof(CL_GameManager)).Field("gamemodeArgs").GetValue<List<string>>();
+            args?.Clear();
+            args?.AddRange(names);
+            CL_GameManager.gamemode = tester;
+            Plugin.Log.LogInfo("[Dev] Photo tour: loading " + names.Count + " levels: " + string.Join(" ", names));
+            UnityEngine.SceneManagement.SceneManager.LoadScene(string.IsNullOrEmpty(tester.gamemodeScene) ? "Game-Main" : tester.gamemodeScene);
+        }
+
         private void Update()
         {
+            LaunchLevelList();
             if (autoChecked || !Net.NetSession.InLobbyRun || !CL_GameManager.IsInGame() || ENT_Player.playerObject == null)
             {
                 if (!CL_GameManager.IsInGame()) autoChecked = false;
@@ -233,7 +275,6 @@ namespace Belay.Dev
 
         private static System.Reflection.MethodInfo encode;
 
-        /// <summary>The game's own PNG encoder (looked up at run time, so the build doesn't need its module).</summary>
         private static byte[] Png(Texture2D tex)
         {
             if (encode == null)
@@ -248,7 +289,6 @@ namespace Belay.Dev
             return (byte[])encode.Invoke(null, new object[] { tex });
         }
 
-        /// <summary>Renders one picture from in front of the thing (pulled in if a wall is in the way) to a PNG.</summary>
         private void Photo(Bounds target, Vector3 front, float distance, float up, string file)
         {
             Vector3 look = target.center;

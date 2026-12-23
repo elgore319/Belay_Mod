@@ -1,14 +1,10 @@
 using System.Reflection;
-using Belay.Players;
+using Crew.Players;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
-    /// <summary>
-    /// Climbing tools a bot carries: with no hold in reach it hammers in a piton or throws a rebar, just like you
-    /// would.
-    /// </summary>
     internal static class BotTools
     {
         private static readonly MethodInfo AddPlaced = AccessTools.Method(typeof(M_Level), "AddPlacedObject");
@@ -35,7 +31,6 @@ namespace Belay.Bot
 
         public static bool IsTool(Item item) => IsPiton(item) || IsRebar(item);
 
-        /// <summary>Make a hold between the shoulder and the goal, if the bot carries something to make one with.</summary>
         public static bool MakeHold(BotPlayer bot, Vector3 shoulder, Vector3 goal, Vector3 into)
         {
             Item piton = bot.Items.Find(IsPiton);
@@ -44,7 +39,6 @@ namespace Belay.Bot
             {
                 return false;
             }
-            // Aim at the wall, partway toward the goal (above or to the side), within arm's reach.
             into.y = 0f;
             into = into.sqrMagnitude > 0.001f ? into.normalized : Vector3.forward;
             Vector3 toGoal = (goal - shoulder).normalized;
@@ -81,7 +75,6 @@ namespace Belay.Bot
                     wall = h;
                 }
             }
-            // Only walls, not floors or ceilings.
             return nearest < float.MaxValue && Mathf.Abs(wall.normal.y) < 0.6f;
         }
 
@@ -129,7 +122,6 @@ namespace Belay.Bot
                     Quaternion.LookRotation(hit.normal) * Quaternion.Euler(0f, 0f, Random.Range(-30, 30)));
                 placed.transform.parent = WorldLoader.GetCurrentLevelParentRoot();
                 placed.AddComponent<UT_SoftParent>().Initialize(hit.collider.transform);
-                // Shared like a player's piton (PlacedSync picks it up from here).
                 World.PlacedSync.CurrentPiton = piton;
                 try
                 {
@@ -147,7 +139,6 @@ namespace Belay.Bot
                 {
                     World.PlacedSync.CurrentPiton = null;
                 }
-                // Hammered all the way in, so it holds.
                 CL_Handhold handhold = placed.GetComponentInChildren<CL_Handhold>();
                 if (handhold != null && !handhold.secure)
                 {

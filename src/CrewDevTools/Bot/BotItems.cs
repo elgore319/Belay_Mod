@@ -1,14 +1,10 @@
 using System.Collections.Generic;
-using Belay.Players;
-using Belay.World;
+using Crew.Players;
+using Crew.World;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
-    /// <summary>
-    /// What a climbing bot carries: picks up items it passes, eats when hurt or low on grip, hands items over from
-    /// the Bot tab, and drops everything on death. All via ItemSync.
-    /// </summary>
     internal static class BotItems
     {
         public const int MaxItems = 4;
@@ -55,7 +51,6 @@ namespace Belay.Bot
                     continue;
                 }
                 Item item = obj.itemData;
-                // Story pickups (they set progress flags) and anything without a prefab are left for you.
                 if (item == null || string.IsNullOrEmpty(item.prefabName) || item.useFlags || bot.Items.Contains(item))
                 {
                     continue;
@@ -125,7 +120,6 @@ namespace Belay.Bot
             return !string.IsNullOrEmpty(item.itemName) ? item.itemName : item.prefabName;
         }
 
-        /// <summary>Pack mule: put one of the bot's items in your bag.</summary>
         public static void GiveToYou(BotPlayer bot, Item item)
         {
             if (!bot.Items.Remove(item))
@@ -150,7 +144,6 @@ namespace Belay.Bot
             }
         }
 
-        /// <summary>Everything it carried falls where it is (it died).</summary>
         public static void DropAll(BotPlayer bot)
         {
             Vector3 at = WorldSpace.ToLocal(bot.State.Position);

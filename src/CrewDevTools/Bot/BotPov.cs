@@ -1,16 +1,12 @@
 using System.Collections.Generic;
-using Belay.Players;
+using Crew.Players;
 using UnityEngine;
 
-namespace Belay.Bot
+namespace Crew.Bot
 {
-    /// <summary>
-    /// The test bot's point of view: a camera at its head rendered into a movable window. Shows a stand-in body
-    /// for you and hides the bot's own.
-    /// </summary>
     public class BotPov : MonoBehaviour
     {
-        /// <summary>Camera height above your body's position, so the bot's eye sits where yours would.</summary>
+        // Camera height above your body's position, so the bot's eye sits where yours would
         public static float EyeHeight
         {
             get
@@ -52,7 +48,6 @@ namespace Belay.Bot
         private float pitch;
         private float yaw;
         private BotPlayer aimedAt;
-
 
         public int Quality
         {
@@ -116,8 +111,6 @@ namespace Belay.Bot
             }
         }
 
-        // ---------------------------------------------------------------- Camera
-
         private bool Active => Visible && Watched != null && WorldSpace.Ready
             && PlayerSync.Instance.Remotes.TryGetValue(Watched.Id, out RemotePlayer body) && body != null;
 
@@ -138,10 +131,7 @@ namespace Belay.Bot
                 return;
             }
             RemotePlayer body = PlayerSync.Instance.Remotes[Watched.Id];
-            // Follow the smoothed body so the view doesn't stutter at the network send rate.
             float t = 1f - Mathf.Exp(-15f * Time.unscaledDeltaTime);
-            // Aim from the bot's own look direction, not the body transform: the avatar turns its model
-            // itself and can leave the root's rotation fixed.
             if (aimedAt != Watched)
             {
                 aimedAt = Watched;
@@ -169,14 +159,13 @@ namespace Belay.Bot
             }
             if (cam == null)
             {
-                var go = new GameObject("Belay_BotPovCamera");
+                var go = new GameObject("Crew_BotPovCamera");
                 DontDestroyOnLoad(go);
                 cam = go.AddComponent<Camera>();
                 copiedFrom = null;
             }
             if (copiedFrom != main)
             {
-                // Same look as your view (clear color, fog culling, layers), minus your view model overlay.
                 cam.CopyFrom(main);
                 copiedFrom = main;
                 cam.depth = main.depth - 1f;
@@ -197,7 +186,7 @@ namespace Belay.Bot
             if (texture == null)
             {
                 Vector2Int size = Resolutions[quality];
-                texture = new RenderTexture(size.x, size.y, 24) { name = "Belay_BotPov", antiAliasing = 1 };
+                texture = new RenderTexture(size.x, size.y, 24) { name = "Crew_BotPov", antiAliasing = 1 };
                 texture.Create();
             }
             cam.targetDisplay = 0;
@@ -219,14 +208,12 @@ namespace Belay.Bot
             }
         }
 
-        // ---------------------------------------------------------------- What the bot camera sees
-
         private void UpdateStandIn()
         {
             if (youStandIn == null)
             {
                 youStandIn = RemotePlayer.Create(default, "You", new Color(1f, 1f, 1f));
-                // It stands exactly where you are, so it must never be solid.
+                // It stands exactly where you are, so it must never be solid
                 youStandIn.Ghost = true;
             }
             youStandIn.Apply(PlayerSync.CaptureLocal());
@@ -243,7 +230,6 @@ namespace Belay.Bot
 
         private readonly List<Renderer> hiddenSelf = new List<Renderer>();
 
-        // Avatars can re-enable their renderers in Update, so hiding is done per camera right before culling.
         private void HandlePreCull(Camera rendering)
         {
             if (youStandIn == null)
@@ -312,8 +298,6 @@ namespace Belay.Bot
             }
         }
 
-        // ---------------------------------------------------------------- Window
-
         private void OnGUI()
         {
             if (!Visible || Watched == null)
@@ -322,7 +306,6 @@ namespace Belay.Bot
             }
             if (!placed)
             {
-                // Start in the top-right corner, clear of the Belay menu (top left).
                 window.x = Screen.width - window.width - 20f;
                 window.y = 20f;
                 placed = true;
@@ -350,7 +333,6 @@ namespace Belay.Bot
                 Visible = false;
             }
 
-            // Drag the bottom-right corner to resize.
             var grip = new Rect(window.width - 16f, window.height - 16f, 16f, 16f);
             GUI.Label(grip, "◢");
             Event e = Event.current;

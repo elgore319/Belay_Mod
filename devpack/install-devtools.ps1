@@ -107,8 +107,8 @@ if ($Uninstall) {
     exit 0
 }
 
-if (-not (Test-Path -LiteralPath (Join-Path $plugins "Belay\Belay.dll"))) {
-    Say "Crew isn't installed in this game (BepInEx\plugins\Belay\Belay.dll is missing). Install Crew first." "Red"
+if (-not (Test-Path -LiteralPath (Join-Path $plugins "Crew\Crew.dll"))) {
+    Say "Crew isn't installed in this game (BepInEx\plugins\Crew\Crew.dll is missing). Install Crew first." "Red"
     exit 1
 }
 if (-not (Test-Path -LiteralPath $Dll)) {
