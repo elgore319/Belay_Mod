@@ -16,15 +16,39 @@ namespace Crew.Dev
         private int errors;
         private string lastError;
         private bool running;
+        private readonly HashSet<string> seen = new HashSet<string>();
+        private readonly List<string> fresh = new List<string>();
+
+        // Each distinct error once, the first time it shows up
+        private void FlushNew()
+        {
+            lock (seen)
+            {
+                foreach (string e in fresh)
+                {
+                    Say("  NEW ERROR: " + e);
+                }
+                fresh.Clear();
+            }
+        }
 
         private void Awake()
         {
             file = Path.Combine(BepInEx.Paths.ConfigPath, TestLink.LaunchedAsClient ? "Crew.devscript.client" : "Crew.devscript");
             Application.logMessageReceivedThreaded += (text, stack, type) =>
             {
-                if (type == LogType.Error || type == LogType.Exception)
+                if ((type == LogType.Error || type == LogType.Exception) && !text.Contains("rich presence") && !text.StartsWith("LOCALIZATION ERROR"))
                 {
                     errors++;
+                    lock (seen)
+                    {
+                        string key = text.Length > 160 ? text.Substring(0, 160) : text;
+                        if (!seen.Contains(key) && seen.Count < 2000)
+                        {
+                            seen.Add(key);
+                            fresh.Add(key + " | " + (stack.Length > 400 ? stack.Substring(0, 400) : stack).Replace("\n", " / "));
+                        }
+                    }
                     string full = text + " | " + stack;
                     lastError = full.Length > 900 ? full.Substring(0, 900) : full;
                 }
@@ -85,8 +109,9 @@ namespace Crew.Dev
                 }
                 if (errors > before)
                 {
-                    Say($"  {errors - before} new error(s), last: {lastError}");
+                    Say($"  {errors - before} error(s)");
                 }
+                FlushNew();
             }
             Say($"Script finished, {errors} error(s) in total");
             running = false;
@@ -396,7 +421,8 @@ namespace Crew.Dev
                 yield return new WaitForSecondsRealtime(2f);
                 yield return WaitGame(40f);
                 yield return new WaitForSecondsRealtime(3f);
-                Say($"level {name}: errors {errors - before}" + (errors > before ? " last: " + lastError : ""));
+                Say($"level {name}: errors {errors - before}");
+                FlushNew();
             }
         }
 
@@ -413,7 +439,8 @@ namespace Crew.Dev
                 Cmd("addperk " + perk.id.ToLower());
                 yield return new WaitForSecondsRealtime(2f);
                 int has = ENT_Player.playerObject != null ? ENT_Player.playerObject.perks.Count(p => p.id == perk.id) : -1;
-                Say($"perk {perk.id}: held {has}, errors {errors - before}" + (errors > before ? " last: " + lastError : ""));
+                Say($"perk {perk.id}: held {has}, errors {errors - before}");
+                FlushNew();
             }
             Cmd("clearperks");
         }
@@ -433,7 +460,8 @@ namespace Crew.Dev
                 inv.AddItemToHand(obj.itemData.GetClone(), 1);
                 yield return new WaitForSecondsRealtime(1.5f);
                 yield return Shot("item-" + prefab.name);
-                Say($"item {prefab.name}: errors {errors - before}" + (errors > before ? " last: " + lastError : ""));
+                Say($"item {prefab.name}: errors {errors - before}");
+                FlushNew();
             }
         }
     }
