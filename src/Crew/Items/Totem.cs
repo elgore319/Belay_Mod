@@ -332,7 +332,7 @@ namespace Crew.Items
                 wrapMode = TextureWrapMode.Clamp,
             };
             texture.SetPixels32(TotemLook.DrawSprite());
-            texture.Apply(false, true);
+            texture.Apply(false, false); // kept readable so the vending button can be cropped
             handSprite = Sprite.Create(texture, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), TotemLook.SpritePixelsPerUnit);
             handSprite.name = "Crew_Totem_Hand";
             return handSprite;
