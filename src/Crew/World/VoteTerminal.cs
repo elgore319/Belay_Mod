@@ -501,21 +501,30 @@ namespace Crew.World
             string bestWhy = "";
             foreach (float k in new[] { 1f, -1f, 1.15f, -1.15f, 1.35f, -1.35f, 1.6f, -1.6f, 2f, -2f, 2.5f, -2.5f })
             {
-                Vector3 shift = right * (width + 0.25f) * k;
-                int score = Score(level, bounds, shift, own, seatOff, back, right, width, hadWall, wallGap, baseFloor, out float lift, out string why);
-                if (score < bestScore)
+                // Out from the wall a little too, for walls that stick out further than the terminal's nook
+                foreach (float push in new[] { 0f, 0.25f, 0.5f, 0.75f })
                 {
-                    shift += Vector3.up * lift;
-                    best = new Spot { Position = root.position + shift, Rotation = root.rotation, Shift = shift, What = k > 0 ? "right of" : "left of" };
-                    bestScore = score;
-                    bestWhy = why;
+                    Vector3 shift = right * (width + 0.25f) * k - back * push;
+                    int score = Score(level, bounds, shift, own, seatOff, back, right, width, hadWall, wallGap, baseFloor, out float lift, out string why);
+                    if (push > 0f) score += 1;
+                    if (score < bestScore)
+                    {
+                        shift += Vector3.up * lift;
+                        best = new Spot { Position = root.position + shift, Rotation = root.rotation, Shift = shift, What = k > 0 ? "right of" : "left of" };
+                        bestScore = score;
+                        bestWhy = why;
+                    }
+                    if (score <= 1)
+                    {
+                        break;
+                    }
                 }
-                if (score == 0)
+                if (bestScore <= 1)
                 {
                     break;
                 }
             }
-            if (bestScore > 0)
+            if (bestScore > 1)
             {
                 // Beside the terminal is cramped: try the wall across the room, facing back at it
                 Quaternion turn = Quaternion.AngleAxis(180f, Vector3.up);
@@ -553,7 +562,7 @@ namespace Crew.World
             MakeStandOut(copy, bounds, best.Shift);
             var marker = copy.AddComponent<VoteTerminalMarker>();
             marker.Level = level;
-            marker.Note = bestScore == 0 ? "clear" : bestWhy;
+            marker.Note = bestScore <= 1 ? "clear" : bestWhy;
             foreach (OS_Computer_Interface t in copy.GetComponentsInChildren<OS_Computer_Interface>(true))
             {
                 t.computerID = "";
@@ -561,7 +570,7 @@ namespace Crew.World
             }
             placed[level] = marker;
             PlaceCheck.Scope = null;
-            Plugin.Log.LogInfo($"Placed a vote terminal {best.What} {root.name} in {level.name} at {best.Position}" + (bestScore > 0 ? $" (no fully clear spot: {bestWhy})" : ""));
+            Plugin.Log.LogInfo($"Placed a vote terminal {best.What} {root.name} in {level.name} at {best.Position}" + (bestScore > 1 ? $" (no fully clear spot: {bestWhy})" : ""));
         }
 
         // Counts solid things blocking the seat or the view of the screen
