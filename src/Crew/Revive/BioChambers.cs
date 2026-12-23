@@ -142,7 +142,9 @@ namespace Crew.Revive
             Vector3 origin = new Vector3(stand.x, floorY, stand.z);
 
             // First choice: back against a wall near the terminal, its hoses running into the wall.
-            if (AgainstWall(level, origin, floorY, out Vector3 spot, out Quaternion facing, out float wallDist))
+            // A flat wall first, then any wall, before standing it out in the room
+            if (AgainstWall(level, origin, floorY, true, out Vector3 spot, out Quaternion facing, out float wallDist)
+                || AgainstWall(level, origin, floorY, false, out spot, out facing, out wallDist))
             {
                 BioChamberMarker onWall = Build(spot, facing, level.transform);
                 onWall.Level = level;
@@ -206,7 +208,7 @@ namespace Crew.Revive
                 && (new Vector2(seat.x - floor.x, seat.z - floor.z).magnitude < 1.5f || new Vector2(seat.x - step.x, seat.z - step.z).magnitude < 0.9f);
         }
 
-        private static bool AgainstWall(M_Level level, Vector3 origin, float floorY, out Vector3 spot, out Quaternion facing, out float distance)
+        private static bool AgainstWall(M_Level level, Vector3 origin, float floorY, bool flat, out Vector3 spot, out Quaternion facing, out float distance)
         {
             spot = Vector3.zero;
             facing = Quaternion.identity;
@@ -251,12 +253,15 @@ namespace Crew.Revive
                     Quaternion rot = Quaternion.LookRotation(n, Vector3.up);
                     // Flush: the wall must be flat right behind the whole chamber (not a pipe, a corner or a
                     // window), and the chamber is slid back so its hoses meet it exactly.
-                    if (!PlaceCheck.FlatWallBehind(floor, -n, rot * Vector3.right, 0.5f, BioChamberLook.WallBack + 0.6f, out float gap)
-                        || Mathf.Abs(gap - BioChamberLook.WallBack) > 0.3f)
+                    if (flat)
                     {
-                        continue;
+                        if (!PlaceCheck.FlatWallBehind(floor, -n, rot * Vector3.right, 0.5f, BioChamberLook.WallBack + 0.6f, out float gap)
+                            || Mathf.Abs(gap - BioChamberLook.WallBack) > 0.3f)
+                        {
+                            continue;
+                        }
+                        floor -= n * (gap - BioChamberLook.WallBack);
                     }
-                    floor -= n * (gap - BioChamberLook.WallBack);
                     if (InTheWay(level, floor, rot))
                     {
                         continue;
