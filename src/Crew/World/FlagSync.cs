@@ -6,12 +6,6 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Level scripts set run flags (UT_CheckFlag.SetFlag) when something happens, like walking into one of the
-    /// Nest's area generators ("session-nest-locked-infested"). Only the PC where it happened set the flag, and
-    /// later level picks and scripted checks read it, so teammates' maps and sequences drifted. These run flags
-    /// are now set on every PC.
-    /// </summary>
     public class FlagSync : MonoBehaviour
     {
         public static FlagSync Instance { get; private set; }
@@ -73,10 +67,7 @@ namespace Crew.World
     [HarmonyPatch(typeof(UT_CheckFlag), nameof(UT_CheckFlag.SetFlag))]
     internal static class FlagSyncPatch
     {
-        /// <summary>
-        /// A generator's own "this way was taken" flag isn't set when the team took the other way instead
-        /// (both set at once would build both ways' levels later).
-        /// </summary>
+        // A generator's own "this way was taken" flag isn't set when the team took the other way instead
         [HarmonyPrefix]
         private static bool Prefix(UT_CheckFlag __instance)
         {

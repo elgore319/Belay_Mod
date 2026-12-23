@@ -6,17 +6,14 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Scripted sequences in gated rooms (e.g. the Habitation elevator ride) start from one-shot trigger zones.
-    /// Now such a zone waits until every living teammate is in the room and then fires on every PC. Listeners that
-    /// act on the presser (camera, teleport, terminal) stay local. A few team-wide zones out in the levels (the
-    /// Abyss nuclear failsafe) fire on every PC as soon as anyone walks in.
-    /// </summary>
     public class ZoneSync : MonoBehaviour
     {
         public static ZoneSync Instance { get; private set; }
 
         private readonly Dictionary<UT_TriggerZone, Transform> waiting = new Dictionary<UT_TriggerZone, Transform>();
+        private readonly List<KeyValuePair<UT_TriggerZone, Transform>> scratch = new List<KeyValuePair<UT_TriggerZone, Transform>>();
+
+        internal static readonly AccessTools.FieldRef<UT_TriggerZone, bool> ZoneHasRun = AccessTools.FieldRefAccess<UT_TriggerZone, bool>("hasRun");
 
         internal static bool Applying;
 
@@ -35,18 +32,14 @@ namespace Crew.World
         internal static bool Shared(UT_TriggerZone zone, out M_Level level)
         {
             level = DiverLink.LevelOf(zone);
-            // The Hadal diver's zones (pull to the tail, enter the dive, exit) carry each player on their own ride:
-            // sharing them marked them used on teammates' PCs without pulling anyone, which left them behind.
             return zone != null && zone.runOnce && !DiverLink.OnDiver(zone) && (InterludeGate.IsGatedRoom(level) || TeamSequence(zone));
         }
 
-        /// <summary>Level zones whose sequence everyone sees: (zone name, level name prefix).</summary>
         private static readonly (string zone, string level)[] TeamSequences =
         {
-            ("Nuke Trigger", "M4_Abyss"), // the Abyss nuclear failsafe
+            ("Nuke Trigger", "M4_Abyss"),
         };
 
-        /// <summary>A one-shot level zone that starts a sequence for the whole team, right away.</summary>
         internal static bool TeamSequence(UT_TriggerZone zone)
         {
             if (zone == null || !zone.runOnce)
@@ -65,19 +58,17 @@ namespace Crew.World
             return false;
         }
 
-        /// <summary>The local player walked in. Returns false to hold the zone until the team is here.</summary>
         internal bool LocalEnter(UT_TriggerZone zone, Transform who, M_Level level)
         {
             if (TeamSequence(zone) && !InterludeGate.IsGatedRoom(level))
             {
-                Broadcast(zone); // no waiting: it starts for everyone now
+                Broadcast(zone);
                 return true;
             }
             List<string> missing = MissingFor(zone, level, out string where);
             if (missing.Count > 0)
             {
                 waiting[zone] = who;
-                // Waits quietly: no text on screen.
                 return false;
             }
             waiting.Remove(zone);
@@ -85,10 +76,6 @@ namespace Crew.World
             return true;
         }
 
-        /// <summary>
-        /// Who the zone waits for: a door zone nobody, an elevator zone everyone standing in it, anything else the
-        /// whole room.
-        /// </summary>
         private static List<string> MissingFor(UT_TriggerZone zone, M_Level level, out string where)
         {
             InterludeGate.GateKind kind = InterludeGate.Classify(zone, level, zone.onEnter);
@@ -127,10 +114,12 @@ namespace Crew.World
                 if (!Live) waiting.Clear();
                 return;
             }
-            foreach (var pair in new List<KeyValuePair<UT_TriggerZone, Transform>>(waiting))
+            scratch.Clear();
+            scratch.AddRange(waiting);
+            foreach (var pair in scratch)
             {
                 UT_TriggerZone zone = pair.Key;
-                if (zone == null || !Shared(zone, out M_Level level) || Traverse.Create(zone).Field("hasRun").GetValue<bool>())
+                if (zone == null || !Shared(zone, out M_Level level) || ZoneHasRun(zone))
                 {
                     waiting.Remove(zone);
                     continue;
@@ -164,7 +153,7 @@ namespace Crew.World
 
         private static void Fire(UT_TriggerZone zone, Transform who)
         {
-            Traverse.Create(zone).Field("hasRun").SetValue(true);
+            ZoneHasRun(zone) = true;
             zone.onEnter?.Invoke(who != null ? who : zone.transform);
         }
 
@@ -187,10 +176,10 @@ namespace Crew.World
 
         private bool Apply(string id, bool catchingUp = false, Dictionary<string, UT_TriggerZone> zones = null)
         {
-            // Retrying missed sequences passes one shared lookup instead of scanning every zone per id.
+            // Retrying missed sequences passes one shared lookup instead of scanning every zone per id
             if (LoadGuard.Busy)
             {
-                // Still building the map here: starting it now can hang the load. Replay it once the build is done.
+                // Still building the map here: starting it now can hang the load
                 if (!missed.ContainsKey(id))
                 {
                     Plugin.Log.LogInfo("Teammate started a sequence while the map is still loading here; starting it after: " + id);
@@ -203,20 +192,18 @@ namespace Crew.World
             else zone = IdLookup.Find<UT_TriggerZone>(id);
             if (zone != null)
             {
-                var hasRun = Traverse.Create(zone).Field("hasRun");
-                if (hasRun.GetValue<bool>())
+                if (ZoneHasRun(zone))
                 {
                     return true;
                 }
                 waiting.Remove(zone);
-                // Pass our own player only if we're standing in the zone too; otherwise the zone itself,
-                // so nothing grabs a player who isn't there.
+                // Pass our player only if inside the zone, so nothing grabs someone who isn't there
                 Transform who = LocalStillInside(zone) ? ENT_Player.playerObject.transform : zone.transform;
                 Applying = true;
                 ButtonSync.Applying = true;
                 try
                 {
-                    hasRun.SetValue(true);
+                    ZoneHasRun(zone) = true;
                     ButtonSync.RunShared(() => zone.onEnter?.Invoke(who), zone.onEnter);
                     Plugin.Log.LogInfo("Teammate started a room sequence: " + id);
                 }
@@ -239,7 +226,6 @@ namespace Crew.World
             return false;
         }
 
-        /// <summary>Room sequences that started before this level loaded here: replayed once it does.</summary>
         private readonly Dictionary<string, float> missed = new Dictionary<string, float>();
         private float nextRetry;
         private int retryStamp;
@@ -254,7 +240,7 @@ namespace Crew.World
             nextRetry = Time.unscaledTime + 1f;
             if (LoadGuard.Busy)
             {
-                return; // keep what was missed until the map is built
+                return;
             }
             if (NetSession.Instance == null || !NetSession.Instance.InLobby || !CL_GameManager.IsInGame())
             {
@@ -269,7 +255,6 @@ namespace Crew.World
             {
                 return;
             }
-            // Only worth a full zone scan once something new has loaded (or now and then, for zones that switch on later).
             if (!LevelStamp.Due(ref retryStamp, ref lastFullRetry, 5f))
             {
                 return;
@@ -309,13 +294,13 @@ namespace Crew.World
             ENT_Player player = ENT_Player.playerObject;
             if (player == null || other.GetComponentInParent<ENT_Player>() != player)
             {
-                return true; // not our player (items, creatures): leave it to the game
+                return true; // not our player: leave it to the game
             }
-            if (__instance.runOnce && Traverse.Create(__instance).Field("hasRun").GetValue<bool>())
+            if (__instance.runOnce && ZoneSync.ZoneHasRun(__instance))
             {
                 return true;
             }
-            // Same test the zone itself makes, so we only act when it would really fire.
+            // Same test the zone itself makes, so we only act when it would really fire
             ObjectTagger tagger = other.GetComponent<ObjectTagger>();
             if (tagger == null || !tagger.HasTagInList(__instance.entityTags)
                 || (__instance.ignoreTags != null && __instance.ignoreTags.Length > 0 && tagger.HasTagInList(__instance.ignoreTags)))
@@ -324,7 +309,7 @@ namespace Crew.World
             }
             if (closeZone)
             {
-                // A door's close trigger: start the team's countdown instead of shutting it now.
+                // A door's close trigger: start the team's countdown instead of shutting it now
                 return DoorSync.Instance.OnLocalCloseZone(__instance, other.transform);
             }
             return ZoneSync.Instance.LocalEnter(__instance, other.transform, level);

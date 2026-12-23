@@ -3,26 +3,15 @@ using UnityEngine;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// The totem revive (<see cref="Reform"/>) on a game model (zombies, the Soach, the roach), built from the
-    /// model's rig: bones along every rig bone, muscle, skin (shell on roaches), then the model itself. Plain math
-    /// on bind-pose positions, shared with the preview tool.
-    /// </summary>
     public static class ReformModel
     {
-        /// <summary>A bone of the rig, from its parent's joint to its own.</summary>
         public struct Segment
         {
             public int From, To;
-            /// <summary>How thick the body is around this bone, in the mesh's units.</summary>
             public float Radius;
             public int Stage;
         }
 
-        /// <summary>
-        /// The stage (0..3) each bone forms in, by depth from the root, so the core forms first. <paramref
-        /// name="parent"/> is each bone's parent, or -1.
-        /// </summary>
         public static int[] Stages(int[] parent)
         {
             int n = parent.Length;
@@ -46,9 +35,6 @@ namespace Crew.Players.Avatar
             return stage;
         }
 
-        /// <summary>
-        /// Rig bones as segments with the body thickness around each, in bind-pose space. Tiny bones are skipped.
-        /// </summary>
         public static List<Segment> Segments(IList<Vector3> bones, int[] parent, IList<Vector3> vertices, IList<string> names = null)
         {
             var segments = new List<Segment>();
@@ -67,14 +53,12 @@ namespace Crew.Players.Avatar
             var candidates = new List<int>();
             for (int i = 0; i < bones.Count; i++)
             {
-                // Not from the rig's root on the floor, and not to the animation helpers (IK targets and poles).
                 if (parent[i] >= 0 && parent[parent[i]] >= 0 && !Helper(names, i) && !Helper(names, parent[i])
                     && (bones[i] - bones[parent[i]]).magnitude > size * 0.025f)
                 {
                     candidates.Add(i);
                 }
             }
-            // Each vertex belongs to the segment it's nearest; a segment's thickness is how far its vertices sit.
             var distances = new Dictionary<int, List<float>>();
             foreach (int c in candidates)
             {
@@ -102,7 +86,6 @@ namespace Crew.Players.Avatar
             int sampled = (vertices.Count + step - 1) / step;
             foreach (int c in candidates)
             {
-                // Bones no part of the body hangs off (IK targets, a root on the floor) are left out.
                 List<float> list = distances[c];
                 if (list.Count < Mathf.Max(3, sampled / 200))
                 {
@@ -133,16 +116,12 @@ namespace Crew.Players.Avatar
             return (p - (a + ab * t)).magnitude;
         }
 
-        /// <summary>
-        /// Axis scale for the climber's unit-long limb bone and muscle shapes so they fill one segment.
-        /// </summary>
         public static Vector3 SegmentScale(float radius, float length)
         {
             float s = radius * 1.0f / 0.07f;
             return new Vector3(s, s, length);
         }
 
-        /// <summary>The skin sits this far inside the model's own surface, as a share of its average thickness.</summary>
         public static float InsetFor(List<Segment> segments)
         {
             if (segments.Count == 0)
@@ -157,7 +136,6 @@ namespace Crew.Players.Avatar
             return 0.12f * sum / segments.Count;
         }
 
-        /// <summary>The surface pushed in along its normals.</summary>
         public static Vector3[] Inset(IList<Vector3> vertices, IList<Vector3> normals, float amount)
         {
             var result = new Vector3[vertices.Count];
@@ -169,10 +147,8 @@ namespace Crew.Players.Avatar
             return result;
         }
 
-        /// <summary>When each triangle of the model starts to grow: out from the bones that form first.</summary>
         public static float[] SpreadKeys(IList<Vector3> vertices, IList<int> triangles, IList<Vector3> bones, int[] parent, int seed)
         {
-            // From the middle of the bones that form first (not the rig's root, which sits on the floor).
             int[] stage = Stages(parent);
             var seeds = new List<Vector3>();
             for (int want = 0; want <= 3 && seeds.Count < 2; want++)
@@ -193,12 +169,6 @@ namespace Crew.Players.Avatar
             return Reform.SpreadKeys(vertices, triangles, seeds, Vector3.one, seed);
         }
 
-        /// <summary>
-        /// A model's surface cut into separate small triangles: each gets its own vertices and big ones split in
-        /// four until no edge exceeds <paramref name="maxEdge"/>. Each new vertex blends one original triangle's
-        /// corners (<paramref name="corners"/>, <paramref name="weights"/>) so any vertex data can be carried
-        /// over.
-        /// </summary>
         public static void Split(IList<Vector3> vertices, IList<int> triangles, float maxEdge, out int[] corners, out Vector3[] weights, int maxDepth = 3)
         {
             var c = new List<int>();
@@ -235,7 +205,6 @@ namespace Crew.Players.Avatar
             SplitOne(ab, bc, ca, wab, wbc, wca, maxEdge, depth - 1, a, b, d, corners, weights);
         }
 
-        /// <summary>Carries vertex data (positions, normals, UVs) over to the split surface.</summary>
         public static Vector3[] Blend(IList<Vector3> data, int[] corners, Vector3[] weights)
         {
             var result = new Vector3[weights.Length];
@@ -258,7 +227,6 @@ namespace Crew.Players.Avatar
             return result;
         }
 
-        /// <summary>How long a triangle's edge may be on the split surface: small patches, a few cm on a person.</summary>
         public static float PatchSize(IList<Vector3> vertices)
         {
             Vector3 min = Vector3.one * 1e9f, max = Vector3.one * -1e9f;
@@ -270,10 +238,8 @@ namespace Crew.Players.Avatar
             return Mathf.Max(1e-4f, (max - min).magnitude) * 0.035f;
         }
 
-        /// <summary>The roaches' bones are thinner: cartilage under a shell, not a skeleton holding a body up.</summary>
         public static float BoneThickness(bool roachy) => roachy ? 0.55f : 1f;
 
-        /// <summary>Whether a segment's bone shows (grown, and the skin hasn't closed over the body).</summary>
         public static bool BoneShows(int stage, float t)
         {
             return Reform.BoneAt(stage, t) > 0.001f && Reform.WholeProgress(Reform.Layer.Skin, t) < 0.7f;
@@ -289,10 +255,10 @@ namespace Crew.Players.Avatar
             return Reform.WholeProgress(Reform.Layer.Skin, t) > 0f && Reform.WholeProgress(Reform.Layer.Clothes, t) < 1f;
         }
 
-        /// <summary>Whether the model is one of the roaches, whose flesh is a bug's.</summary>
+        // Whether the model is one of the roaches, whose flesh is a bug's
         public static bool Roachy(string kind)
         {
-            return kind == "roach" || kind == "soach"; // GameModelAvatar.GiantRoach, GameModelAvatar.Soach
+            return kind == "roach" || kind == "soach";
         }
     }
 }

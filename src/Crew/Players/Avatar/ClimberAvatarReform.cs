@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>Plays the totem revive (<see cref="Reform"/>) on the climber.</summary>
     public partial class ClimberAvatar
     {
         private class ReformPiece
@@ -19,10 +18,6 @@ namespace Crew.Players.Avatar
             public SpreadMesh Clothes, Skins;
         }
 
-        /// <summary>
-        /// A copy of a part's mesh that grows over the body patch by patch (<see cref="Reform.Spread"/>). Rebuilt
-        /// if the part's mesh changes mid-revive.
-        /// </summary>
         private class SpreadMesh
         {
             public Mesh Source, Copy;
@@ -85,10 +80,8 @@ namespace Crew.Players.Avatar
         private List<ReformPiece> reformPieces;
         private float reformStart = -1f;
 
-        /// <summary>Whether the climber is being rebuilt by a totem revive right now.</summary>
         public bool Reforming => reformStart >= 0f;
 
-        /// <summary>Starts the inside-out rebuild. Call when the revived teammate's body reappears.</summary>
         public void StartReform()
         {
             try
@@ -98,7 +91,7 @@ namespace Crew.Players.Avatar
                 modelReform = null;
                 if (model != null)
                 {
-                    // Shown as one of the game's models: the revive grows along that model's own rig.
+                    // Shown as one of the game's models: the revive grows along that model's own rig
                     bool roach = ReformModel.Roachy(model.Kind);
                     modelReform = ModelReform.Create(model, root, BoneMesh((int)Reform.Part.UpperLimb),
                         roach ? roachBoneMaterial : boneMaterials[0], roach ? roachMeatMaterial : muscleMaterial, roach ? roachShellMaterial : skinMaterial);
@@ -128,7 +121,7 @@ namespace Crew.Players.Avatar
                 skin.Apply(false, false);
                 muscleMaterial = FleshMaterial(meat, Reform.Layer.Muscle);
                 skinMaterial = FleshMaterial(skin, Reform.Layer.Skin);
-                // The roaches' flesh: waxy bug meat and a chitin shell, and yellowed cartilage for bones.
+                // The roaches' flesh: waxy bug meat and a chitin shell, and yellowed cartilage for bones
                 roachMeatMaterial = FleshMaterial(Remade(meat, Reform.RoachMeatFrom(meat.GetPixels32()), "Crew_ReformRoachMeat"), Reform.Layer.Skin);
                 roachShellMaterial = FleshMaterial(Remade(meat, Reform.RoachShellFrom(meat.GetPixels32()), "Crew_ReformRoachShell"), Reform.Layer.Skin);
                 if (roachShellMaterial.HasProperty("_Glossiness"))
@@ -156,7 +149,6 @@ namespace Crew.Players.Avatar
             Add(rightBoot, Reform.Part.Boot);
             Add(pack, Reform.Part.Gear);
             Add(packLid, Reform.Part.Gear);
-            // A lore look's extras (coat tails, badges, tanks) grow back with the clothes on the torso.
             Add(extra, Reform.Part.Torso, clothesOnly: true);
         }
 
@@ -216,9 +208,7 @@ namespace Crew.Players.Avatar
             return go.transform;
         }
 
-        /// <summary>
-        /// Flesh texture: the meat cut from the game's food item sheet so it tiles, or a stand-in.
-        /// </summary>
+        // Flesh texture: the meat cut from the game's food item sheet so it tiles, or a stand-in
         private static Texture2D MeatTexture()
         {
             try
@@ -232,14 +222,14 @@ namespace Crew.Players.Avatar
                     Vector4 r = Reform.MeatRegion;
                     int w = Mathf.Max(8, Mathf.RoundToInt(source.width * r.z));
                     int h = Mathf.Max(8, Mathf.RoundToInt(source.height * r.w));
-                    // The game's texture isn't readable: copy the region through the GPU.
+                    // The game's texture isn't readable: copy the region through the GPU
                     RenderTexture rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
                     Graphics.Blit(source, rt, new Vector2(r.z, r.w), new Vector2(r.x, r.y));
                     RenderTexture previous = RenderTexture.active;
                     RenderTexture.active = rt;
                     var texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "Crew_ReformMeat", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
                     texture.ReadPixels(new Rect(0, 0, w, h), 0, 0, false);
-                    texture.Apply(false, false); // stays readable: the skin is made from it
+                    texture.Apply(false, false);
                     RenderTexture.active = previous;
                     RenderTexture.ReleaseTemporary(rt);
                     return texture;
@@ -264,7 +254,7 @@ namespace Crew.Players.Avatar
             m.color = Reform.LayerTint(layer);
             if (m.HasProperty("_Glossiness"))
             {
-                m.SetFloat("_Glossiness", layer == Reform.Layer.Muscle ? 0.55f : 0.3f); // wet
+                m.SetFloat("_Glossiness", layer == Reform.Layer.Muscle ? 0.55f : 0.3f);
             }
             if (m.HasProperty("_EmissionColor"))
             {
@@ -274,7 +264,6 @@ namespace Crew.Players.Avatar
             return m;
         }
 
-        /// <summary>A bone mesh per part kind.</summary>
         private static Mesh BoneMesh(int kind)
         {
             if (boneMeshes.TryGetValue(kind, out Mesh mesh) && mesh != null)
@@ -289,7 +278,6 @@ namespace Crew.Players.Avatar
             return mesh;
         }
 
-        /// <summary>Applies this frame of the rebuild on top of the pose. Call right after <see cref="Pose"/>.</summary>
         public void ApplyReform()
         {
             if (reformStart < 0f || reformPieces == null)
@@ -345,7 +333,6 @@ namespace Crew.Players.Avatar
             return show;
         }
 
-        /// <summary>Muscle: strands knitting over the bones, rebuilt as they grow.</summary>
         private static void ShowMuscle(ReformPiece piece, Vector3 posed, float t, bool allowed)
         {
             if (piece.Muscle == null
@@ -375,7 +362,6 @@ namespace Crew.Players.Avatar
             mesh.RecalculateBounds();
         }
 
-        /// <summary>Skin: the part's own shape, just inside the clothes, spreading over the muscle.</summary>
         private static void ShowSkin(ReformPiece piece, Vector3 posed, float t, bool allowed)
         {
             if (piece.Skin == null
@@ -400,7 +386,6 @@ namespace Crew.Players.Avatar
             Place(piece.Skin, piece.Flesh, Vector3.Scale(posed, Reform.SkinScale(piece.Kind)));
         }
 
-        /// <summary>Clothes and gear: the part itself, spreading over the skin.</summary>
         private static void ShowClothes(ReformPiece piece, float t)
         {
             MeshFilter filter = piece.Flesh.GetComponent<MeshFilter>();
@@ -420,7 +405,6 @@ namespace Crew.Players.Avatar
             piece.Clothes.Grow(Reform.Progress(piece.Kind, Reform.Layer.Clothes, t));
         }
 
-        /// <summary>The part's own mesh (not this revive's growing copy of it).</summary>
         private static Mesh FleshMesh(ReformPiece piece)
         {
             MeshFilter filter = piece.Flesh.GetComponent<MeshFilter>();
@@ -457,7 +441,6 @@ namespace Crew.Players.Avatar
         private void SetGlow(float glow)
         {
             Color emission = Color.Lerp(Color.white * SelfLight, Reform.GlowColor * 1.6f, glow * 0.85f);
-            // Only the climber's own materials: glove skins may be shared with other teammates.
             Tint(materials, emission);
         }
 
@@ -469,7 +452,6 @@ namespace Crew.Players.Avatar
             }
             for (int i = 0; i < set.Length; i++)
             {
-                // The headlamp lens keeps its own glow.
                 if (i != Slot.Lamp && set[i] != null && set[i].HasProperty("_EmissionColor"))
                 {
                     set[i].SetColor("_EmissionColor", emission);

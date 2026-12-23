@@ -7,11 +7,6 @@ using UnityEngine.Networking;
 
 namespace Crew.UI
 {
-    /// <summary>
-    /// Keeps the mod current. The CrewUpdater preloader patcher installs most updates before the mod loads; this
-    /// installs that patcher, reports updates, and keeps checking GitHub. A mid-session release is downloaded and
-    /// swapped in (the running DLL is renamed to Crew.dll.old, deleted next launch) and used after a restart.
-    /// </summary>
     public class Updater : MonoBehaviour
     {
         public enum UpdateState { Idle, Checking, UpToDate, Available, Downloading, Ready, Failed }
@@ -22,10 +17,8 @@ namespace Crew.UI
         public string LatestVersion { get; private set; } = "";
         public string Message { get; private set; } = "";
 
-        /// <summary>Set when an update is downloaded; the menu shows a restart popup until dismissed.</summary>
         public bool PopupDismissed { get; set; }
 
-        /// <summary>Minutes between checks while auto update is on.</summary>
         private const float RecheckMinutes = 10f;
 
         private string downloadUrl;
@@ -62,17 +55,12 @@ namespace Crew.UI
 
         public void CheckNow() => StartCoroutine(Check(autoInstall: false));
 
-        /// <summary>Checks right away and installs whatever is newer (used when the host runs a newer Crew).</summary>
         public void UpdateNow()
         {
             if (State == UpdateState.Available) InstallNow();
             else StartCoroutine(Check(autoInstall: true));
         }
 
-        /// <summary>
-        /// Writes the embedded CrewUpdater.dll to BepInEx\patchers\Crew so the next launch installs newer
-        /// releases first.
-        /// </summary>
         private static void InstallPatcher()
         {
             try
@@ -96,7 +84,6 @@ namespace Crew.UI
                 Directory.CreateDirectory(dir);
                 if (File.Exists(path))
                 {
-                    // The running game has the old patcher loaded; move it aside (Windows allows that).
                     string old = path + ".old";
                     try { if (File.Exists(old)) File.Delete(old); } catch { }
                     File.Move(path, old);
@@ -117,7 +104,6 @@ namespace Crew.UI
             return true;
         }
 
-        /// <summary>The patcher leaves a note when it updated Crew this launch.</summary>
         private static void ReportLaunchUpdate()
         {
             try
@@ -134,14 +120,7 @@ namespace Crew.UI
             }
         }
 
-        /// <summary>Compares two Crew versions ("0.6.21", "v0.6.21"); 0 when either can't be read.</summary>
-        public static int Compare(string a, string b)
-        {
-            if (!TryParse(a, out var va) || !TryParse(b, out var vb)) return 0;
-            return va.CompareTo(vb);
-        }
-
-        /// <summary>Restarts the game through Steam so the downloaded update loads.</summary>
+        // Restarts the game through Steam so the downloaded update loads
         public static void RestartGame()
         {
             try
@@ -149,7 +128,7 @@ namespace Crew.UI
                 uint appId = Steamworks.SteamClient.IsValid ? Steamworks.SteamClient.AppId.Value : 0;
                 if (appId != 0)
                 {
-                    // Steam ignores a launch while the game is still running, so wait for this copy to exit.
+                    // Steam ignores a launch while the game is still running, so wait for this copy to exit
                     var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe",
                         "/c timeout /t 5 /nobreak >nul & start \"\" \"steam://rungameid/" + appId + "\"")
                     {
@@ -190,13 +169,11 @@ namespace Crew.UI
         private IEnumerator Check(bool autoInstall)
         {
             if (State == UpdateState.Checking || State == UpdateState.Downloading) yield break;
-            // Once an update is downloaded, later checks only look for something newer still.
             UpdateState before = State;
             string installed = State == UpdateState.Ready ? LatestVersion : Plugin.Version;
             State = UpdateState.Checking;
             if (before != UpdateState.Ready) Message = "Checking for updates...";
 
-            // The query string defeats any cached copy of an older release list.
             string url = "https://api.github.com/repos/" + Plugin.UpdateRepo.Value.Trim() + "/releases?per_page=20&t=" + DateTime.UtcNow.Ticks;
             using (var req = UnityWebRequest.Get(url))
             {
@@ -220,13 +197,11 @@ namespace Crew.UI
                 string bestUrl = null;
                 int seen = 0;
                 // Release asset URLs contain the tag
-                // (https://github.com/<owner>/<repo>/releases/download/<tag>/Crew.dll). Parsing those avoids
-                // JsonUtility on GitHub's big release objects, and drafts never parse as a version.
                 foreach (Match m in DllUrl.Matches(body))
                 {
                     seen++;
                     string assetUrl = m.Groups[1].Value.Replace("\\/", "/");
-                    if (!TryParse(Uri.UnescapeDataString(m.Groups[2].Value), out var v)) continue;
+                    if (!Versions.TryParse(Uri.UnescapeDataString(m.Groups[2].Value), out var v)) continue;
                     if (bestVer == null || v > bestVer) { bestVer = v; bestUrl = assetUrl; }
                 }
                 Plugin.Log.LogInfo($"Update check: {seen} release DLLs listed, newest {(bestVer != null ? bestVer.ToString() : "none")}, you have {installed}");
@@ -237,7 +212,7 @@ namespace Crew.UI
                     yield break;
                 }
 
-                TryParse(installed, out var current);
+                Versions.TryParse(installed, out var current);
                 if (bestVer == null || current == null || bestVer <= current)
                 {
                     if (before == UpdateState.Ready) { State = UpdateState.Ready; yield break; }
@@ -298,7 +273,6 @@ namespace Crew.UI
             PopupDismissed = false;
             Message = "Crew " + LatestVersion + " is installed. Restart the game to use it.";
             Plugin.Log.LogInfo(Message);
-            // On the main menu the restart popup says this; in a run a notice is enough.
             if (CL_GameManager.IsInGame()) Run.RunFlow.Instance?.ShowNotice(Message, 10f);
         }
 
@@ -310,7 +284,6 @@ namespace Crew.UI
 
             if (!File.Exists(path) || !IsLoaded(path))
             {
-                // This session runs from somewhere else (the first launch after the move), so nothing locks it.
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllBytes(path, data);
                 return;
@@ -325,8 +298,6 @@ namespace Crew.UI
                 }
                 catch
                 {
-                    // .old is the DLL this game is running (an update was already installed this
-                    // session), so Crew.dll isn't loaded and can simply be replaced.
                     File.Copy(fresh, path, true);
                     File.Delete(fresh);
                     return;
@@ -339,7 +310,6 @@ namespace Crew.UI
             }
             catch
             {
-                // Put the running version back so the mod still loads next time.
                 File.Move(old, path);
                 throw;
             }
@@ -350,18 +320,6 @@ namespace Crew.UI
             State = UpdateState.Failed;
             Message = message;
             Plugin.Log.LogWarning(message);
-        }
-
-        private static bool TryParse(string tag, out Version v)
-        {
-            v = null;
-            if (string.IsNullOrEmpty(tag)) return false;
-            string s = tag.Trim().TrimStart('v', 'V');
-            int dash = s.IndexOfAny(new[] { '-', '+' });
-            if (dash >= 0) s = s.Substring(0, dash);
-            if (!Version.TryParse(s, out var parsed)) return false;
-            v = new Version(parsed.Major, parsed.Minor, Math.Max(parsed.Build, 0));
-            return true;
         }
     }
 }

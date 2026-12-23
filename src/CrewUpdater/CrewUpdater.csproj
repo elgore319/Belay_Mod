@@ -17,6 +17,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <AssemblyMetadata Include="AI_Assisted_Creation" Value="This assembly was partially or fully created with generative AI assistance." />
+    <AssemblyMetadata Include="AI_Model_Vendor" Value="Anthropic (Claude)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <!-- BepInEx 5.4 ships Mono.Cecil 0.10.4; compile against the same version and don't copy it. -->
     <PackageReference Include="Mono.Cecil" Version="0.10.4" PrivateAssets="all" ExcludeAssets="runtime" />

@@ -4,19 +4,10 @@ using UnityEngine;
 
 namespace Crew.UI
 {
-    /// <summary>
-    /// The full-screen mod page. The game's menu canvases are switched off while it's open (IMGUI doesn't block
-    /// uGUI clicks) and back on when it closes.
-    /// </summary>
     public partial class CrewMenu
     {
-        /// <summary>
-        /// Draws the live 3D climber preview on the Outfit tab. Called for every IMGUI event with its rect, so it
-        /// can handle drags.
-        /// </summary>
         internal static System.Action<Rect> OutfitPreviewDrawer;
 
-        // The page is laid out on a 1920x1080 canvas and scaled to the screen height.
         private const float RefHeight = 1080f;
         private const float Margin = 80f;
         private const float NavWidth = 280f;
@@ -25,7 +16,7 @@ namespace Crew.UI
         private static readonly Tab[] PageTabs = { Tab.Lobby, Tab.Players, Tab.Rules, Tab.Mods, Tab.Settings };
 
         private bool pageMode;
-        /// <summary>The page opened from the game's Cosmetics screen: just the outfit and BACK.</summary>
+        // The page opened from the game's Cosmetics screen: just the outfit and BACK
         private bool outfitPage;
         private bool pageInRun;
         private Vector2 pageScroll;
@@ -43,7 +34,6 @@ namespace Crew.UI
             hiddenCanvases.Clear();
             if (CL_GameManager.IsInGame())
             {
-                // In a run the page replaces the pause menu while it's open.
                 GameObject pause = CL_GameManager.gMan != null ? CL_GameManager.gMan.pauseMenu : null;
                 if (pause != null)
                 {
@@ -63,8 +53,6 @@ namespace Crew.UI
             {
                 return;
             }
-            // Every root canvas of the main menu scene (buttons, version text, popups) goes dark; the 3D
-            // background keeps running behind the page.
             foreach (Canvas canvas in FindObjectsByType<Canvas>(FindObjectsSortMode.InstanceID))
             {
                 if (canvas.isRootCanvas && canvas.enabled && canvas.gameObject.scene == manager.gameObject.scene)
@@ -102,7 +90,6 @@ namespace Crew.UI
             GUIStyle baseTab = CrewTheme.Tab ?? GUI.skin.button;
             navButton = new GUIStyle(GUI.skin.button) { fontSize = 26, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(22, 12, 6, 6) };
             navSelected = new GUIStyle(navButton);
-            // The selected entry is drawn inverted, like the selected tab in the window.
             navSelected.normal = baseTab.onNormal;
             navSelected.hover = baseTab.onHover;
             navSelected.active = baseTab.onActive;
@@ -128,14 +115,11 @@ namespace Crew.UI
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
             try
             {
-                // Dark veil over the menu's 3D background.
                 Fill(new Rect(0, 0, width, RefHeight), new Color(0f, 0f, 0f, 0.82f));
 
-                // Header: red marker, title, subtitle, version, and a rule underneath.
                 Fill(new Rect(Margin, Margin - 8f, 8f, 72f), CrewTheme.Red);
                 GUI.Label(new Rect(Margin + 26f, Margin - 20f, 600f, 80f), "CREW", pageTitle);
-                // After the title's real width: the fallback font runs wider than the game's and the subtitle
-                // ended up underneath it.
+                // Measure the real title width: the fallback font is wider than the game's
                 float titleWidth = pageTitle.CalcSize(new GUIContent("CREW")).x;
                 GUI.Label(new Rect(Margin + 26f + Mathf.Max(354f, titleWidth + 24f), Margin + 4f, 400f, 40f), outfitPage ? "CLIMBER" : "MULTIPLAYER", pageSubtitle);
                 var version = new GUIStyle(pageSubtitle) { alignment = TextAnchor.LowerRight, fontSize = 20 };
@@ -145,7 +129,6 @@ namespace Crew.UI
                 float top = Margin + HeaderHeight - 20f;
                 float bottom = RefHeight - Margin;
 
-                // Left column: page sections, then CAMPAIGN and BACK at the bottom.
                 float y = top;
                 foreach (Tab t in outfitPage ? new Tab[0] : PageTabs)
                 {
@@ -168,7 +151,6 @@ namespace Crew.UI
                     return;
                 }
 
-                // Right: the section's content in a framed panel.
                 float left = Margin + NavWidth + 40f;
                 var panel = new Rect(left, top, width - left - Margin, bottom - top);
                 GUI.Box(panel, GUIContent.none);
@@ -178,7 +160,6 @@ namespace Crew.UI
                 GUILayout.Label(TabLabels[(int)tab].ToUpperInvariant(), pageSubtitle);
                 GUILayout.Space(14);
                 pageScroll = GUILayout.BeginScrollView(pageScroll);
-                // Keep text lines a readable length on wide screens.
                 GUILayout.BeginVertical(GUILayout.MaxWidth(tab == Tab.Outfit ? inner.width - 20f : 1000f));
                 DrawTabContent();
                 GUILayout.EndVertical();
@@ -191,7 +172,6 @@ namespace Crew.UI
             }
         }
 
-        /// <summary>Outfit controls on the left, the live climber preview on the right.</summary>
         private void DrawOutfitWithPreview()
         {
             GUILayout.BeginHorizontal();
@@ -216,9 +196,7 @@ namespace Crew.UI
             GUILayout.EndHorizontal();
         }
 
-        /// <summary>
-        /// Leaves the page for the game's campaign screen (in a lobby only the host's start counts, see RunFlow).
-        /// </summary>
+        // Leaves the page for the game's campaign screen
         private void GoToCampaign()
         {
             M_Gamemode campaign = null;
@@ -249,7 +227,7 @@ namespace Crew.UI
             }
             try
             {
-                // Open the menu screen the gamemode buttons live on (the game's PLAY screen) first.
+                // Open the menu screen the gamemode buttons live on first
                 foreach (UI_MenuButton menuButton in Resources.FindObjectsOfTypeAll<UI_MenuButton>())
                 {
                     if (menuButton.gameObject.scene.IsValid() && menuButton.screen != null
@@ -265,7 +243,6 @@ namespace Crew.UI
                     screen = Resources.FindObjectsOfTypeAll<UI_GamemodeScreen>().FirstOrDefault(s => s.gameObject.scene.IsValid());
                     if (screen != null)
                     {
-                        // Waking it runs its Awake (which registers it and hides it again) before it's opened.
                         screen.gameObject.SetActive(true);
                         screen = UI_GamemodeScreen.instance ?? screen;
                     }

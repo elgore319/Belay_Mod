@@ -2,10 +2,6 @@ using UnityEngine;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// Whether the local player is in Roach Mode (the binding). Shared as part of the outfit so teammates see a
-    /// roach.
-    /// </summary>
     public static class RoachMode
     {
         public const string PerkId = "Perk_Binding_RoachMode";

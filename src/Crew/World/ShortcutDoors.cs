@@ -10,14 +10,6 @@ using UnityEngine.Events;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Blocks a shortcut or the main path with the level's own machinery. Main path picked: the shortcut's doors
-    /// never open and its triggered movers don't move. Shortcut picked: the main path's exit doors never open and
-    /// its exit lifts don't move. Shortcut parts are found by following the level's wiring from whatever fires
-    /// UT_BranchGenerator.Generate, plus nearby doors; a plate cut from the level's walls seals the way only when
-    /// nothing can be locked. Also writes BepInEx/cache/Crew/shortcut-report.txt at startup. Every PC applies the
-    /// same locks itself, so nothing is sent.
-    /// </summary>
     internal static class ShortcutDoors
     {
         private const float ExitRadius = 15f;
@@ -26,7 +18,7 @@ namespace Crew.World
         private static readonly HashSet<UT_Door> locked = new HashSet<UT_Door>();
         private static readonly HashSet<Component> lockedMovers = new HashSet<Component>();
 
-        // Several holds can claim one door; the side locks (LockSide) never let go.
+        // Several holds can claim one door; the side locks never let go
         private static readonly Dictionary<Object, int> holdCount = new Dictionary<Object, int>();
         private static readonly HashSet<Object> sideLocked = new HashSet<Object>();
 
@@ -40,7 +32,6 @@ namespace Crew.World
 
         internal static bool IsLocked(UT_Door door) => door != null && locked.Contains(door);
 
-        /// <summary>Holds these shut until Unhold (a shortcut the team hasn't voted for yet, see ShortcutGate).</summary>
         internal static void Hold(IEnumerable<UT_Door> doors, IEnumerable<Component> movers)
         {
             foreach (UT_Door d in doors) if (d != null && Claim(d)) locked.Add(d);
@@ -72,16 +63,12 @@ namespace Crew.World
 
         internal static bool IsLocked(Component mover) => mover != null && lockedMovers.Contains(mover);
 
-        /// <summary>Don't swing a door shut on someone standing in it.</summary>
+        // Don't swing a door shut on someone standing in it
         private const float ClearOfDoor = 3f;
         private static float nextTick;
         private static readonly AccessTools.FieldRef<UT_Door, bool> DoorIsOpen = AccessTools.FieldRefAccess<UT_Door, bool>("open");
         internal static readonly AccessTools.FieldRef<UT_Door, float> DoorAmount = AccessTools.FieldRefAccess<UT_Door, float>("lerpAmount");
 
-        /// <summary>
-        /// A locked door that was open swings shut once nobody is in the doorway, then stays shut. Every PC does
-        /// this itself.
-        /// </summary>
         internal static void Tick()
         {
             if (locked.Count == 0 || Time.unscaledTime < nextTick)
@@ -149,14 +136,12 @@ namespace Crew.World
             return false;
         }
 
-        /// <summary>The generator's own part of the level: its ancestor just below the level root.</summary>
         internal static Transform ShortcutRoot(UT_BranchGenerator g, Transform levelRoot)
         {
             Transform t = g.transform;
             while (t.parent != null && t.parent != levelRoot)
             {
-                // Don't climb into a shared container ("Scripting", "Subregion Generators"): everything in the
-                // level's scripting would count as the shortcut's.
+                // Don't climb into a shared container: everything in the level's scripting would count as the shortcut's
                 string up = t.parent.name.ToLowerInvariant();
                 if (up.Contains("scripting") || up.Contains("generators"))
                 {
@@ -167,7 +152,7 @@ namespace Crew.World
             return t.parent == levelRoot ? t : g.transform;
         }
 
-        /// <summary>Doors, lifts and animated parts (hatches, gates) the game moves.</summary>
+        // Doors, lifts and animated parts the game moves
         private static bool IsMover(Component c) => c is UT_PathMover || c is UT_Platform || c is UT_SimpleAnimatorController;
 
         internal sealed class Sides
@@ -180,7 +165,6 @@ namespace Crew.World
             public bool HasMainSide => MainDoors.Count > 0 || MainMovers.Count > 0;
         }
 
-        // A door at the level's exit is likely the main way on.
         internal static bool AtExit(UT_Door d, M_Level level)
         {
             Transform exit = level != null ? level.GetLevelExit() : null;
@@ -214,15 +198,13 @@ namespace Crew.World
             var onShortcut = new HashSet<Component>(sides.ShortcutDoors);
             onShortcut.UnionWith(sides.ShortcutMovers);
             var rest = all.Where(d => !onShortcut.Contains(d)).ToList();
-            // The main way on: elevator or lift doors first, else the doors at the level's exit.
-            // Only those near the exit: an arrival elevator at the level's start isn't the way on.
             sides.MainDoors.AddRange(rest.Where(d => NameHas(d.transform, levelRoot, "elevator", "lift")
                 && (exit == null || Vector3.Distance(DoorPoint(d.transform), exit.position) < ExitRadius * 2f)));
             if (sides.MainDoors.Count == 0 && exit != null)
             {
                 sides.MainDoors.AddRange(rest.Where(d => Vector3.Distance(d.transform.position, exit.position) < ExitRadius));
             }
-            // And the lifts at the exit don't go.
+            // And the lifts at the exit don't go
             if (exit != null)
             {
                 foreach (Component m in level.GetComponentsInChildren<UT_PathMover>(true).Cast<Component>()
@@ -242,27 +224,20 @@ namespace Crew.World
             return sides;
         }
 
-        /// <summary>Where a door actually is: the middle of its renderers (its root can sit far from the mesh).</summary>
         internal static Vector3 DoorPoint(Transform t)
         {
             bool any = false;
             var b = new Bounds(t.position, Vector3.zero);
             foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
             {
-                if (r == null || r.bounds.size.sqrMagnitude < 0.0001f) continue; // a prefab not in the world has no bounds
+                if (r == null || r.bounds.size.sqrMagnitude < 0.0001f) continue;
                 if (!any) { b = r.bounds; any = true; }
                 else b.Encapsulate(r.bounds);
             }
             return any ? b.center : t.position;
         }
 
-        /// <summary>
-        /// Main-path doors animated by a scripted sequence, named by their path in the level. If the team picks
-        /// the shortcut they're held shut and made solid while the sequence plays. Silo to Pipeworks: the far
-        /// landing door and its grate stay shut, so the way on is up the shaft into the Expulsion Chute; the
-        /// button-side door (Door_Elevator_01) and the room's grate (Scripting/Doors/Door_Grate_01) are never
-        /// touched.
-        /// </summary>
+        // Main-path doors animated by a scripted sequence, named by their path in the level
         private static readonly Dictionary<string, string[]> HeldShut = new Dictionary<string, string[]>
         {
             ["Campaign_Interlude_Silo_To_Pipeworks_01"] = new[]
@@ -298,7 +273,6 @@ namespace Crew.World
             return any;
         }
 
-        /// <summary>Locks the losing side. Returns false when there was nothing to lock.</summary>
         internal static bool LockSide(UT_BranchGenerator g, bool shortcutSide)
         {
             M_Level level = g != null ? (g.currentLevel ?? g.GetComponentInParent<M_Level>()) : null;
@@ -326,8 +300,6 @@ namespace Crew.World
             Plugin.Log.LogInfo($"Locked the {(shortcutSide ? "shortcut" : "main path")} in {level.name}: doors [{string.Join(", ", doors.Select(d => d.name))}], movers [{string.Join(", ", movers.Select(m => m.GetType().Name + ":" + m.name))}]");
             return true;
         }
-
-        // ---------------------------------------------------------------- Report
 
         private static bool reportWritten;
 
@@ -422,10 +394,6 @@ namespace Crew.World
         }
     }
 
-    /// <summary>
-    /// Reads the level's UnityEvent wiring. The shortcut chain is everything opened or moved in the event that
-    /// fires its generator, plus what those parts open or move in turn. Close and stop calls are ignored.
-    /// </summary>
     internal static class Wiring
     {
         private const int Hops = 2;
@@ -461,7 +429,6 @@ namespace Crew.World
             return list;
         }
 
-        /// <summary>Fields holding lists or arrays of plain serialized classes, which may carry events of their own.</summary>
         private static List<FieldInfo> NestedFields(System.Type t)
         {
             if (!nestedFields.TryGetValue(t, out var list))
@@ -525,7 +492,7 @@ namespace Crew.World
             public bool Opening;
         }
 
-        /// <summary>The persistent calls' arguments (Unity keeps them private).</summary>
+        // The persistent calls' arguments
         private static object ArgumentsOf(UnityEventBase ev, int i)
         {
             try
@@ -539,7 +506,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>Whether this call opens or moves its target (rather than closing or stopping it).</summary>
         private static bool IsOpening(string method, object args)
         {
             if (!OpeningCalls.Contains(method)) return false;
@@ -558,7 +524,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>The components an event calls, with the method it calls on each.</summary>
         private static IEnumerable<Call> Calls(UnityEventBase ev)
         {
             int n;
@@ -592,7 +557,6 @@ namespace Crew.World
             return false;
         }
 
-        /// <summary>Every component in the level whose events fire the generator, with those events.</summary>
         private static List<KeyValuePair<Component, UnityEventBase>> Firing(UT_BranchGenerator g, M_Level level)
         {
             var found = new List<KeyValuePair<Component, UnityEventBase>>();
@@ -629,7 +593,7 @@ namespace Crew.World
                             bool opening = call.Opening;
                             if (Lockable(c) && !opening)
                             {
-                                continue; // closing or stopping something: not the shortcut's
+                                continue;
                             }
                             if (Lockable(c) && opening)
                             {
@@ -651,7 +615,6 @@ namespace Crew.World
             return chain;
         }
 
-        /// <summary>The components whose events fire this generator.</summary>
         internal static List<Component> FiringComponents(UT_BranchGenerator g, M_Level level)
         {
             var list = new List<Component>();
@@ -669,7 +632,6 @@ namespace Crew.World
             return list;
         }
 
-        /// <summary>The generators this component's events build, directly or a couple of calls on.</summary>
         internal static List<UT_BranchGenerator> GeneratorsReached(Component from)
         {
             var found = new List<UT_BranchGenerator>();
@@ -704,7 +666,6 @@ namespace Crew.World
             return found;
         }
 
-        /// <summary>For the report: what fires this generator.</summary>
         internal static IEnumerable<string> Describe(UT_BranchGenerator g, M_Level level)
         {
             List<KeyValuePair<Component, UnityEventBase>> firing;
@@ -725,13 +686,13 @@ namespace Crew.World
         [HarmonyPriority(Priority.First)]
         private static bool DoorOpen(UT_Door __instance) => !ShortcutDoors.IsLocked(__instance);
 
-        /// <summary>Cranked and hand-pushed doors open bit by bit: a locked one won't budge.</summary>
+        // Cranked and hand-pushed doors open bit by bit: a locked one won't budge
         [HarmonyPatch(typeof(UT_Door), nameof(UT_Door.AddOpenAmount))]
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)]
         private static bool DoorPush(UT_Door __instance, float amount) => amount <= 0f || !ShortcutDoors.IsLocked(__instance);
 
-        /// <summary>Doors set straight to an open amount (handles, scripted pulls) can't open further either.</summary>
+        // Doors set straight to an open amount can't open further either
         [HarmonyPatch(typeof(UT_Door), nameof(UT_Door.SetOpenAmount))]
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)]
@@ -761,10 +722,6 @@ namespace Crew.World
             => s == null || s.EndsWith(":false", System.StringComparison.OrdinalIgnoreCase) || !ShortcutDoors.IsLocked(__instance);
     }
 
-    /// <summary>
-    /// Holds an animated door in its current (shut) pose whatever its animator does, and gives its panels solid
-    /// colliders.
-    /// </summary>
     [DefaultExecutionOrder(10000)]
     internal class HoldShut : MonoBehaviour
     {

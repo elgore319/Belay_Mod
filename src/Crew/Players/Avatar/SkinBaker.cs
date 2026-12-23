@@ -2,38 +2,23 @@ using UnityEngine;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// Turns a hand-skin sprite into a 3D glove texture: applies the palette (red channel indexes a 16x1 strip)
-    /// and HSV tweak, finds the outline, and bleeds edge colors into the background. Shared with the preview tool.
-    /// </summary>
     public static class SkinBaker
     {
         public struct Result
         {
             public Color32[] Pixels;
             public int Width, Height;
-            /// <summary>Bounds of the visible hand in pixels (inclusive min, exclusive max).</summary>
             public int MinX, MinY, MaxX, MaxY;
-            /// <summary>
-            /// The hand's own frame (the art is slanted): center, cuff-to-fingertip direction, and extent along
-            /// and across it.
-            /// </summary>
             public float CenterX, CenterY, AxisX, AxisY, MinAlong, MaxAlong, MinAcross, MaxAcross;
-            /// <summary>Colors drawn on the fingers (outline and shadow lines left out), for the 3D fingers.</summary>
             public Color32[] FingerColors;
         }
 
-        /// <summary>
-        /// CPU stand-ins for shader-based skins (Inverted, Experienced, Streaked, Celestial, Sunspot).
-        /// </summary>
         public class Effect
         {
-            /// <summary>Flip every color (the game's "Invert" hand materials).</summary>
+            // Flip every color
             public bool Invert;
-            /// <summary>A picture multiplied over the hand (scars, streaks), same layout as the sprite.</summary>
             public Color32[] Multiply;
             public int MultiplyWidth, MultiplyHeight;
-            /// <summary>A picture the hand becomes a window onto (starfield, sunset), shaded by the art.</summary>
             public Color32[] Window;
             public int WindowWidth, WindowHeight;
 
@@ -55,7 +40,6 @@ namespace Crew.Players.Avatar
                 return e.Invert || e.Multiply != null || e.Window != null ? e : null;
             }
 
-            /// <summary>A copy of this effect that also multiplies <paramref name="pixels"/> over the hand.</summary>
             public Effect WithMultiply(Color32[] pixels, int width, int height)
             {
                 var e = (Effect)MemberwiseClone();
@@ -85,13 +69,11 @@ namespace Crew.Players.Avatar
                     float glow = (0.299f * w.r + 0.587f * w.g + 0.114f * w.b) / 255f;
                     if (Invert)
                     {
-                        // Celestial: a dark hand full of colored stars.
                         float star = Mathf.Pow(glow, 2.2f) * 1.6f;
                         c = new Color32(Clamp(c.r * 0.35f + w.r * star), Clamp(c.g * 0.35f + w.g * star), Clamp(c.b * 0.4f + 10 + w.b * star), c.a);
                     }
                     else
                     {
-                        // Sunrise: a glowing pale hand that warms into the picture toward the fingertips.
                         float k = Mathf.SmoothStep(0.35f, 0.9f, v) * 0.85f;
                         float pale = Mathf.Lerp(0.75f, 1.1f, light);
                         c = new Color32(Clamp(Mathf.Lerp(255 * pale, w.r, k)), Clamp(Mathf.Lerp(250 * pale, w.g, k)), Clamp(Mathf.Lerp(245 * pale, w.b, k)), c.a);
@@ -110,10 +92,6 @@ namespace Crew.Players.Avatar
             private static byte Clamp(float x) => (byte)Mathf.Clamp(Mathf.RoundToInt(x), 0, 255);
         }
 
-        /// <param name="pixels">Sprite pixels, row 0 at the bottom (Unity order).</param>
-        /// <param name="palette">The palette strip, or null for a full-color sprite.</param>
-        /// <param name="hsv">Hue shift, saturation and value multipliers; null leaves colors alone.</param>
-        /// <param name="effect">A shader effect to imitate, or null.</param>
         public static Result Bake(Color32[] pixels, int width, int height, Color32[] palette, Vector3? hsv, Effect effect = null)
         {
             var output = new Color32[pixels.Length];
@@ -157,8 +135,7 @@ namespace Crew.Players.Avatar
                 maxX = width;
                 maxY = height;
             }
-            // The art has a one pixel outline around the hand. On the 3D hand it would wrap onto the sides
-            // as bright or dark streaks, so peel it off.
+            // The art has a one pixel outline around the hand
             Erode(output, width, height);
             var result = new Result { Pixels = output, Width = width, Height = height, MinX = minX, MinY = minY, MaxX = maxX, MaxY = maxY };
             FindAxis(output, width, height, ref result);
@@ -167,7 +144,6 @@ namespace Crew.Players.Avatar
             return result;
         }
 
-        /// <summary>Principal axis of the visible pixels, pointing up the image (toward the fingers).</summary>
         private static void FindAxis(Color32[] px, int w, int h, ref Result r)
         {
             double sx = 0, sy = 0, n = 0;
@@ -190,7 +166,7 @@ namespace Crew.Players.Avatar
                     }
             double angle = 0.5 * System.Math.Atan2(2 * cxy, cxx - cyy);
             float ax = (float)System.Math.Cos(angle), ay = (float)System.Math.Sin(angle);
-            // Hands are drawn fingers-up; never let the axis lie flatter than 45 degrees or point down.
+            // Hands are drawn fingers-up; never let the axis lie flatter than 45 degrees or point down
             if (Mathf.Abs(ay) < Mathf.Abs(ax))
             {
                 float t = ax; ax = -ay; ay = t;
@@ -210,7 +186,6 @@ namespace Crew.Players.Avatar
             r.MinAlong = minA; r.MaxAlong = maxA; r.MinAcross = minB; r.MaxAcross = maxB;
         }
 
-        /// <summary>Clears every visible pixel that touches an empty one (left, right, above or below).</summary>
         private static void Erode(Color32[] px, int w, int h)
         {
             var clear = new System.Collections.Generic.List<int>();
@@ -230,7 +205,7 @@ namespace Crew.Players.Avatar
                     }
                 }
             }
-            // Never erase a hand that is all edge.
+            // Never erase a hand that is all edge
             int opaque = 0;
             foreach (Color32 c in px)
             {
@@ -246,7 +221,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>Finger colors from the top of the hand, minus the darkest fifth (shading and lines).</summary>
         private static Color32[] FingerColors(Color32[] px, int w, int h, Result r)
         {
             var picked = new System.Collections.Generic.List<Color32>();
@@ -311,7 +285,6 @@ namespace Crew.Players.Avatar
             return shifted;
         }
 
-        /// <summary>Fills transparent pixels with the nearest visible color, a few pixels at a time.</summary>
         private static void Bleed(Color32[] px, int w, int h)
         {
             var next = (Color32[])px.Clone();
@@ -366,11 +339,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>
-        /// Packs back of hand, palm and finger swatch into thirds of one texture, each cropped and stretched
-        /// (nearest neighbor). <paramref name="mirror"/> flips them for the other hand. Width is <paramref
-        /// name="cellWidth"/> * 3.
-        /// </summary>
         public static Color32[] Atlas(Result back, Result palm, bool mirror, int cellWidth, int cellHeight)
         {
             int stride = cellWidth * 3;
@@ -379,7 +347,6 @@ namespace Crew.Players.Avatar
             Fill(atlas, stride, cellWidth, palm, mirror, cellWidth, cellHeight);
             Color32[] fingers = back.FingerColors != null && back.FingerColors.Length > 0 ? back.FingerColors
                 : new[] { new Color32(90, 80, 76, 255) };
-            // Pixel noise in 2x2 blocks, like the rest of the avatar's textures.
             for (int y = 0; y < cellHeight; y++)
             {
                 for (int x = 0; x < cellWidth; x++)
@@ -396,8 +363,6 @@ namespace Crew.Players.Avatar
 
         private static void Fill(Color32[] atlas, int stride, int left, Result r, bool mirror, int w, int h)
         {
-            // Walk the hand's own slanted frame so the art lines up with the straight 3D hand:
-            // v runs cuff to fingertips, u runs across (pinky side to thumb side of the picture).
             for (int y = 0; y < h; y++)
             {
                 float along = Mathf.Lerp(r.MinAlong, r.MaxAlong, (y + 0.5f) / h);

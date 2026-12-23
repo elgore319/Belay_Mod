@@ -6,19 +6,12 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// The Mother: whoever angers her (hits her, crushes the grub) is the only one she kills. Her anger is
-    /// shared, so every PC sees her rage and the room's anger events run everywhere, but her crush only kills
-    /// the player who angered her. A replayed teammate action (button, zone, shot, flag) that angers her here
-    /// counts as the teammate's doing, not ours.
-    /// </summary>
     public class MotherSync : MonoBehaviour
     {
         public static MotherSync Instance { get; private set; }
 
         internal static bool Applying;
 
-        /// <summary>This run, the local player angered the Mother.</summary>
         internal static bool AggressorHere;
 
         private int runId;
@@ -45,7 +38,6 @@ namespace Crew.World
 
         internal static bool Live => Instance != null && !Applying && NetSession.InLobbyRun;
 
-        /// <summary>Something here is replaying a teammate's action right now.</summary>
         internal static bool Replaying =>
             Applying || ButtonSync.Applying || ZoneSync.Applying || LevelDamage.Applying || EnemySync.Applying
             || FlagSync.Applying || WorldEvents.Applying || DoorSync.Applying || ItemSync.Applying
@@ -74,8 +66,6 @@ namespace Crew.World
             Applying = true;
             try
             {
-                // Her anger only switches on if she's out of focus and allowed to be angry; a teammate who got
-                // her there already passed both on their PC.
                 mother.focused = false;
                 mother.canAnger = true;
                 mother.Enrage(crush);
@@ -104,12 +94,11 @@ namespace Crew.World
             }
             if (MotherSync.Replaying)
             {
-                return; // a teammate's action angered her here; their own PC shares it
+                return;
             }
             MotherSync.Instance.OnLocalEnrage(crush);
         }
 
-        /// <summary>Her crush lands (animation event): only the player who angered her dies.</summary>
         [HarmonyPatch(typeof(DEN_Mother), nameof(DEN_Mother.KillPlayer))]
         [HarmonyPrefix]
         private static bool KillPlayer()

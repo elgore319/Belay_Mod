@@ -3,34 +3,22 @@ using UnityEngine;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// A teammate's visible body, built from <see cref="AvatarDesign"/> and posed each frame from the snapshot: IK
-    /// arms to each hand, walking or dangling legs, head follows camera pitch, torso leans into the climb.
-    /// </summary>
     public partial class ClimberAvatar
     {
-        /// <summary>
-        /// Player transform height above the soles. ENT_Player's position is the middle of its 1.5 m capsule, scaled
-        /// by the game's player scale; the camera is 0.45 m (times that scale) above it.
-        /// </summary>
+        // Player transform height above the soles
         public static float FeetDrop => 0.75f * PlayerSize.Scale;
 
-        /// <summary>
-        /// Fits the design to the game's capsule so the eyes sit at the player's camera (1.2 m above the soles
-        /// before the player scale, 1.8 m after it) and hands are in reach.
-        /// </summary>
+        // Fits the design to the game's capsule so the eyes sit at the player's camera and hands are in reach
         public static float Scale => ShrinkToCamera * PlayerSize.Scale;
 
-        /// <summary>Design-to-capsule size before the player scale. Was 0.83, which put the camera at the chest.</summary>
         public const float ShrinkToCamera = 0.725f;
 
-        /// <summary>How much of its own texture the avatar shows with no light on it, like the game's world.</summary>
+        // How much of its own texture the avatar shows with no light on it, like the game's world
         public const float SelfLight = 0.55f;
 
         private static ConfigEntry<bool> headlamps;
         private static ConfigEntry<bool> heldItems;
 
-        /// <summary>Teammates hold a copy of the item in their hand.</summary>
         public static bool HeldItemsEnabled
         {
             get
@@ -43,7 +31,6 @@ namespace Crew.Players.Avatar
                 return heldItems == null || heldItems.Value;
             }
         }
-
 
         public static bool HeadlampsEnabled
         {
@@ -62,7 +49,7 @@ namespace Crew.Players.Avatar
         private static readonly Mesh[] headMeshes = new Mesh[AvatarDesign.HeadStyles];
         private static readonly Mesh[] lookHeads = new Mesh[LoreLooks.Count];
         private static readonly Mesh[] lookExtras = new Mesh[LoreLooks.Count];
-        // Each head's headlamp, shown only while the player carries the game's lamp.
+        // Each head's headlamp, shown only while the player carries the game's lamp
         private static readonly Mesh[] headLamps = new Mesh[AvatarDesign.HeadStyles];
         private static readonly Mesh[] lookLamps = new Mesh[LoreLooks.Count];
         private static Mesh torsoMesh, upperArmMesh, forearmMesh, thighMesh, shinMesh, bootMesh;
@@ -83,8 +70,6 @@ namespace Crew.Players.Avatar
         private float packOut;
         private readonly Vector3[] idleHandOffset = new Vector3[2];
         private readonly float[] reachBlend = new float[2];
-        // Animation blending: how far into the falling pose the body is (0..1), how long the feet have
-        // been back on the ground, and the knee dip left over from a landing.
         private float airBlend;
         private float groundedTime;
         private float landDip;
@@ -105,7 +90,6 @@ namespace Crew.Players.Avatar
         private readonly ActionAnimations.Sample[] actionPose = new ActionAnimations.Sample[2];
         private readonly string[] actionItem = new string[2];
 
-        /// <summary>Plays an item action (a hammer swing, setting a piton...) on one arm.</summary>
         public void PlayAction(int hand, PlayerAction action)
         {
             if (hand < 0 || hand > 1)
@@ -116,10 +100,8 @@ namespace Crew.Players.Avatar
             actionStart[hand] = Time.unscaledTime;
         }
 
-        /// <summary>Where the rope clips in: the harness crew loop.</summary>
         public Vector3 RopeAnchor { get; private set; }
 
-        /// <summary>Top of the helmet, for name tags.</summary>
         public Vector3 HeadTop { get; private set; }
 
         public ClimberAvatar(Transform parent, Color color)
@@ -135,7 +117,6 @@ namespace Crew.Players.Avatar
 
             torso = Part("Torso", torsoMesh, materials);
             head = Part("Head", headMeshes[0], materials);
-            // A lore look's coat, tool belt or growths, worn over the torso and moving with it.
             extra = Part("Extra", null, materials);
             extra.SetParent(torso, false);
             extra.localScale = Vector3.one;
@@ -175,7 +156,6 @@ namespace Crew.Players.Avatar
             lamp.shadows = LightShadows.None;
         }
 
-        /// <summary>Dresses the climber in a teammate's outfit choice. Cheap when nothing changed.</summary>
         public void Wear(Outfit wanted)
         {
             if (wanted.Same(outfit))
@@ -210,7 +190,6 @@ namespace Crew.Players.Avatar
             model?.SetVisible(visible);
         }
 
-        /// <summary>The climber's joints as last posed, for a game model that copies the pose.</summary>
         public struct Skeleton
         {
             public Vector3 Pelvis;
@@ -225,13 +204,12 @@ namespace Crew.Players.Avatar
             LeftFoot = leftLeg.Tip, RightFoot = rightLeg.Tip, LeftKnee = leftLeg.Bend, RightKnee = rightLeg.Bend,
         };
 
-        // A game model worn instead of the climber (Roach Mode's giant roach, zombie and Soach looks).
+        // A game model worn instead of the climber
         private GameModelAvatar model;
         private string modelKind;
         private bool climberHidden;
         private float nextHideCheck;
 
-        /// <summary>Which game model the outfit calls for, or null for our own climber.</summary>
         private static string ModelFor(Outfit o)
         {
             if (o.Roach)
@@ -245,7 +223,7 @@ namespace Crew.Players.Avatar
         {
             if (modelKind != (model != null ? model.Kind : null))
             {
-                modelReform?.End(); // it was growing the old model
+                modelReform?.End();
                 modelReform = null;
                 model?.Destroy();
                 model = modelKind != null ? GameModelAvatar.Create(modelKind, root.parent) : null;
@@ -262,7 +240,6 @@ namespace Crew.Players.Avatar
                 nextHideCheck = Time.unscaledTime + 1f;
                 foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
                 {
-                    // The revive on a game model draws its bones and muscle from here.
                     if (modelReform == null || !r.transform.IsChildOf(modelReform.Holder))
                     {
                         r.enabled = !useModel;
@@ -272,10 +249,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>
-        /// Poses the climber. <paramref name="position"/> is the player transform position, hands are world
-        /// positions, <paramref name="velocity"/> is m/s.
-        /// </summary>
         public void Pose(Vector3 position, float yaw, float pitch, Vector3 leftHand, Vector3 rightHand,
             bool leftGrip, bool rightGrip, Vector3 velocity, bool inventoryOpen, float dt,
             string leftHandSkin = null, string rightHandSkin = null, string leftItem = null, string rightItem = null,
@@ -285,7 +258,6 @@ namespace Crew.Players.Avatar
             float actionLean = 0f;
             for (int i = 0; i < 2; i++)
             {
-                // Putting the item away (or swapping it) ends a charge; a toss plays out after the item has left.
                 string item = i == 0 ? leftItem : rightItem;
                 if (item != actionItem[i])
                 {
@@ -308,8 +280,6 @@ namespace Crew.Players.Avatar
             }
             Vector3 flat = new Vector3(velocity.x, 0, velocity.z);
             float speed = flat.magnitude;
-            // Airborne starts at a clear vertical speed and ends only once it has mostly died away, so
-            // a bumpy run down a slope or the top of a jump doesn't flick between poses.
             bool airborne = !hanging && Mathf.Abs(velocity.y) > (wasAirborne ? 1.2f : 2.5f);
             bool grounded = !hanging && !airborne;
             float follow = posed ? 1f - Mathf.Exp(-10f * dt) : 1f;
@@ -319,7 +289,6 @@ namespace Crew.Players.Avatar
             }
             else if (wasAirborne && grounded && posed)
             {
-                // Touchdown: the knees soak up the landing, more after a longer drop.
                 landDip = Mathf.Max(landDip, Mathf.Clamp((fallSpeed - 2f) * 0.018f, 0f, 0.12f));
             }
             if (!airborne)
@@ -331,13 +300,12 @@ namespace Crew.Players.Avatar
             groundedTime = grounded ? groundedTime + dt : 0f;
             landDip = Mathf.MoveTowards(landDip, 0f, dt * 0.45f);
 
-            // Crouching halves the game's capsule (the camera drops 0.75 m), so the avatar kneels down
-            // with it instead of sticking its head through vent ceilings.
+            // Crouching halves the game's capsule, so kneel with it
             float crouchTarget = crouched && !hanging ? 1f : 0f;
             crouchAmount = posed ? Mathf.MoveTowards(crouchAmount, crouchTarget, dt / 0.25f) : crouchTarget;
             float c = crouchAmount * crouchAmount * (3f - 2f * crouchAmount);
 
-            // Body yaw trails the camera so head turns don't snap the body. On a wall it faces the holds instead.
+            // Body yaw trails the camera so head turns don't snap the body
             float bodyTarget = yaw;
             bool facingHolds = false;
             if (hanging)
@@ -360,8 +328,7 @@ namespace Crew.Players.Avatar
             Vector3 forward = yawRotation * Vector3.forward;
             Vector3 right = yawRotation * Vector3.right;
 
-            // Keep the body out of nearby walls: the game's capsule (0.3 m radius) never enters them,
-            // but the backpack, shoulders and a lagging smoothed position can.
+            // Push the body out of nearby walls
             Vector3 push = WallPush(position, forward, right, c);
             wallPush = posed ? Vector3.Lerp(wallPush, push, 1f - Mathf.Exp(-12f * dt)) : push;
             position += wallPush;
@@ -370,12 +337,10 @@ namespace Crew.Players.Avatar
                     WorldProbe.Distance(position + Vector3.down * 0.65f, forward, 0.8f))
                 : 0.8f;
 
-            // Walk cycle.
             walkAmount = Mathf.MoveTowards(walkAmount, grounded ? Mathf.Clamp01(speed / 3f) : 0f, dt * 4f);
             walkPhase += dt * (grounded ? Mathf.Clamp(speed, 0f, 8f) * 2.4f : 0f);
             float bob = grounded ? Mathf.Abs(Mathf.Sin(walkPhase)) * 0.03f * walkAmount : 0f;
 
-            // Torso: lean into the walk, lean toward the hold when hanging, a share of the look pitch.
             float signedPitch = Mathf.DeltaAngle(0f, pitch);
             float lean = Mathf.Clamp(signedPitch * 0.15f, -8f, 10f);
             float roll = 0f;
@@ -404,8 +369,6 @@ namespace Crew.Players.Avatar
             torso.SetPositionAndRotation(pelvis, torsoRotation);
             RopeAnchor = pelvis + torsoRotation * (new Vector3(0, -AvatarDesign.HarnessLoopDrop - 0.02f, 0.13f) * Scale);
 
-            // Backpack: rides on the back, and swings round to be held open in front while the
-            // teammate is looking through their inventory.
             packOut = posed ? Mathf.MoveTowards(packOut, inventoryOpen ? 1f : 0f, dt / 0.4f) : (inventoryOpen ? 1f : 0f);
             float e = packOut * packOut * (3f - 2f * packOut);
             Vector3 backPosition = pelvis + torsoRotation * (AvatarDesign.PackOnBack * Scale);
@@ -424,7 +387,6 @@ namespace Crew.Players.Avatar
             packLid.SetPositionAndRotation(pack.TransformPoint(AvatarDesign.PackLidHinge), packRotation * Quaternion.Euler(-115f * e, 0, 0));
             if (e > 0.01f)
             {
-                // Both hands hold the sides of the pack.
                 leftHand = Vector3.Lerp(leftHand, pack.TransformPoint(new Vector3(0.17f, -0.03f, 0.07f)), e);
                 rightHand = Vector3.Lerp(rightHand, pack.TransformPoint(new Vector3(-0.17f, -0.03f, 0.07f)), e);
                 leftGrip |= e > 0.5f;
@@ -432,13 +394,12 @@ namespace Crew.Players.Avatar
                 signedPitch = Mathf.Lerp(signedPitch, 40f, e);
             }
 
-            // Head looks where the camera looks.
             Vector3 neck = pelvis + torsoRotation * (new Vector3(0, AvatarDesign.NeckHeight, 0.01f) * Scale);
             float headYaw = bodyYaw + Mathf.Clamp(Mathf.DeltaAngle(bodyYaw, yaw), -80f, 80f);
             Quaternion headRotation = Quaternion.Euler(Mathf.Clamp(signedPitch, -75f, 75f) * 0.85f, headYaw, 0);
             head.SetPositionAndRotation(neck, headRotation);
             HeadTop = neck + Vector3.up * (0.3f * AvatarDesign.HeadScale * Scale);
-            // No one starts with a headlamp: it shows (and lights) while the player carries the game's lamp.
+            // No one starts with a headlamp: it shows while the player carries the game's lamp
             if (lampGear.gameObject.activeSelf != headlamp)
             {
                 lampGear.gameObject.SetActive(headlamp);
@@ -449,7 +410,6 @@ namespace Crew.Players.Avatar
                 lamp.enabled = lampOn;
             }
 
-            // Arms reach to the synced hand positions.
             ApplyHandSkin(0, leftHandSkin, leftHandMaterials, leftFist, leftOpen);
             ApplyHandSkin(1, rightHandSkin, rightHandMaterials, rightFist, rightOpen);
             bool leftHolds = Hold(0, inventoryOpen ? null : leftItem, leftFist);
@@ -461,7 +421,6 @@ namespace Crew.Players.Avatar
             PoseArm(0, leftArm, -1f, pelvis, leftHand, leftGrip, leftHolds, holdingPack, eye, look, dt, leftFist, leftOpen, flailArms);
             PoseArm(1, rightArm, 1f, pelvis, rightHand, rightGrip, rightHolds, holdingPack, eye, look, dt, rightFist, rightOpen, flailArms);
 
-            // Legs.
             float ground = position.y - FeetDrop + AvatarDesign.AnkleHeight * Scale;
             Vector3 moveDir = speed > 0.1f ? flat / speed : forward;
             Vector3 hipLeft = pelvis + yawRotation * (new Vector3(-AvatarDesign.HipWidth, -0.07f, 0) * Scale);
@@ -470,48 +429,39 @@ namespace Crew.Players.Avatar
             if (grounded)
             {
                 float stride = 0.28f * walkAmount * (1f - 0.5f * c);
-                // Crouched: knees down, feet tucked back behind the hips.
                 Vector3 tuck = -forward * (0.3f * c);
                 targetLeft = StepTarget(hipLeft, ground, moveDir, stride, walkPhase) + tuck;
                 targetRight = StepTarget(hipRight, ground, moveDir, stride, walkPhase + Mathf.PI) + tuck;
             }
             else
             {
-                // Dangle below the hips, one knee drawn up like a climber feeling for a foothold, and
-                // swing against the motion so the legs have some weight.
                 float legLength = (AvatarDesign.Thigh + AvatarDesign.Shin) * Scale;
                 Vector3 swing = Vector3.ClampMagnitude(-velocity * 0.06f, 0.35f);
                 if (hanging)
                 {
-                    // Feet stay on our side of the wall in front: at most up against it.
                     float room = Mathf.Max(0f, frontWall - 0.12f);
                     targetLeft = hipLeft + Vector3.down * (legLength * Mathf.Lerp(0.78f, 0.9f, WallNear())) + forward * Mathf.Min(0.22f, room) - right * 0.04f + swing;
                     targetRight = hipRight + Vector3.down * (legLength * 0.95f) + forward * Mathf.Min(0.05f, room) + right * 0.03f + swing;
                 }
                 else
                 {
-                    // Legs kick harder the faster the fall.
                     float flail = Mathf.Clamp(Mathf.Abs(velocity.y) / 6f, 0.5f, 1.5f);
                     float kick = Mathf.Sin(Time.time * 9f) * 0.08f * flail;
                     targetLeft = hipLeft + Vector3.down * (legLength * 0.8f) + forward * (0.15f + kick) - right * 0.08f + swing;
                     targetRight = hipRight + Vector3.down * (legLength * 0.85f) + forward * (0.05f - kick) + right * 0.08f + swing;
                 }
             }
-            // Planted feet track their steps exactly, except just after landing or letting go of the
-            // wall, when they swing down to the floor instead of teleporting there.
+            // Planted feet stay put, except just after landing
             float footFollow = grounded
                 ? (groundedTime > 0.2f ? 1f : 1f - Mathf.Exp(-18f * dt))
                 : 1f - Mathf.Exp(-8f * dt);
             leftFoot = posed ? Vector3.Lerp(leftFoot, targetLeft, footFollow) : targetLeft;
             rightFoot = posed ? Vector3.Lerp(rightFoot, targetRight, footFollow) : targetRight;
 
-            // Knees bend forward, or out to the sides (frog legs) when a wall is right in front, and
-            // down to the floor when crouched.
             float near = hanging ? WallNear() : 0f;
             Vector3 kneeHint = forward * (0.6f * (1f - near) + 0.1f * near) + Vector3.down * (0.4f * c);
             Vector3 ankleLeft = leftLeg.Solve(hipLeft, leftFoot, hipLeft + kneeHint - right * (0.1f + 0.5f * near), forward, false);
             Vector3 ankleRight = rightLeg.Solve(hipRight, rightFoot, hipRight + kneeHint + right * (0.1f + 0.5f * near), forward, false);
-            // Toes point down when the feet are off the ground.
             Quaternion bootRotation = grounded ? yawRotation : yawRotation * Quaternion.Euler(35f, 0, 0);
             leftBoot.SetPositionAndRotation(ankleLeft, Quaternion.Slerp(leftBoot.rotation, bootRotation, posed ? follow : 1f));
             rightBoot.SetPositionAndRotation(ankleRight, Quaternion.Slerp(rightBoot.rotation, bootRotation, posed ? follow : 1f));
@@ -521,16 +471,11 @@ namespace Crew.Players.Avatar
             UpdateModel(position, velocity, hanging, dt);
         }
 
-        /// <summary>0 with open space in front of the legs, 1 with a wall right against them.</summary>
         private float WallNear()
         {
             return Mathf.Clamp01((0.6f - frontWall) / 0.3f);
         }
 
-        /// <summary>
-        /// Offset that keeps the body's outline (chest, pack, shoulders) out of walls, probed at chest and hip
-        /// height.
-        /// </summary>
         private static Vector3 WallPush(Vector3 center, Vector3 forward, Vector3 right, float crouch)
         {
             Vector3 total = Vector3.zero;
@@ -549,7 +494,6 @@ namespace Crew.Players.Avatar
                         if (normal.sqrMagnitude > 0.01f)
                         {
                             Vector3 away = normal.normalized * (extent - hit.distance);
-                            // Several probes can see the same wall; keep the largest push along it.
                             float along = Vector3.Dot(total, normal.normalized);
                             if (along < away.magnitude)
                             {
@@ -562,14 +506,9 @@ namespace Crew.Players.Avatar
             return Vector3.ClampMagnitude(total, 0.25f);
         }
 
-        /// <summary>Dresses a hand in the teammate's glove cosmetic, or our own glove when there is none.</summary>
         private readonly string[] heldNames = new string[2];
         private readonly GameObject[] heldModels = new GameObject[2];
 
-        /// <summary>
-        /// Puts the teammate's held item in the fist (its world model, held by the handle). True if the hand holds
-        /// something.
-        /// </summary>
         private bool Hold(int hand, string item, Transform fist)
         {
             item = string.IsNullOrEmpty(item) || !HeldItemsEnabled ? null : item;
@@ -586,7 +525,6 @@ namespace Crew.Players.Avatar
                     GameObject model = HeldItems.Create(item);
                     if (model != null)
                     {
-                        // Gripped by the handle, out of the thumb side, at hand size (see HeldGrip).
                         Matrix4x4 inFist = HeldGrip.InFist(hand == 0, item, HeldItems.LengthOf(item), Scale);
                         model.transform.SetParent(fist, false);
                         model.transform.localPosition = inFist.GetColumn(3);
@@ -597,7 +535,6 @@ namespace Crew.Players.Avatar
                     }
                 }
             }
-            // A worn item (the EVA glove) takes the place of the fist.
             MeshRenderer fistRenderer = fist.GetComponent<MeshRenderer>();
             bool showFist = heldModels[hand] == null || !HeldGrip.IsWorn(item);
             if (fistRenderer != null && !climberHidden && fistRenderer.enabled != showFist)
@@ -628,11 +565,6 @@ namespace Crew.Players.Avatar
             open.GetComponent<MeshRenderer>().sharedMaterials = handMaterials;
         }
 
-        /// <summary>
-        /// Poses one arm. A hand on a hold always reaches it, stretching if needed. A free hand rests at the side
-        /// and only follows the synced hand (the first-person view model) when it moves away from its usual spot,
-        /// without stretching.
-        /// </summary>
         private void PoseArm(int index, Limb arm, float side, Vector3 pelvis, Vector3 hand, bool grip, bool holdsItem, bool holdingPack,
             Vector3 eye, Quaternion look, float dt, Transform fist, Transform open, float flail)
         {
@@ -649,7 +581,6 @@ namespace Crew.Players.Avatar
                 }
                 float away = (viewOffset - idleHandOffset[index]).magnitude;
                 reaching = Mathf.Clamp01((away - 0.12f) / 0.15f);
-                // Learn the resting spot slowly, and only while the hand is near it.
                 if (reaching < 0.5f)
                 {
                     idleHandOffset[index] = Vector3.Lerp(idleHandOffset[index], viewOffset, 1f - Mathf.Exp(-0.5f * dt));
@@ -658,8 +589,6 @@ namespace Crew.Players.Avatar
             float target = grip || holdingPack ? 1f : reaching;
             reachBlend[index] = posed ? Mathf.MoveTowards(reachBlend[index], target, dt * (target > reachBlend[index] ? 6f : 3f)) : target;
 
-            // Relaxed: hanging by the side, a little forward, swinging opposite the legs; raised when
-            // falling (higher and wider on a long drop), blended so the arms lift and settle gradually.
             Vector3 walkRest = new Vector3(side * 0.07f, -0.5f, 0.06f + Mathf.Sin(walkPhase + (side > 0 ? 0f : Mathf.PI)) * 0.14f * walkAmount);
             Vector3 fallRest = new Vector3(side * (0.28f + 0.08f * flail), -0.25f + 0.15f * flail, 0.12f)
                 + new Vector3(0f, Mathf.Sin(Time.time * 7f + side) * 0.05f * flail, 0f);
@@ -668,7 +597,7 @@ namespace Crew.Players.Avatar
             Vector3 restHand = shoulder + torsoRotation * (rest * Scale);
             if (!grip && !holdingPack)
             {
-                // A free reach never stretches the arm.
+                // A free reach never stretches the arm
                 Vector3 fromShoulder = hand - shoulder;
                 if (fromShoulder.magnitude > reach)
                 {
@@ -677,7 +606,6 @@ namespace Crew.Players.Avatar
             }
             hand = Vector3.Lerp(restHand, hand, reachBlend[index]);
 
-            // An item action (swing, piton, toss...) takes the hand along its motion, aimed where the player looks.
             ActionAnimations.Sample action = actionPose[index];
             float wristBend = 0f;
             if (action.Weight > 0f && !grip && !holdingPack)
@@ -692,30 +620,22 @@ namespace Crew.Players.Avatar
 
             Vector3 toHand = hand - shoulder;
             Vector3 dir = toHand.sqrMagnitude > 1e-6f ? toHand.normalized : torsoRotation * Vector3.forward;
-            // The synced point is where the palm closes on the hold; the wrist sits just behind it.
             Vector3 wrist = hand - dir * ((grip ? 0.09f : 0.05f) * Scale);
-            // Elbows point out, down and back.
             Vector3 pole = shoulder + torsoRotation * new Vector3(side * 0.6f, -0.6f, -0.35f);
             Vector3 up = torsoRotation * Vector3.up;
             Vector3 elbowToWrist = arm.Solve(shoulder, wrist, pole, up, grip) - arm.Joint;
 
-            // Back of the hand faces up when reaching forward, away from the wall when reaching up, and
-            // out to the side when the arm hangs down (palms toward the thighs, thumbs forward).
             Vector3 forearmDir = elbowToWrist.sqrMagnitude > 1e-6f ? elbowToWrist.normalized : dir;
-            // A gun held out points where the player looks, bending at the wrist.
             if (holdsItem && !grip && !holdingPack)
             {
                 float aimReach = Mathf.Max(reachBlend[index], action.Weight);
                 forearmDir = HeldGrip.HandForward(forearmDir, look * Vector3.forward, heldNames[index], aimReach);
             }
-            // A hand holding an item keeps its back to the side instead (thumb, and the item, up).
             Vector3 back = HeldGrip.HandBack(forearmDir, up, torsoRotation * Vector3.forward, torsoRotation * Vector3.right, side,
                 holdsItem && !grip && !holdingPack);
             Quaternion handRotation = SafeLook(forearmDir, back);
             if (action.Weight > 0f && action.ThumbUp && !grip && !holdingPack)
             {
-                // Hammer grip: the thumb (the side the item's handle comes out of) is up, so bending the
-                // wrist sideways swings the head through the strike. An empty hand rolls its thumb up first.
                 Quaternion roll = holdsItem ? Quaternion.identity : Quaternion.Euler(0f, 0f, -side * 90f * action.Weight);
                 handRotation *= roll * Quaternion.Euler(0f, side * wristBend, 0f);
             }
@@ -723,7 +643,6 @@ namespace Crew.Players.Avatar
             {
                 handRotation *= Quaternion.Euler(wristBend, 0f, 0f);
             }
-            // A hand holding an item is a closed fist around it, even when it isn't on a hold.
             Transform shown = grip || holdsItem ? fist : open;
             Transform hidden = grip || holdsItem ? open : fist;
             if (!shown.gameObject.activeSelf)
@@ -768,7 +687,6 @@ namespace Crew.Players.Avatar
             return go.transform;
         }
 
-        /// <summary>Two segments (upper arm and forearm, or thigh and shin) solved with two-bone IK.</summary>
         private class Limb
         {
             internal readonly Transform upper, lower;
@@ -776,7 +694,6 @@ namespace Crew.Players.Avatar
 
             public Vector3 Joint { get; private set; }
 
-            /// <summary>Where the limb starts (shoulder or hip), bends (elbow or knee) and ends (wrist or ankle) as last posed.</summary>
             public Vector3 Root => upper.position;
             public Vector3 Bend => lower.position;
             public Vector3 Tip => lower.position + lower.forward * lower.localScale.z;
@@ -789,11 +706,6 @@ namespace Crew.Players.Avatar
                 this.lowerLength = lowerLength;
             }
 
-            /// <summary>
-            /// Two-bone IK from <paramref name="start"/> to <paramref name="target"/>, middle joint toward
-            /// <paramref name="pole"/>. With <paramref name="stretch"/> an out-of-reach target is still touched.
-            /// Returns where the limb ends.
-            /// </summary>
             public Vector3 Solve(Vector3 start, Vector3 target, Vector3 pole, Vector3 twistUp, bool stretch)
             {
                 Vector3 toTarget = target - start;
@@ -812,7 +724,6 @@ namespace Crew.Players.Avatar
                 }
                 distance = Mathf.Max(distance, Mathf.Abs(a - b) + 0.01f);
 
-                // Law of cosines for the angle at the start joint.
                 float cos = Mathf.Clamp((a * a + distance * distance - b * b) / (2f * a * distance), -1f, 1f);
                 float sin = Mathf.Sqrt(1f - cos * cos);
                 Vector3 bend = Vector3.ProjectOnPlane(pole - start, dir);
@@ -873,7 +784,6 @@ namespace Crew.Players.Avatar
             openRight = Build("Crew_HandR", k => AvatarDesign.BuildOpenHand(k, false));
         }
 
-        /// <summary>Builds a head, with its headlamp as a mesh of its own.</summary>
         private static Mesh Build(string name, System.Action<MeshKit> build, out Mesh lampMesh)
         {
             var kit = new MeshKit(Slot.Count) { LampKit = new MeshKit(Slot.Count) };
@@ -898,7 +808,6 @@ namespace Crew.Players.Avatar
         {
             if (litShader == null)
             {
-                // The default primitive material is guaranteed to render in this game's pipeline.
                 GameObject probe = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 litShader = probe.GetComponent<Renderer>().sharedMaterial.shader;
                 Object.Destroy(probe);
@@ -907,7 +816,7 @@ namespace Crew.Players.Avatar
             for (int i = 0; i < Slot.Count; i++)
             {
                 var material = new Material(litShader) { color = Color.white };
-                // Matte, like the game's characters; only the goggles and metal catch a little light.
+                // Matte, like the game's characters; only the goggles and metal catch a little light
                 float gloss = i == Slot.Visor ? 0.6f : i == Slot.Metal ? 0.35f : 0f;
                 if (material.HasProperty("_Glossiness"))
                 {
@@ -919,8 +828,6 @@ namespace Crew.Players.Avatar
             return materials;
         }
 
-        /// <summary>Gives every material slot a fresh texture from its recipe (the old one is freed).</summary>
-        /// <summary>Materials for our own item models, lit like the avatar (matte, with some self light).</summary>
         internal static Material[] MakeItemMaterials(PixelTextures.Recipe[] recipes, int glossySlot = ItemModels.MetalSlot)
         {
             if (litShader == null)
@@ -971,8 +878,7 @@ namespace Crew.Players.Avatar
                 texture.SetPixels32(PixelTextures.Generate(recipes[i], 101 + i * 7));
                 texture.Apply(false, true);
                 material.mainTexture = texture;
-                // The game's levels are mostly self-lit textures in the dark, so plain lighting leaves the
-                // avatar near black. Give every surface a share of its own texture as glow.
+                // The game's levels are mostly self-lit textures in the dark, so plain lighting leaves the avatar near black
                 if (material.HasProperty("_EmissionColor"))
                 {
                     SelfLit.Enable(material);

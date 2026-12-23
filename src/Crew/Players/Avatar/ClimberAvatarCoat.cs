@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>Swings a long coat (<see cref="CoatSkirt"/>) out of the climber's legs' way.</summary>
     public partial class ClimberAvatar
     {
         private CoatSkirt coat;
@@ -17,7 +16,7 @@ namespace Crew.Players.Avatar
         {
             if (Reforming || climberHidden)
             {
-                coatHasLast = false; // the revive borrows the coat's mesh; pick up again after
+                coatHasLast = false;
                 return;
             }
             MeshFilter filter = extra.GetComponent<MeshFilter>();
@@ -27,7 +26,6 @@ namespace Crew.Players.Avatar
             }
             if (filter.sharedMesh != coatMesh || coatMesh == null)
             {
-                // New outfit: a coat with a skirt gets its own copy of the mesh to bend.
                 SetupCoat(filter);
                 if (coat == null)
                 {
@@ -42,7 +40,6 @@ namespace Crew.Players.Avatar
                 Vector3 v = (pelvis - coatLastPelvis) / dt;
                 if (v.sqrMagnitude > 400f)
                 {
-                    // A teleport, not a swing.
                     coat.Reset();
                     v = Vector3.zero;
                     coatLastVelocity = Vector3.zero;
@@ -57,7 +54,6 @@ namespace Crew.Players.Avatar
             AddLeg(leftLeg);
             AddLeg(rightLeg);
             Vector3 down = torso.InverseTransformDirection(Vector3.down);
-            // The coat works in design units; the climber is scaled down from them.
             Vector3 localAcceleration = torso.InverseTransformDirection(acceleration) / Scale;
             coat.Step(dt, down, localAcceleration, coatLegs);
             coat.Deform(coatRest, coatBent);
@@ -98,7 +94,7 @@ namespace Crew.Players.Avatar
             coatMesh.name = source.name + "_Coat";
             coatMesh.MarkDynamic();
             Bounds bounds = coatMesh.bounds;
-            bounds.Expand(0.5f); // room for the hem to swing out
+            bounds.Expand(0.5f);
             coatMesh.bounds = bounds;
             coatRest = source.vertices;
             coatBent = (Vector3[])coatRest.Clone();

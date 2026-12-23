@@ -11,11 +11,6 @@ using UnityEngine;
 
 namespace Crew.UI
 {
-    /// <summary>
-    /// The mod menu. Drawn with its own IMGUI (no game UI is patched, so other mods are untouched), opened from
-    /// the CREW entry <see cref="GameMenuEntry"/> adds to the main and pause menus, and only captures input
-    /// while open.
-    /// </summary>
     public partial class CrewMenu : MonoBehaviour
     {
         private enum Tab
@@ -35,10 +30,8 @@ namespace Crew.UI
 
         private bool open;
 
-        /// <summary>True while the menu is open in a run: mouse look and new grabs are ignored (see MenuInputPatches).</summary>
         internal static bool CapturingInput { get; private set; }
 
-        /// <summary>True while a text box in the menu has the keyboard, so typing doesn't move the player.</summary>
         internal static bool Typing => CapturingInput && GUIUtility.keyboardControl != 0;
         private Tab tab;
         private Vector2 modScroll;
@@ -60,7 +53,7 @@ namespace Crew.UI
             instance = this;
         }
 
-        /// <summary>Opens the window from the CREW entry in the game's main or pause menu.</summary>
+        // Opens the window from the CREW entry in the game's main or pause menu
         internal static void OpenFromGameMenu()
         {
             if (instance != null)
@@ -74,23 +67,19 @@ namespace Crew.UI
             GameFont.Tick();
             if (open && (CL_GameManager.IsInGame() != pageInRun || (pageInRun && !World.CoopPause.InPauseMenu)))
             {
-                // The page belongs to the menu it was opened from: a run starting, the run ending, or the
-                // pause menu closing closes it too.
                 SetOpen(false);
             }
             bool anyOpen = open || Net.DevHooks.DevMenuOpen;
             CapturingInput = anyOpen && CL_GameManager.IsInGame();
             if (anyOpen)
             {
-                // In a run the cursor stays inside the game window, so a click can't land on another
-                // monitor and pull focus away from the game.
+                // Confine the cursor so a click can't land on another monitor
                 Cursor.lockState = CL_GameManager.IsInGame() ? CursorLockMode.Confined : CursorLockMode.None;
                 Cursor.visible = true;
             }
             else if (ShouldBeLocked())
             {
-                // Playing with a free, hidden cursor lets it drift onto a second monitor, and the next
-                // click there tabs you out of the game. The game only locks it on spawn and unpause.
+                // A free hidden cursor can drift onto another monitor and steal focus
                 Cursor.lockState = CursorLockMode.Locked;
             }
             if (Tether.Instance != null && Tether.Instance.CaughtThisFrame)
@@ -118,14 +107,14 @@ namespace Crew.UI
                 }
                 if (!outfitPage && tab == Tab.Outfit)
                 {
-                    // The outfit only opens from the game's Cosmetics screen, never mid-run.
+                    // The outfit only opens from the game's Cosmetics screen, never mid-run
                     tab = Tab.Lobby;
                 }
                 ShowPage();
                 previousLock = Cursor.lockState;
                 previousVisible = Cursor.visible;
                 ModManager.Refresh();
-                // Stop mouse-look while clicking around, unless the game is paused anyway.
+                // Stop mouse-look while clicking around, unless the game is paused anyway
                 ENT_Player player = ENT_Player.playerObject;
                 if (player != null && !World.CoopPause.InPauseMenu && !player.dead)
                 {
@@ -141,8 +130,7 @@ namespace Crew.UI
                 }
                 pageMode = false;
                 outfitPage = false;
-                // Closing the menu used to put back the cursor state from when it was opened. Opened from
-                // the pause menu, that was "free", so you went on playing with an unlocked cursor.
+                // Closing the menu used to put back the cursor state from when it was opened
                 if (ShouldBeLocked())
                 {
                     Cursor.lockState = CursorLockMode.Locked;
@@ -161,7 +149,7 @@ namespace Crew.UI
             }
         }
 
-        /// <summary>True when the game itself wants a locked, hidden cursor: playing, not in a menu.</summary>
+        // True when the game itself wants a locked, hidden cursor: playing, not in a menu
         private static bool ShouldBeLocked()
         {
             ENT_Player player = ENT_Player.playerObject;
@@ -187,7 +175,7 @@ namespace Crew.UI
                 Event.current.Use();
             }
             DrawHud();
-            // The menu and its button use Crew's own skin (the game's font and colours); the HUD and other mods don't.
+            // The menu and its button use Crew's own skin; the HUD and other mods don't
             GUISkin previousSkin = GUI.skin;
             GUISkin theme = CrewTheme.Skin;
             if (theme != null)
@@ -209,10 +197,6 @@ namespace Crew.UI
             }
         }
 
-        /// <summary>
-        /// The conflict warning on the main menu, plus a corner button fallback for when the menu entry couldn't
-        /// be added.
-        /// </summary>
         private void DrawMenuButton()
         {
             bool onMainMenu = !CL_GameManager.IsInGame();
@@ -223,8 +207,7 @@ namespace Crew.UI
             }
             if (onMainMenu && CosmeticsScreen.Showing && GUI.Button(CosmeticsScreen.ButtonRect, "CLIMBER OUTFIT"))
             {
-                // Outfits live with the game's own cosmetics: the outfit page opens over the Cosmetics
-                // screen, and BACK returns to it.
+                // The outfit page opens over the game's Cosmetics screen
                 tab = Tab.Outfit;
                 outfitPage = true;
                 SetOpen(true);
@@ -243,9 +226,11 @@ namespace Crew.UI
             }
         }
 
-        /// <summary>Update-available popup on the main and pause menus (in play the updater shows a notice).</summary>
         private void DrawUpdatePopup()
         {
+#if MOD_SITE
+            return;
+#else
             Updater up = Updater.Instance;
             if (up == null || up.PopupDismissed) return;
             bool ready = up.State == Updater.UpdateState.Ready;
@@ -268,6 +253,7 @@ namespace Crew.UI
             {
                 up.PopupDismissed = true;
             }
+#endif
         }
 
         private void DrawHud()
@@ -306,12 +292,10 @@ namespace Crew.UI
             {
                 text += check.Mismatches == 0 ? $"   Levels synced: {check.Checked}" : $"   LEVELS DIFFER: {check.Mismatches} of {check.Checked}";
             }
-            // No "waiting for teammates" text, but the check still brings bots along.
             _ = InterludeGate.MissingInCurrentRoom;
             GUI.Label(new Rect(10, Screen.height - 30, 400, 25), text);
         }
 
-        /// <summary>The selected tab's controls.</summary>
         private void DrawTabContent()
         {
             NetSession net = NetSession.Instance;
@@ -544,7 +528,6 @@ namespace Crew.UI
                     GUILayout.Label("  " + title + (allowed ? "" : "  (banned)"));
                 }
             }
-
         }
 
         private void DrawModsTab()
@@ -590,7 +573,6 @@ namespace Crew.UI
             }
         }
 
-        /// <summary>How teammates see the local player's climber: headgear and clothing colors.</summary>
         private void DrawOutfitTab()
         {
             Players.Avatar.Outfit outfit = Players.Avatar.Outfits.Local;
@@ -629,7 +611,6 @@ namespace Crew.UI
                 CrewTheme.Hint ?? GUI.skin.label);
         }
 
-        /// <summary>One clothing color: a row of swatches to click, with the standard look first.</summary>
         private static int DrawOutfitColor(string label, int chosen, string standardName)
         {
             Players.Avatar.Outfits.Swatch[] colors = Players.Avatar.Outfits.Colors;
@@ -673,11 +654,14 @@ namespace Crew.UI
             GUILayout.Label($"Network updates per second: {Plugin.SendRate.Value}");
             Plugin.SendRate.Value = Mathf.RoundToInt(GUILayout.HorizontalSlider(Plugin.SendRate.Value, 10, 30));
             GUILayout.Space(6);
+#if !MOD_SITE
             DrawUpdates();
             GUILayout.Space(6);
+#endif
             GUILayout.Label("Settings are saved in BepInEx/config/" + Plugin.Guid + ".cfg", CrewTheme.Hint ?? GUI.skin.label);
         }
 
+#if !MOD_SITE
         private void DrawUpdates()
         {
             var up = Updater.Instance;
@@ -701,6 +685,7 @@ namespace Crew.UI
             }
             GUILayout.EndHorizontal();
         }
+#endif
 
         private void DrawKeyBinding(string label, ConfigEntry<KeyCode> entry)
         {

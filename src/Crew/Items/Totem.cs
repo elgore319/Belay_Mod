@@ -7,17 +7,12 @@ using UnityEngine;
 
 namespace Crew.Items
 {
-    /// <summary>
-    /// The totem: the mod's revive item, built from a copy of the save disk with its own id and look (<see
-    /// cref="TotemLook"/>). Using one revives a dead teammate where you stand, free. Found where disks are (half
-    /// of placed disks become totems, same on every PC) and sold in shops.
-    /// </summary>
     public static class Totem
     {
         public const string Id = "Crew_Totem";
         public const int Price = 4;
 
-        /// <summary>The game's save disks, the ones a totem can stand in for.</summary>
+        // The game's save disks, the ones a totem can stand in for
         private static readonly HashSet<string> SaveDisks = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "Item_Floppy_T1", "Item_Floppy_T2", "Item_Floppy_T3",
@@ -47,8 +42,6 @@ namespace Crew.Items
         private static void SetupItem(Item_Object io)
         {
             Item data = io.itemData;
-            // Not a disk any more: no disk tag (terminals, disk saves and the disk vendor ignore it),
-            // no disk name or capacity, nothing stored on it.
             data.itemTag = "totem";
             data.itemTags = new List<string> { "totem" };
             data.data = new List<string>();
@@ -59,13 +52,9 @@ namespace Crew.Items
 
         private static void SetupHand(HandItem hand)
         {
-            // A disk's hand slots it into terminals; a totem's doesn't.
             hand.interactionModules?.RemoveAll(m => m is Item_InteractionModule_Floppy);
         }
 
-        // ------------------------------------------------------------------ The shopkeeper
-
-        /// <summary>In co-op the shopkeeper has a totem among its goods, at the totem's price.</summary>
         [HarmonyPatch(typeof(ENV_RoachTrader), "Start")]
         private static class ShopkeeperPatch
         {
@@ -99,12 +88,6 @@ namespace Crew.Items
             }
         }
 
-        // ------------------------------------------------------------------ Found in the world
-
-        /// <summary>
-        /// Whether a newly placed save disk becomes a totem. Seeded from the run and the disk's place in its
-        /// level, so every PC agrees.
-        /// </summary>
         private static bool BecomesTotem(Item_Object obj)
         {
             if (!CoOp || obj == null || obj.itemData == null || obj.itemData.hasBeenPickedUp
@@ -117,7 +100,6 @@ namespace Crew.Items
             {
                 return false;
             }
-            // Disks a vendor pushes out land next to it, under the same parent: those stay disks.
             Transform parent = obj.transform.parent;
             if (parent != null && (parent.GetComponentInChildren<ENV_Vendor_Disk>(true) != null
                 || parent.GetComponentInChildren<ENV_VendingMachine>(true) != null))
@@ -136,7 +118,6 @@ namespace Crew.Items
         [HarmonyPatch(typeof(Item_Object), nameof(Item_Object.Start))]
         private static class FoundInWorldPatch
         {
-            // Before ItemSync names the item, so it's known as a totem everywhere from the start.
             [HarmonyPrefix]
             [HarmonyPriority(Priority.First)]
             private static void Prefix(Item_Object __instance)
@@ -157,13 +138,10 @@ namespace Crew.Items
             }
         }
 
-        // ------------------------------------------------------------------ World model
-
         private static Mesh totemMesh;
         private static Texture2D[] slotTextures;
         private static readonly Dictionary<Material, Material[]> materialsFor = new Dictionary<Material, Material[]>();
 
-        /// <summary>Shows a totem lying in the world (or in the backpack) with its own model.</summary>
         internal static void Wear(Item_Object obj)
         {
             try
@@ -207,13 +185,10 @@ namespace Crew.Items
             {
                 return totemMesh;
             }
-            // Upright along the mesh's +Y, centered, faces toward +Z. The disk's model is turned so its
-            // +Z points up out of the item, so a dropped totem lies on its back, faces up.
             var kit = new MeshKit(TotemLook.SlotCount);
             TotemLook.Build(kit, new Vector3(0, -TotemLook.Height * 0.5f, 0), Vector3.up, Vector3.forward);
             Mesh mesh = kit.ToMesh("Crew_Totem");
-            // One more submesh holding every triangle, for the game's outline material (Unity draws a
-            // renderer's extra materials over its last submesh).
+            // One more submesh holding every triangle, for the game's outline material
             var all = new List<int>();
             foreach (List<int> sub in kit.Submeshes)
             {
@@ -249,7 +224,6 @@ namespace Crew.Items
             return slotTextures;
         }
 
-        /// <summary>Totem materials: the disk's own materials with the totem textures swapped in.</summary>
         internal static Material[] MaterialsFor(Material[] original)
         {
             Material sheet = original != null && original.Length > 0 ? original[0] : null;
@@ -279,7 +253,6 @@ namespace Crew.Items
                 Crew.Players.Avatar.SelfLit.Enable(glow);
                 glow.SetColor("_EmissionColor", new Color(1f, 0.6f, 0.15f));
             }
-            // Keep the disk's extra materials (its outline) after the totem's own.
             for (int i = 1; original != null && i < original.Length; i++)
             {
                 slots.Add(original[i]);
@@ -292,7 +265,6 @@ namespace Crew.Items
             return result;
         }
 
-        /// <summary>Puts the totem's model on an item that was built from a disk.</summary>
         internal class WorldSkin : MonoBehaviour
         {
             private MeshFilter filter;
@@ -320,7 +292,6 @@ namespace Crew.Items
                 renderer.sharedMaterials = MaterialsFor(originalMaterials);
                 if (box != null)
                 {
-                    // Fit the collider to the totem, in the item root's space.
                     Bounds local = filter.sharedMesh.bounds;
                     Matrix4x4 toRoot = box.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
                     var b = new Bounds(toRoot.MultiplyPoint3x4(local.center), Vector3.zero);
@@ -345,8 +316,6 @@ namespace Crew.Items
             }
         }
 
-        // ------------------------------------------------------------------ First-person hand
-
         private static Sprite handSprite;
 
         internal static Sprite HandSprite()
@@ -369,7 +338,6 @@ namespace Crew.Items
             return handSprite;
         }
 
-        /// <summary>Swaps the disk picture the totem's copied hand still has for the totem's own.</summary>
         internal class HandSkin : MonoBehaviour
         {
             private SpriteRenderer sprite;
@@ -407,7 +375,6 @@ namespace Crew.Items
                     }
                     foreach (SpriteRenderer r in __instance.GetComponentsInChildren<SpriteRenderer>(true))
                     {
-                        // The disk picture, not the hand holding it.
                         if (r.sprite == null || r.GetComponent<Hand_SpriteController>() != null
                             || r.sprite.name.IndexOf("Floppy", StringComparison.OrdinalIgnoreCase) < 0)
                         {
