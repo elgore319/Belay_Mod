@@ -495,13 +495,14 @@ namespace Crew.World
                 || WallGap(baseFoot, back, out wallGap);
             float baseFloor = FloorY(baseFoot, out _) ?? bounds.min.y;
             var own = new HashSet<Collider>(root.GetComponentsInChildren<Collider>());
+            Vector3? seatOff = stand != null ? stand.position - bounds.center : (Vector3?)null;
             Spot best = default;
             int bestScore = int.MaxValue;
             string bestWhy = "";
             foreach (float k in new[] { 1f, -1f, 1.15f, -1.15f, 1.35f, -1.35f, 1.6f, -1.6f, 2f, -2f, 2.5f, -2.5f })
             {
                 Vector3 shift = right * (width + 0.25f) * k;
-                int score = Score(level, bounds, shift, own, stand, back, right, width, hadWall, wallGap, baseFloor, out float lift, out string why);
+                int score = Score(level, bounds, shift, own, seatOff, back, right, width, hadWall, wallGap, baseFloor, out float lift, out string why);
                 if (score < bestScore)
                 {
                     shift += Vector3.up * lift;
@@ -512,6 +513,35 @@ namespace Crew.World
                 if (score == 0)
                 {
                     break;
+                }
+            }
+            if (bestScore > 0)
+            {
+                // Beside the terminal is cramped: try the wall across the room, facing back at it
+                Quaternion turn = Quaternion.AngleAxis(180f, Vector3.up);
+                Vector3 from = new Vector3(bounds.center.x, baseFloor + 1f, bounds.center.z);
+                if (Physics.Raycast(from, -back, out RaycastHit across, 25f, ~0, QueryTriggerInteraction.Ignore) && across.distance > 4f
+                    && Vector3.Dot(across.normal, back) > 0.8f && across.collider.bounds.size.y > 2.5f)
+                {
+                    Vector3 farCenter = new Vector3(across.point.x, bounds.center.y, across.point.z) + back * wallGap;
+                    Vector3? farSeat = seatOff != null ? turn * seatOff.Value : (Vector3?)null;
+                    foreach (float k in new[] { 0f, 1f, -1f, 2f, -2f, 3f, -3f })
+                    {
+                        Vector3 shift = farCenter - bounds.center - right * (width + 0.25f) * k;
+                        int score = Score(level, bounds, shift, own, farSeat, -back, -right, width, hadWall, wallGap, baseFloor, out float lift, out string why);
+                        if (score < bestScore)
+                        {
+                            shift += Vector3.up * lift;
+                            Vector3 c = bounds.center + shift;
+                            best = new Spot { Position = c + turn * (root.position - bounds.center), Rotation = turn * root.rotation, Shift = shift, What = "across the room from" };
+                            bestScore = score;
+                            bestWhy = why;
+                        }
+                        if (score == 0)
+                        {
+                            break;
+                        }
+                    }
                 }
             }
             GameObject copy = Instantiate(root.gameObject, best.Position, best.Rotation, root.parent);
@@ -531,14 +561,9 @@ namespace Crew.World
         }
 
         // Counts solid things blocking the seat or the view of the screen
-        private static int ViewBlockers(Bounds bounds, Transform stand, Vector3 shift, HashSet<Collider> own)
+        private static int ViewBlockers(Bounds bounds, Vector3 seat, Vector3 shift, HashSet<Collider> own)
         {
-            if (stand == null)
-            {
-                return 0;
-            }
             var hit = new HashSet<Collider>();
-            Vector3 seat = stand.position + shift;
             foreach (Collider c in Physics.OverlapCapsule(seat + Vector3.up * 0.4f, seat + Vector3.up * 1.4f, 0.3f, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (Counts(c, own)) hit.Add(c);
@@ -566,7 +591,7 @@ namespace Crew.World
             return c.GetComponentInParent<Players.RemoteBody>() == null && c.GetComponentInParent<Players.RemotePlayer>() == null;
         }
 
-        private static int Score(M_Level level, Bounds bounds, Vector3 shift, HashSet<Collider> own, Transform stand, Vector3 back,
+        private static int Score(M_Level level, Bounds bounds, Vector3 shift, HashSet<Collider> own, Vector3? seatOff, Vector3 back,
             Vector3 right, float width, bool hadWall, float wallGap, float baseFloor, out float lift, out string why)
         {
             int score = 0;
@@ -612,9 +637,9 @@ namespace Crew.World
                     reasons.Add("not flush with the wall");
                 }
             }
-            if (stand != null)
+            if (seatOff != null)
             {
-                Vector3 seat = stand.position + shift + Vector3.up * lift;
+                Vector3 seat = bounds.center + seatOff.Value + shift + Vector3.up * lift;
                 if (PlaceCheck.Overlaps(seat + Vector3.up * 0.25f, new Vector3(0.28f, 0.6f, 0.28f), Quaternion.identity, own) > 0)
                 {
                     score += 8;
@@ -625,7 +650,7 @@ namespace Crew.World
                     score += 8;
                     reasons.Add("seat in a doorway");
                 }
-                int view = ViewBlockers(bounds, stand, shift + Vector3.up * lift, own);
+                int view = ViewBlockers(bounds, seat, shift + Vector3.up * lift, own);
                 if (view > 0)
                 {
                     score += 6 * view;

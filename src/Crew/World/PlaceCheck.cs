@@ -225,6 +225,19 @@ namespace Crew.World
                         list.Add((d.transform, r != null ? d.transform.InverseTransformPoint(r.bounds.center) : Vector3.zero));
                     }
                 }
+                // Doors that are only part of the walls (elevator doors and such)
+                foreach (MeshRenderer r in level.GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (r == null || r.name.IndexOf("Door", System.StringComparison.OrdinalIgnoreCase) < 0 || r.GetComponentInParent<UT_Door>() != null)
+                    {
+                        continue;
+                    }
+                    Vector3 s = r.bounds.size;
+                    if (Mathf.Max(s.x, Mathf.Max(s.y, s.z)) < 6f && s.y > 1.5f)
+                    {
+                        list.Add((r.transform, r.transform.InverseTransformPoint(r.bounds.center)));
+                    }
+                }
                 doors[level] = list;
             }
             return list;
