@@ -713,14 +713,14 @@ namespace Crew.World
         [HarmonyPrefix]
         private static bool Close(UT_Door __instance)
         {
-            return !Synced || DoorSync.Instance.OnLocalClose(__instance);
+            return !Synced || GantryCells.IsSlot(__instance) || DoorSync.Instance.OnLocalClose(__instance);
         }
 
         [HarmonyPatch(nameof(UT_Door.Open))]
         [HarmonyPrefix]
         private static void Open(UT_Door __instance, bool ___open)
         {
-            if (Synced && !___open && !LaserFields.IsField(__instance))
+            if (Synced && !___open && !LaserFields.IsField(__instance) && !GantryCells.IsSlot(__instance))
             {
                 DoorSync.Instance.OnLocalOpen(__instance);
             }

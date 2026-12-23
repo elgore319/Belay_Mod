@@ -91,6 +91,7 @@ namespace Crew.Net
         LevelGrant = 178,
         LeverSnap = 181,
         CraneState = 196,
+        GantryCellTaken = 199,
     }
 
     public static class Channels

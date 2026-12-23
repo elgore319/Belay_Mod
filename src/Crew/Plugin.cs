@@ -103,6 +103,7 @@ namespace Crew
             gameObject.AddComponent<ItemFx>();
             gameObject.AddComponent<Blasts>();
             gameObject.AddComponent<LevelPulses>();
+            gameObject.AddComponent<GantryCells>();
             gameObject.AddComponent<SeatLock>();
             gameObject.AddComponent<ElevatorHold>();
             gameObject.AddComponent<LaserFields>();
