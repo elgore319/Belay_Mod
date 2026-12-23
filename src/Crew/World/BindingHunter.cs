@@ -8,13 +8,6 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// The binding that sets the Hunter on you for the whole run (PerkModule_Hunted). Its Hunter used to exist only
-    /// on the wearer's PC. Now the wearer's PC still runs it exactly like the game does, and streams it to everyone
-    /// else, who see a copy that follows it. A copy only hurts or catches a player who wears that binding too; for
-    /// everyone else it's harmless to touch. The normal Hunter (spawned by levels, run by the host) is left as it was:
-    /// binding Hunters are kept out of its sync, its retargeting and the level's "spawn or teleport the Hunter" event.
-    /// </summary>
     public class BindingHunter : MonoBehaviour
     {
         public static BindingHunter Instance { get; private set; }
@@ -22,10 +15,8 @@ namespace Crew.World
         private const float SendInterval = 0.1f;
         private const float GoneAfter = 2.5f;
 
-        /// <summary>Binding Hunters this PC runs for its own player.</summary>
         private static readonly HashSet<DEN_Hunter> Mine = new HashSet<DEN_Hunter>();
 
-        /// <summary>Copies of teammates' binding Hunters.</summary>
         private static readonly HashSet<DEN_Hunter> Copies = new HashSet<DEN_Hunter>();
 
         private static float lastWornTick = -100f;
@@ -33,12 +24,10 @@ namespace Crew.World
 
         private static bool Live => NetSession.InLobbyRun;
 
-        /// <summary>A Hunter brought by the binding (this PC's own, or a copy of a teammate's).</summary>
         internal static bool Is(GameEntity e) => e is DEN_Hunter h && (Mine.Contains(h) || Copies.Contains(h));
 
         internal static bool IsCopy(GameEntity e) => e is DEN_Hunter h && Copies.Contains(h);
 
-        /// <summary>This PC's player wears the binding right now.</summary>
         internal static bool LocalWears => Time.unscaledTime - lastWornTick < 1f;
 
         private readonly Dictionary<DEN_Hunter, int> netIds = new Dictionary<DEN_Hunter, int>();
@@ -57,7 +46,7 @@ namespace Crew.World
             public float LastHeard;
             public float NextSpawnTry;
             public bool Placed;
-            /// <summary>The wearer's Hunter is frozen by their level: it can't catch anyone.</summary>
+            // The wearer's Hunter is frozen by their level: it can't catch anyone
             public bool Frozen;
         }
 
@@ -98,9 +87,6 @@ namespace Crew.World
             try { CheckCopies(); } catch (System.Exception e) { Plugin.Log.LogWarning("Binding Hunter copies: " + e.Message); }
         }
 
-        // ---------------------------------------------------------------- The wearer's PC
-
-        /// <summary>Called after the binding's own Update: note that this player wears it, and which Hunter is its.</summary>
         internal static void AfterPerkUpdate(PerkModule_Hunted module, Denizen spawned)
         {
             lastWornTick = Time.unscaledTime;
@@ -156,7 +142,6 @@ namespace Crew.World
                     w.Write(r.x); w.Write(r.y); w.Write(r.z); w.Write(r.w);
                     w.Write(h.health);
                 }
-                // Trailing (older versions stop reading before it): which of them are frozen by the level.
                 foreach (DEN_Hunter h in list)
                 {
                     w.Write(Frozen(h));
@@ -164,7 +149,6 @@ namespace Crew.World
             }, reliable: false);
         }
 
-        /// <summary>A teammate hit their copy of this PC's binding Hunter: it takes the hit here.</summary>
         private void HandleHit(SteamId origin, BinaryReader r)
         {
             ulong owner = r.ReadUInt64();
@@ -215,8 +199,6 @@ namespace Crew.World
             }
             return info;
         }
-
-        // ---------------------------------------------------------------- Everyone else
 
         private void HandleStates(SteamId origin, BinaryReader r)
         {
@@ -272,11 +254,7 @@ namespace Crew.World
         private static readonly List<UT_Hunter_Controller> controllers = new List<UT_Hunter_Controller>();
         private static float nextControllerScan;
 
-        /// <summary>
-        /// This PC's level keeps Hunters off the player here (a safety room, or a freeze or door block that
-        /// would hold a Hunter at this spot). A copy isn't one of this PC's Hunters, so the level can't push it
-        /// away: it just mustn't catch anyone there.
-        /// </summary>
+        // This PC's level keeps Hunters off the player here
         internal static bool SafeHere(Vector3 player, Vector3 hunter)
         {
             if (Time.unscaledTime >= nextControllerScan)
@@ -340,7 +318,6 @@ namespace Crew.World
                 return cached;
             }
             DEN_Hunter found = null;
-            // The binding itself names its Hunter.
             if (!string.IsNullOrEmpty(perkId))
             {
                 try
@@ -370,7 +347,7 @@ namespace Crew.World
                 {
                     if (!(o is DEN_Hunter h) || h.gameObject.scene.IsValid())
                     {
-                        continue; // something in the world, not a prefab
+                        continue;
                     }
                     if (EnemySync.KindOf(h) == kindName)
                     {
@@ -442,7 +419,6 @@ namespace Crew.World
                     h.health = Mathf.Min(c.Health, h.maxHealth);
                     if (snap && c.Placed) h.ResetSegments();
                     c.Placed = true;
-                    // Only a player with the binding can be caught by it.
                     if (wears && !c.Frozen && me != null && !me.dead && Vector3.Distance(me.transform.position, pos) < 2f
                         && !SafeHere(me.transform.position, pos))
                     {
@@ -479,14 +455,9 @@ namespace Crew.World
             copies.Clear();
         }
 
-        // ---------------------------------------------------------------- Called from the patches
-
         private static readonly AccessTools.FieldRef<DEN_Hunter, bool> IsPrimary = AccessTools.FieldRefAccess<DEN_Hunter, bool>("isPrimary");
 
-        /// <summary>
-        /// A copy isn't one of this PC's Hunters: the level's Hunter events and screen effect ignore it, and the
-        /// normal Hunter still spawns here as it would without it.
-        /// </summary>
+        // Keep copies out of the game's Hunter list so the normal Hunter still spawns
         internal static void AfterStart(DEN_Hunter h)
         {
             if (!Copies.Contains(h))
@@ -501,7 +472,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>This PC's player hit a copy: send the hit to the wearer's PC, where the real one is.</summary>
         internal static void OnCopyHit(DEN_Hunter h, Damageable.DamageInfo info)
         {
             if (Instance == null || !Live || EnemySync.Applying || info == null)
@@ -521,8 +491,6 @@ namespace Crew.World
                 {
                     continue;
                 }
-                // The hit's type and every tag (multipliers, fire and buffs read later tags), in the one string the
-                // packet has always carried.
                 var parts = new List<string> { info.type ?? "" };
                 if (info.tags != null) parts.AddRange(info.tags);
                 string tag = string.Join(TagSeparator, parts);
@@ -539,7 +507,6 @@ namespace Crew.World
 
         private static readonly List<DEN_Hunter> hiddenFromLevel = new List<DEN_Hunter>();
 
-        /// <summary>The level's "spawn the Hunter, or move the one there is" only looks at normal Hunters.</summary>
         internal static void HideFromLevel()
         {
             hiddenFromLevel.Clear();
@@ -589,7 +556,6 @@ namespace Crew.World
             catch (System.Exception e) { Plugin.Log.LogWarning("Binding Hunter start: " + e.Message); }
         }
 
-        // A copy follows the wearer's Hunter and doesn't chase anyone itself.
         [HarmonyPatch(typeof(DEN_Hunter), "Movement")]
         [HarmonyPrefix]
         private static bool CopyMovement(DEN_Hunter __instance) => !BindingHunter.IsCopy(__instance);
@@ -598,7 +564,6 @@ namespace Crew.World
         [HarmonyPrefix]
         private static bool CopyTrack(DEN_Hunter __instance) => !BindingHunter.IsCopy(__instance);
 
-        /// <summary>Touching a copy only hurts a player who wears the binding.</summary>
         [HarmonyPatch(typeof(DEN_Hunter), "TargetCollisionCheck")]
         [HarmonyPrefix]
         private static bool CopyContact(DEN_Hunter __instance) => !BindingHunter.IsCopy(__instance) || BindingHunter.LocalWears;

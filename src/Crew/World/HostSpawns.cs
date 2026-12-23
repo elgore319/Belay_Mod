@@ -9,32 +9,18 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Proximity spawns used to roll separately on each PC. In a lobby the host decides and others copy: trigger
-    /// spawners (UT_TriggerSpawner) fire on the host when any living player is close and run with the same seed
-    /// everywhere; wave zones (ENV_DenizenWaveZone) run only on the host and send each spawn; tick egg sacs
-    /// (ENV_TickEggSack) burst everywhere at once. PCs without that map part yet apply it when it loads. If a
-    /// teammate reaches one the host hasn't built, the host hands it to them.
-    /// </summary>
     public class HostSpawns : MonoBehaviour
     {
         public static HostSpawns Instance { get; private set; }
 
         internal static bool Applying;
-        /// <summary>While set, the next SpawnSettings.RandomCheck gives this answer (still drawing its one random number).</summary>
         internal static bool? ForcedCheck;
 
         private readonly Dictionary<string, bool> spawnerFired = new Dictionary<string, bool>();
         private readonly Dictionary<string, List<(string kind, Vector3 shared)>> waveSpawns = new Dictionary<string, List<(string, Vector3)>>();
         private readonly HashSet<string> sacsBurst = new HashSet<string>();
-        /// <summary>Host: spawners that have gone off (or were handed to a teammate) this run.</summary>
         private readonly HashSet<string> hostFired = new HashSet<string>();
-        /// <summary>Client: spawners we asked the host about.</summary>
         private readonly HashSet<string> requested = new HashSet<string>();
-        /// <summary>
-        /// Host: wave zones and egg sacs handed to a teammate. Client: the ones handed to us, which we run for
-        /// everyone.
-        /// </summary>
         private readonly HashSet<string> delegatedAreas = new HashSet<string>();
         private readonly HashSet<string> areaRequested = new HashSet<string>();
         private SteamId areasHost;
@@ -92,9 +78,6 @@ namespace Crew.World
             }
             if (areasHost.Value != 0 && areasHost != net.HostId)
             {
-                // Handed-off wave zones and egg sacs meant "given away" on the old host and "given to me" on the
-                // clients. With a new host that flips: start over, so the new host runs them all (no zone run
-                // by nobody, none run twice), and anyone can ask again.
                 delegatedAreas.Clear();
                 areaRequested.Clear();
             }
@@ -102,7 +85,6 @@ namespace Crew.World
             if (Time.unscaledTime >= nextPendingCheck && (spawnerFired.Count > 0 || waveSpawns.Count > 0 || sacsBurst.Count > 0))
             {
                 nextPendingCheck = Time.unscaledTime + 1f;
-                // Waiting spawns only land once their level loads here: no full scan until one does.
                 if (LevelStamp.Due(ref pendingStamp, ref lastFullPending, 5f))
                 {
                     ApplyPending();
@@ -110,9 +92,6 @@ namespace Crew.World
             }
         }
 
-        // ------------------------------------------------------------ Shared helpers
-
-        /// <summary>Distance from a spot to the nearest living player (this PC's or a teammate's).</summary>
         internal static float NearestPlayer(Vector3 pos)
         {
             float best = float.MaxValue;
@@ -134,7 +113,6 @@ namespace Crew.World
             return best;
         }
 
-        /// <summary>Living players' positions (this PC's first).</summary>
         internal static IEnumerable<Vector3> LivingPlayers()
         {
             ENT_Player me = ENT_Player.playerObject;
@@ -158,7 +136,7 @@ namespace Crew.World
 
         private static T FindById<T>(string id) where T : Component => IdLookup.Find<T>(id, FindObjectsInactive.Include);
 
-        /// <summary>One pass over every object of a type, by id (instead of a full scan for each id we wait on).</summary>
+        // One pass over every object of a type, by id
         private static Dictionary<string, T> AllById<T>() where T : Component
         {
             var map = new Dictionary<string, T>();
@@ -172,7 +150,6 @@ namespace Crew.World
             return map;
         }
 
-        /// <summary>ButtonSync.ObjectId, worked out once per object (it builds a path string every call).</summary>
         internal static string IdOf(Component c)
         {
             if (!idCache.TryGetValue(c, out string id))
@@ -227,9 +204,7 @@ namespace Crew.World
             }
         }
 
-        // ------------------------------------------------------------ Trigger spawners
-
-        /// <summary>Replaces UT_TriggerSpawner.FixedUpdate in a lobby. Returns false to skip the game's own.</summary>
+        // Replaces UT_TriggerSpawner.FixedUpdate in a lobby
         internal bool SpawnerTick(UT_TriggerSpawner s)
         {
             if (SpawnerStart(s) > Time.time || CL_GameManager.gMan == null || CL_GameManager.gMan.localPlayer == null)
@@ -238,8 +213,6 @@ namespace Crew.World
             }
             if (!IsHost)
             {
-                // The host says when. If our player is right there, make sure the host knows (it may not
-                // have built this part of the map yet).
                 ENT_Player me = ENT_Player.playerObject;
                 if (me != null && !me.dead && Vector3.Distance(me.transform.position, s.transform.position) <= s.playerVicinity)
                 {
@@ -258,8 +231,7 @@ namespace Crew.World
             string id = ButtonSync.ObjectId(s);
             if (spawnerFired.TryGetValue(id, out bool firedBefore))
             {
-                // Already rolled before this PC took over as host (the old host left): run that roll, don't
-                // roll it a second time.
+                // Already rolled before this PC took over as host: run that roll, don't roll it a second time
                 spawnerFired.Remove(id);
                 hostFired.Add(id);
                 RunSpawner(s, firedBefore);
@@ -267,13 +239,12 @@ namespace Crew.World
             }
             if (!hostFired.Add(id))
             {
-                return false; // a teammate already ran this one
+                return false;
             }
             FireAndShare(s, id);
             return false;
         }
 
-        /// <summary>Rolls this spawner's own chance with the shared seed, tells everyone, and runs it here.</summary>
         private static void FireAndShare(UT_TriggerSpawner s, string id)
         {
             Random.State state = Random.state;
@@ -292,7 +263,6 @@ namespace Crew.World
             RunSpawner(s, pass);
         }
 
-        /// <summary>Host: a teammate is at a spawner. If we haven't built it, they run it.</summary>
         private void HandleRequest(SteamId origin, BinaryReader r)
         {
             string id = r.ReadString();
@@ -303,7 +273,7 @@ namespace Crew.World
             UT_TriggerSpawner mine = FindById<UT_TriggerSpawner>(id);
             if (mine != null && mine.gameObject.activeInHierarchy)
             {
-                return; // we have it: it goes off here as soon as they're close enough
+                return;
             }
             hostFired.Add(id);
             ulong to = origin.Value;
@@ -337,7 +307,7 @@ namespace Crew.World
             ForcedCheck = pass;
             try
             {
-                SpawnerRng(s) = Patches.Pcg.From(SeedFor(id) ^ 0x5bd1e995); // the spawn table rolls from the spawner's own rng
+                SpawnerRng(s) = Patches.Pcg.From(SeedFor(id) ^ 0x5bd1e995);
                 s.Spawn();
             }
             catch (System.Exception e)
@@ -362,20 +332,17 @@ namespace Crew.World
             }
             if (IsHost)
             {
-                hostFired.Add(id); // a teammate ran one we handed them
+                hostFired.Add(id);
             }
             UT_TriggerSpawner s = FindById<UT_TriggerSpawner>(id);
             if (s == null || !s.gameObject.activeInHierarchy)
             {
-                if (s == null) spawnerFired[id] = pass; // not built here yet
+                if (s == null) spawnerFired[id] = pass;
                 return;
             }
             RunSpawner(s, pass);
         }
 
-        // ------------------------------------------------------------ Wave zones
-
-        /// <summary>Host: spawns the wave as usual, then sends what came out.</summary>
         internal void AfterHostWave(ENV_DenizenWaveZone zone, List<Denizen> before)
         {
             List<Denizen> now = ZoneDenizens(zone);
@@ -429,7 +396,6 @@ namespace Crew.World
             SpawnInZone(zone, kind, WorldSpace.ToLocal(shared));
         }
 
-        /// <summary>The same thing the zone's own spawn does, for one enemy of this kind at this spot.</summary>
         private static void SpawnInZone(ENV_DenizenWaveZone zone, string kind, Vector3 position)
         {
             Denizen prefab = null;
@@ -466,8 +432,6 @@ namespace Crew.World
             }
         }
 
-        // ------------------------------------------------------------ Tick egg sacs
-
         internal void OnHostBurst(ENV_TickEggSack sac)
         {
             string id = IdOf(sac);
@@ -490,9 +454,6 @@ namespace Crew.World
             Burst(sac);
         }
 
-        // ------------------------------------------------------------ Areas the host doesn't have
-
-        /// <summary>Whether this PC runs this wave zone or egg sac (the host, unless it handed it on).</summary>
         internal bool RunsArea(string id)
         {
             return IsHost ? !delegatedAreas.Contains(id) : delegatedAreas.Contains(id);
@@ -500,10 +461,6 @@ namespace Crew.World
 
         internal static bool RunsHere(Component c) => Instance != null && Instance.RunsArea(IdOf(c));
 
-        /// <summary>
-        /// Client: our player reached a wave zone or egg sac the host may not have built; ask once to be handed
-        /// it.
-        /// </summary>
         internal void NoteNear(Component c, byte kind)
         {
             if (IsHost)
@@ -529,11 +486,11 @@ namespace Crew.World
             Component here = kind == AreaWave ? FindById<ENV_DenizenWaveZone>(id) : (Component)FindById<ENV_TickEggSack>(id);
             if (here != null && here.gameObject.activeInHierarchy)
             {
-                return; // we have it running: it goes off here
+                return;
             }
             if (kind == AreaSac && here != null && SacSpawned((ENV_TickEggSack)here))
             {
-                return; // already burst
+                return;
             }
             delegatedAreas.Add(id);
             ulong to = origin.Value;
@@ -589,7 +546,7 @@ namespace Crew.World
             }
             rng.NextF(); // keep the random sequence the same as the game's own check
             __result = HostSpawns.ForcedCheck.Value;
-            HostSpawns.ForcedCheck = null; // only the spawner's own check: its spawn table rolls as usual
+            HostSpawns.ForcedCheck = null;
             if (__result && runOnSpawn)
             {
                 __instance.OnSpawn();
@@ -616,7 +573,6 @@ namespace Crew.World
             }
         }
 
-        // Wave zones run on the host only, counting every living player.
         [HarmonyPatch(typeof(ENV_DenizenWaveZone), "Update")]
         [HarmonyPrefix]
         private static bool WaveUpdate(ENV_DenizenWaveZone __instance)
@@ -695,7 +651,6 @@ namespace Crew.World
             }
         }
 
-        // Tick egg sacs: burst on the host when anyone is close, on every PC at once.
         [HarmonyPatch(typeof(ENV_TickEggSack), "Update")]
         [HarmonyPrefix]
         private static bool SacUpdate(ENV_TickEggSack __instance, bool ___hasSpawned, out bool __state)

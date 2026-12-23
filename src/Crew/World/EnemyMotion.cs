@@ -9,11 +9,6 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// The host runs enemies: it streams nearby moving enemies about 10 times a second and other PCs hold their
-    /// copy there (each copy still attacks on its own PC). On the host, enemies pick the nearest visible player,
-    /// not just the host.
-    /// </summary>
     public class EnemyMotion : MonoBehaviour
     {
         public static EnemyMotion Instance { get; private set; }
@@ -25,13 +20,11 @@ namespace Crew.World
         private const int PerPacket = 10;
         private const float FollowTimeout = 1.5f;
 
-        // Host
         private readonly Dictionary<AIGameEntity, int> netIds = new Dictionary<AIGameEntity, int>();
         private readonly Dictionary<AIGameEntity, (Vector3 pos, Quaternion rot, float time)> lastSent = new Dictionary<AIGameEntity, (Vector3, Quaternion, float)>();
         private int nextNetId = 1;
         private float nextSend;
 
-        // Clients
         private class Follow
         {
             public AIGameEntity Enemy;
@@ -41,9 +34,7 @@ namespace Crew.World
             public Quaternion TargetRot;
             public float LastHeard;
             public float NextFind;
-            /// <summary>Where this PC last put its copy. Smoothing starts here, not from wherever the game's own
-            /// AI moved the copy this frame, so a copy that chases this PC's player can't creep off the host's
-            /// spot (and shove climbers with a body nobody sees).</summary>
+            // Where this PC last put its copy
             public bool HasShown;
             public Vector3 ShownShared;
             public Quaternion ShownRot;
@@ -52,11 +43,8 @@ namespace Crew.World
 
         private readonly Dictionary<long, Follow> follows = new Dictionary<long, Follow>();
 
-        /// <summary>Every enemy this PC holds where another PC says it is, for cheap per-physics-step checks.</summary>
         private static readonly HashSet<AIGameEntity> followed = new HashSet<AIGameEntity>();
 
-        // Owners: a few creatures are tied to "the player" (vent hand, phage, tracker), so the host hands each to
-        // the nearest living player's PC, which runs and streams it. The host runs the rest.
         private const float OwnerEvery = 0.5f;
         private const float OwnerSwitchMargin = 5f;
         private const float OwnerMinHold = 3f;
@@ -66,7 +54,6 @@ namespace Crew.World
 
         internal static bool Owned(AIGameEntity e) => e is DEN_VentThing || e is DEN_Phage || e is DEN_Tracker;
 
-        /// <summary>True when this PC runs (and streams) this enemy.</summary>
         internal bool RunsHere(AIGameEntity e)
         {
             if (owners.TryGetValue(e, out ulong owner) && owner != 0)
@@ -119,8 +106,6 @@ namespace Crew.World
             }
         }
 
-        // ---------------------------------------------------------------- Host
-
         private static List<Vector3> PlayerSpots()
         {
             var spots = new List<Vector3>();
@@ -162,7 +147,7 @@ namespace Crew.World
                 if (lastSent.TryGetValue(e, out var last) && Time.unscaledTime - last.time < FullRefresh
                     && (last.pos - pos).sqrMagnitude < 0.0004f && Quaternion.Angle(last.rot, rot) < 1f)
                 {
-                    continue; // hasn't moved: nothing to say (barnacles, turrets, sleepers)
+                    continue;
                 }
                 batch.Add((e, nearest));
             }
@@ -172,7 +157,7 @@ namespace Crew.World
             }
             batch.Sort((a, b) => a.d.CompareTo(b.d));
             int total = Mathf.Min(batch.Count, MaxPerPacket);
-            // Small packets: unreliable Steam packets must stay under about 1200 bytes.
+            // Small packets: unreliable Steam packets must stay under about 1200 bytes
             for (int start = 0; start < total; start += PerPacket)
             {
                 SendChunk(batch, start, Mathf.Min(PerPacket, total - start));
@@ -204,9 +189,6 @@ namespace Crew.World
             }, reliable: false);
         }
 
-        /// <summary>
-        /// Host only: after an enemy picks a target, swap to a visible teammate if one is closer than the host.
-        /// </summary>
         internal static void ConsiderTeammates(AITargetComponent component, Vector3 pos, float radius, AISightComponent sight, Transform self)
         {
             if (!Live || !NetSession.Instance.IsHost || component == null)
@@ -218,7 +200,7 @@ namespace Crew.World
             bool currentIsHost = current != null && player != null && (current == player.transform || current.IsChildOf(player.transform));
             if (current != null && !currentIsHost)
             {
-                return; // chasing something else entirely (an item, another creature): leave it
+                return;
             }
             float best = current != null ? Vector3.Distance(pos, current.position) : radius;
             RemoteBody pick = null;
@@ -254,10 +236,6 @@ namespace Crew.World
             }
         }
 
-        // ---------------------------------------------------------------- Clients
-
-        // ---------------------------------------------------------------- Owners
-
         private void AssignOwners()
         {
             foreach (AIGameEntity e in EnemySync.Instance.Known())
@@ -288,8 +266,6 @@ namespace Crew.World
                 }
                 if (bestDist == float.MaxValue && current != NetSession.LocalId.Value)
                 {
-                    // Whoever ran it left or died and nobody else is around: the host takes it back, so it
-                    // doesn't freeze on every PC waiting for a player who's gone.
                     best = NetSession.LocalId.Value;
                 }
                 else if (best == current || bestDist == float.MaxValue)
@@ -304,7 +280,7 @@ namespace Crew.World
                 bool held = ownerSince.TryGetValue(e, out float since) && Time.unscaledTime - since < OwnerMinHold;
                 if (currentDist != float.MaxValue && (held || bestDist > currentDist - OwnerSwitchMargin))
                 {
-                    continue; // the current one is about as close, or only just took over
+                    continue;
                 }
                 SetOwner(e, best);
                 ulong pick = best;
@@ -328,7 +304,6 @@ namespace Crew.World
             Plugin.Log.LogInfo($"{EnemySync.KindOf(e)} is now run by {(owner == NetSession.LocalId.Value ? "this PC" : NetSession.NameOf(new SteamId { Value = owner }))}");
             if (owner == NetSession.LocalId.Value)
             {
-                // It's ours now: stop copying it and let our own copy act.
                 foreach (Follow f in follows.Values)
                 {
                     if (f.Enemy == e) Release(f);
@@ -353,15 +328,12 @@ namespace Crew.World
             }
         }
 
-        // ---------------------------------------------------------------- Copying
-
         private void HandleStates(SteamId origin, BinaryReader r)
         {
             if (origin == NetSession.LocalId || !Live)
             {
                 return;
             }
-            // The host sends everything it runs; a teammate only sends the creatures it was handed.
             bool fromHost = origin == NetSession.Instance.HostId;
             int count = r.ReadByte();
             for (int i = 0; i < count; i++)
@@ -379,7 +351,7 @@ namespace Crew.World
                 }
                 if (f.Enemy != null && (RunsHere(f.Enemy) || (!fromHost && (!owners.TryGetValue(f.Enemy, out ulong ow) || ow != origin.Value))))
                 {
-                    continue; // we run it ourselves, or this sender doesn't
+                    continue;
                 }
                 if (f.Enemy == null)
                 {
@@ -387,9 +359,7 @@ namespace Crew.World
                     {
                         continue;
                     }
-                    // A miss scans every enemy in the scene. In the Nest the host streams many enemies this PC
-                    // never built, so back off on repeated misses and spread the retries over frames instead of
-                    // rescanning for all of them in the same frame every 2 seconds.
+                    // A miss scans every enemy in the scene
                     f.NextFind = Time.unscaledTime + Mathf.Min(2f * (1 << Mathf.Min(f.Misses, 3)), 10f) + Random.value;
                     AIGameEntity found = EnemySync.Instance.Find(kind, spawn, now);
                     if (found == null || found.dead || IsFollowed(found) || CreatureSync.Handles(found))
@@ -409,13 +379,8 @@ namespace Crew.World
             }
         }
 
-        /// <summary>True when this PC holds its copy of this enemy where another PC says it is.</summary>
         internal bool IsFollowed(AIGameEntity e) => e != null && followed.Contains(e);
 
-        /// <summary>
-        /// True when this PC's copy of this enemy is being held where another PC says it is, so its own flying
-        /// code should stay out of the way (see <see cref="FollowedFlierPatches"/>).
-        /// </summary>
         internal static bool Held(Component c) => followed.Count > 0 && c is AIGameEntity e && followed.Contains(e);
 
         private void LateUpdate()

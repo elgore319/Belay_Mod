@@ -3,13 +3,6 @@ using UnityEngine;
 
 namespace Crew.Revive
 {
-    /// <summary>
-    /// Sounds for revives, synthesized in code (nothing bundled, nothing taken from the game's files):
-    /// wet, fleshy squelches while a body is regrown (totem and biochamber revives alike), and the
-    /// biochamber's machinery: a throbbing hum with pump thumps and bubbling, a steam hiss as the seal
-    /// breaks, the grind of the glass sliding round and a heavy clunk as it stops.
-    /// Played through the game's own AudioManager, so its volume settings apply.
-    /// </summary>
     internal static class ReviveSounds
     {
         private const int Rate = 22050;
@@ -36,7 +29,6 @@ namespace Crew.Revive
             return squelches[i % squelches.Length];
         }
 
-        /// <summary>Plays a clip from where this transform is (it follows it), or flat when spatial is 0.</summary>
         internal static void Play(AudioClip clip, Transform at, float volume, float pitch = 1f, float spatial = 1f)
         {
             if (clip == null || at == null)
@@ -53,7 +45,6 @@ namespace Crew.Revive
             }
         }
 
-        /// <summary>Wet squelches and crackles for as long as a body is being regrown.</summary>
         internal static void PlayFlesh(Transform at, float seconds, float spatial = 1f)
         {
             if (at == null)
@@ -76,14 +67,11 @@ namespace Crew.Revive
             while (at != null && Time.time - start < seconds)
             {
                 float t = (Time.time - start) / seconds;
-                // Busiest in the middle, as muscle and skin knit together.
                 float busy = Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI);
                 Play(Squelch(i++), at, 0.35f + 0.45f * busy, Random.Range(0.8f, 1.2f), spatial);
                 yield return new WaitForSeconds(Mathf.Lerp(0.4f, 0.12f, busy) * Random.Range(0.7f, 1.3f));
             }
         }
-
-        // ---------------------------------------------------------------- Synthesis
 
         private delegate float Wave(float t, float length, System.Random rng, ref float state);
 
@@ -104,7 +92,7 @@ namespace Crew.Revive
             {
                 data[i] *= gain;
             }
-            // Filled through the reader callback (SetData's span overloads don't resolve against this game's mscorlib).
+            // Filled through the reader callback
             int read = 0;
             AudioClip clip = AudioClip.Create(name, n, 1, Rate, false, buffer =>
             {
@@ -125,7 +113,6 @@ namespace Crew.Revive
             return Mathf.Clamp01(t / inTime) * Mathf.Clamp01((length - t) / outTime);
         }
 
-        // Filter and oscillator state, reset at the start of each clip (clips are made one at a time).
         private static float lp1, lp2, phase;
         private static float bubbleAt = -1f, bubbleFreq;
 
@@ -138,10 +125,8 @@ namespace Crew.Revive
                 + 0.12f * Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 144f * t)) * 0.5f;
             lp1 += 0.05f * (Noise(rng) - lp1);
             s += 0.4f * lp1;
-            // Pump thumps every 0.8 s.
             float p = t % 0.8f;
             s += 0.9f * Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(75f, 38f, p / 0.18f) * p) * Mathf.Exp(-p * 22f);
-            // Bubbling: short rising blips at random.
             if (bubbleAt < 0f || t - bubbleAt > 0.04f)
             {
                 if (rng.NextDouble() < 14.0 / Rate)
@@ -162,13 +147,11 @@ namespace Crew.Revive
         {
             if (t == 0f) { lp1 = 0f; lp2 = 0f; phase = 0f; }
             float x = t / length;
-            // Wet body: low-passed noise whose brightness wobbles, under a sinking "glorp".
             float cutoff = 0.04f + 0.1f * Mathf.Abs(Mathf.Sin(2f * Mathf.PI * (5f + state) * t));
             lp1 += cutoff * (Noise(rng) - lp1);
             lp2 += 0.3f * (lp1 - lp2);
             phase += 2f * Mathf.PI * Mathf.Lerp(190f, 70f, x) / Rate;
             float glorp = Mathf.Sin(phase + 2.5f * lp2) * Mathf.Clamp01(1f - x * 1.3f);
-            // Sticky clicks.
             float click = rng.NextDouble() < 0.0015 ? Noise(rng) * 2f : 0f;
             float env = Mathf.Clamp01(t / 0.015f) * Mathf.Pow(1f - x, 1.6f);
             return (1.4f * lp2 + 0.6f * glorp + click) * env;
@@ -188,7 +171,7 @@ namespace Crew.Revive
             if (t == 0f) { lp1 = 0f; phase = 0f; }
             lp1 += 0.06f * (Noise(rng) - lp1);
             phase += 2f * Mathf.PI * (110f + 15f * Mathf.Sin(t * 9f)) / Rate;
-            float grind = (phase / Mathf.PI % 2f) - 1f; // saw
+            float grind = (phase / Mathf.PI % 2f) - 1f;
             return (1.2f * lp1 + 0.25f * grind * (0.5f + 0.5f * lp1)) * Fade(t, length, 0.12f, 0.25f);
         }
 

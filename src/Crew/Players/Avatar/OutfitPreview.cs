@@ -4,10 +4,6 @@ using UnityEngine;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// Live model of your climber for the customization page, standing far below the world and filmed into a
-    /// texture. Dragging in its rect turns it. Nothing renders while hidden.
-    /// </summary>
     public class OutfitPreview : MonoBehaviour
     {
         private const int Layer = 31;
@@ -31,7 +27,6 @@ namespace Crew.Players.Avatar
 
         private void Start()
         {
-            // The menu page owns the hook; looked up by name so either side can ship first.
             hook = typeof(UI.CrewMenu).GetField("OutfitPreviewDrawer", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
             drawer = Draw;
             Camera.onPreCull += BeforeRender;
@@ -44,7 +39,7 @@ namespace Crew.Players.Avatar
             Camera.onPostRender -= AfterRender;
         }
 
-        // The game's fog and dim ambient light would swallow the model; light it plainly for our camera only.
+        // The game's fog and dim ambient light would swallow the model; light it plainly for our camera only
         private void BeforeRender(Camera c)
         {
             if (c != cam || cam == null)
@@ -57,9 +52,7 @@ namespace Crew.Players.Avatar
             RenderSettings.fog = false;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.42f, 0.42f, 0.46f);
-            // The game's own shaders (creatures, the Soach) don't use Unity's fog: they read the game's fog and
-            // its "corruption below this height" globals, and the preview stands 4 km under the world, so those
-            // models came out as a flat dark-blue shape. Clear them for this camera only.
+            // The game's shaders read its own fog globals; clear them for the preview
             savedGameFog = Shader.GetGlobalVector(FogId);
             savedGameFogMult = Shader.GetGlobalFloat(FogMultId);
             savedNoFog = Shader.GetGlobalFloat(NoFogId);
@@ -68,8 +61,7 @@ namespace Crew.Players.Avatar
             Shader.SetGlobalFloat(FogMultId, 0f);
             Shader.SetGlobalFloat(NoFogId, 1f);
             Shader.SetGlobalFloat(CorruptHeightId, -100000f);
-            // They're also lit only by the game's own light list, and there are no lights 4 km under the world:
-            // draw them the way the game's fullbright mode does.
+            // No game lights down here: use the game's fullbright mode
             savedWorldBright = Shader.GetGlobalFloat(WorldBrightId);
             savedEntityBright = Shader.GetGlobalFloat(EntityBrightId);
             savedFullBright = Shader.GetGlobalFloat(FullBrightId);
@@ -116,7 +108,7 @@ namespace Crew.Players.Avatar
             }
             if (Time.unscaledTime >= nextWarm)
             {
-                // Look up the game models early, so choosing a zombie or roach look shows it at once.
+                // Look up the game models early, so choosing a zombie or roach look shows it at once
                 nextWarm = Time.unscaledTime + 1f;
                 try
                 {
@@ -173,10 +165,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>
-        /// Called for every IMGUI event with the model's rect: drags turn the model (events aren't consumed) and
-        /// repaint draws it.
-        /// </summary>
         private void Draw(Rect rect)
         {
             lastDrawn = Time.unscaledTime;
@@ -228,7 +216,7 @@ namespace Crew.Players.Avatar
             }
             var camObject = new GameObject("Camera");
             camObject.transform.SetParent(stage.transform, false);
-            // Framed for the climber at the game's player scale.
+            // Framed for the climber at the game's player scale
             float size = PlayerSize.Scale;
             camObject.transform.position = Spot + new Vector3(0f, 1.0f, 3.3f) * size;
             camObject.transform.LookAt(Spot + Vector3.up * (0.82f * size));
@@ -260,7 +248,7 @@ namespace Crew.Players.Avatar
 
         private void LateUpdate()
         {
-            // Parts made later (held items, swapped hands) must land on the preview layer too.
+            // Parts made later must land on the preview layer too
             if (stage != null && stage.activeSelf)
             {
                 SetLayer(stage.transform);

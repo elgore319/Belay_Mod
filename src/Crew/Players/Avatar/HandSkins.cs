@@ -8,11 +8,6 @@ using UnityEngine;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// Shows each teammate's equipped hand cosmetic on their avatar. Everyone has the same cosmetics, so only the
-    /// choice is shared (lobby member data) and drawn with the game's own sprite and material. Bots and unknowns
-    /// wear the local player's skins.
-    /// </summary>
     public static class HandSkins
     {
         private const string KeyPrefix = "crew_hand";
@@ -36,7 +31,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>Shares the local player's hand skins with the lobby when they change. Cheap; call often.</summary>
         public static void PublishTick()
         {
             if (Time.unscaledTime < nextPublish)
@@ -61,7 +55,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>"id|palette|hue|saturation|value" for the cosmetic the local player wears on a hand.</summary>
         public static string LocalSkin(int hand)
         {
             try
@@ -82,10 +75,8 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>The skin a teammate wears on a hand, or the local player's when they haven't shared one.</summary>
         public static string SkinOf(SteamId id, int hand)
         {
-            // Looked up every frame per hand, so keep answers for a second.
             var key = new KeyValuePair<ulong, int>(id.Value, hand);
             if (cache.TryGetValue(key, out KeyValuePair<float, string> hit) && Time.unscaledTime < hit.Key)
             {
@@ -129,7 +120,7 @@ namespace Crew.Players.Avatar
                     }
                     if (found.Count == 0)
                     {
-                        return null; // not loaded yet; try again later
+                        return null;
                     }
                     cosmetics = found;
                 }
@@ -142,15 +133,12 @@ namespace Crew.Players.Avatar
         }
     }
 
-    /// <summary>
-    /// Builds (and caches) a 3D glove material from a hand skin's sprite, palette and color tweak.
-    /// </summary>
     public static class HandSkinMaterials
     {
         private static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
         private static readonly Dictionary<string, float> failedUntil = new Dictionary<string, float>();
 
-        /// <summary>The glove material for a skin on a hand, or null when it can't be built (yet).</summary>
+        // The glove material for a skin on a hand, or null when it can't be built
         public static Material For(string skin, int hand, Shader shader)
         {
             if (!HandSkins.Enabled || string.IsNullOrEmpty(skin) || shader == null)
@@ -205,7 +193,7 @@ namespace Crew.Players.Avatar
                 {
                     palette = data.palettes[Mathf.Clamp(paletteIndex, 0, data.palettes.Count - 1)].texture;
                 }
-                // Only skins with the game's color sliders carry a hue/saturation/value tweak.
+                // Only skins with the game's color sliders carry a hue/saturation/value tweak
                 if (cosmetic.cosmeticInfo.flags != null && cosmetic.cosmeticInfo.flags.Contains("setting-hsv"))
                 {
                     var tweak = new Vector3(Part(parts, 2, data.hsv.x), Part(parts, 3, data.hsv.y), Part(parts, 4, data.hsv.z));
@@ -215,12 +203,11 @@ namespace Crew.Players.Avatar
                     }
                 }
             }
-            // Without a palette of its own a skin is drawn with its sprite's own colors (the game sets
-            // _PaletteBaseBlend to 0), so never borrow the palette of whatever the local hand wears.
+            // No palette means sprite colors; never borrow the local hand's palette
             Color32[] palettePixels = palette != null ? TextureReader.Read(palette, new Rect(0, 0, palette.width, 1), false) : null;
             SkinBaker.Effect effect = EffectOf(cosmetic);
 
-            // The game's "normal" pose is the back of the hand; "open" shows the palm.
+            // The game's "normal" pose is the back of the hand; "open" shows the palm
             SkinBaker.Result? back = Picture(localHand, cosmetic, hand, "normal", palettePixels, hsv, effect);
             if (!back.HasValue)
             {
@@ -228,8 +215,7 @@ namespace Crew.Players.Avatar
             }
             SkinBaker.Result palm = Picture(localHand, cosmetic, hand, "open", palettePixels, hsv, effect) ?? back.Value;
 
-            // Our glove UVs put the thumb on the right of the back picture. The skin art for each hand
-            // shows that hand from behind once the game's own flip is applied, drawn as a left hand.
+            // Our glove UVs put the thumb on the right of the back picture
             bool flip = localHand.handSprite != null && localHand.handSprite.flipX;
             bool mirror = flip != (hand == 1);
             const int cellWidth = 64, cellHeight = 96;
@@ -256,10 +242,6 @@ namespace Crew.Players.Avatar
             return material;
         }
 
-        /// <summary>
-        /// Skins like Inverted, Experienced or Celestial recolor the default hand with a shader; imitate the
-        /// common ones.
-        /// </summary>
         private static SkinBaker.Effect EffectOf(Cosmetic_HandItem cosmetic)
         {
             Cosmetic_HandItem.Cosmetic_HandItem_Data data = cosmetic?.cosmeticData;
@@ -330,7 +312,6 @@ namespace Crew.Players.Avatar
                     {
                         sprite = swap.replacementSprites[0];
                     }
-                    // Some skins (Bloodied) keep the default art and multiply a picture over it.
                     Sprite overlay = OverlayOf(swap.secondaryTextures);
                     if (overlay != null)
                     {
@@ -344,8 +325,6 @@ namespace Crew.Players.Avatar
                     break;
                 }
             }
-            // Read the sprite's whole frame (not just its trimmed pixels), so overlays drawn for the
-            // full frame line up.
             Rect rect = sprite.rect;
             if (rect.xMin < 0 || rect.yMin < 0 || rect.xMax > sprite.texture.width || rect.yMax > sprite.texture.height
                 || !sprite.textureRect.Overlaps(rect))
@@ -366,7 +345,6 @@ namespace Crew.Players.Avatar
         }
     }
 
-    /// <summary>Reads pixels from any texture, readable or not, without changing the stored values.</summary>
     internal static class TextureReader
     {
         public static Color32[] Read(Texture texture, Rect rect, bool expectIndexed)
@@ -382,8 +360,6 @@ namespace Crew.Players.Avatar
                 Color32[] all = t2.GetPixels32();
                 return Crop(all, t2.width, x, y, w, h);
             }
-            // Not readable: copy through the GPU. Try a raw copy first, then an sRGB round trip, and keep
-            // whichever preserves palette indexes when we expect them.
             Color32[] linear = Blit(texture, x, y, w, h, RenderTextureReadWrite.Linear);
             if (!expectIndexed || IndexLike(linear))
             {

@@ -7,35 +7,46 @@ using UnityEngine;
 
 namespace Crew.Rope
 {
-    /// <summary>
-    /// The co-op rope. Players are roped in join order (1-2, 2-3, ...) with simulated <see cref="TeamRope"/>s.
-    /// Each client moves only its own player: past the rope's length you're pulled back, and if the teammate is
-    /// gripping a wall your fall is caught and you swing.
-    /// </summary>
     public class Tether : MonoBehaviour
     {
-        // ENT_Player moves by vel * fixedDeltaTime * 175, and AddForce(v) adds v / 10 to vel.
         private const float VelToMetersPerSecond = 175f;
         private const float ForceToVel = 0.1f;
 
-        /// <summary>Spring pull (m/s^2 per meter of overstretch) when the partner is not anchored.</summary>
         private const float SlackStiffness = 6f;
-        /// <summary>Overstretch beyond which an unanchored pull becomes a hard stop too.</summary>
         private const float HardLimitExtra = 4f;
 
         public static Tether Instance { get; private set; }
 
         public bool Enabled => NetSession.Instance.InLobby && NetSession.Instance.GetLobbyData(NetSession.KeyTether) == "1";
 
-        /// <summary>Host rule: players gripping a wall can haul up teammates roped below them.</summary>
         public bool PullAllowed => Enabled && NetSession.Instance.GetLobbyData(NetSession.KeyRopePull) != "0";
 
-        /// <summary>Speed a pulled teammate rises at (m/s).</summary>
         private const float PullSpeed = 4f;
         private const float PullAccel = 25f;
 
-        /// <summary>For the HUD: who you're hauling, or who's hauling you.</summary>
         public string PullStatus { get; private set; } = "";
+
+        private int statusKind;
+        private string statusName;
+        private bool statusFlag;
+        private KeyCode statusKey;
+        private string statusText = "";
+
+        private void SetStatus(int kind, string name, bool flag)
+        {
+            KeyCode key = Plugin.RopePullKey.Value;
+            if (kind != statusKind || name != statusName || flag != statusFlag || key != statusKey)
+            {
+                statusKind = kind;
+                statusName = name;
+                statusFlag = flag;
+                statusKey = key;
+                statusText = kind == 1 ? name + " is pulling you up" + (flag ? " (let go to be pulled)" : "")
+                    : kind == 2 ? "Pulling " + name + " up"
+                    : $"[{key}] pull {name} up";
+            }
+            PullStatus = statusText;
+        }
 
         private float nextPullSend;
         private SteamId pulledBy;
@@ -52,7 +63,6 @@ namespace Crew.Rope
             }
         }
 
-        /// <summary>True on frames where the rope just stopped a fall (UI flash, sounds later).</summary>
         public bool CaughtThisFrame { get; private set; }
 
         private readonly List<TeamRope> ropes = new List<TeamRope>();
@@ -93,14 +103,13 @@ namespace Crew.Rope
             }
             if (Time.unscaledTime < pulledUntil)
             {
-                PullStatus = NetSession.NameOf(pulledBy) + " is pulling you up" + (player.IsHanging() ? " (let go to be pulled)" : "");
+                SetStatus(1, NetSession.NameOf(pulledBy), player.IsHanging());
                 return;
             }
             if (!GrippingWall(player))
             {
                 return;
             }
-            // Gripping: you can haul up partners hanging below you on the rope.
             RemotePlayer below = null;
             foreach (RemotePlayer partner in RopePartners())
             {
@@ -115,7 +124,7 @@ namespace Crew.Rope
             }
             if (Input.GetKey(Plugin.RopePullKey.Value))
             {
-                PullStatus = "Pulling " + below.DisplayName + " up";
+                SetStatus(2, below.DisplayName, false);
                 if (Time.unscaledTime >= nextPullSend)
                 {
                     nextPullSend = Time.unscaledTime + 0.1f;
@@ -124,7 +133,7 @@ namespace Crew.Rope
             }
             else
             {
-                PullStatus = $"[{Plugin.RopePullKey.Value}] pull {below.DisplayName} up";
+                SetStatus(3, below.DisplayName, false);
             }
         }
 
@@ -155,7 +164,6 @@ namespace Crew.Rope
             }
         }
 
-        /// <summary>A teammate who is alive and still sending updates, or null.</summary>
         public RemotePlayer LivePlayer(SteamId id)
         {
             return PlayerSync.Instance != null && PlayerSync.Instance.Remotes.TryGetValue(id, out RemotePlayer remote)
@@ -165,7 +173,6 @@ namespace Crew.Rope
                 : null;
         }
 
-        /// <summary>A gripping hand that isn't on a rope: hanging from the rope itself holds nobody up.</summary>
         public bool IsAnchor(RemotePlayer remote)
         {
             return remote.Latest.LeftHanging && !OnAnyRope(remote.HandPosition(0))
@@ -210,7 +217,6 @@ namespace Crew.Rope
 
         private static Vector3 Harness(ENT_Player player) => player.transform.position + Vector3.down * 0.4f;
 
-        /// <summary>One rope per neighbouring pair in the lobby order; everyone simulates (and can grab) all of them.</summary>
         private void SyncRopes(bool on)
         {
             List<SteamId> order = on ? NetSession.Instance.MemberOrder() : new List<SteamId>();
@@ -269,15 +275,13 @@ namespace Crew.Rope
             ENT_Player player = ENT_Player.playerObject;
             if (player.dead || player.IsHanging() || player.IsFlying())
             {
-                // Gripping players are the anchors (or are hanging on a rope, which carries them);
-                // the game's own hang code owns their movement.
+                // Gripping players are the anchors; the game's own hang code owns their movement
                 return;
             }
             Vector3 me = Harness(player);
 
             if (Time.unscaledTime < pulledUntil && PlayerSync.Instance.Remotes.TryGetValue(pulledBy, out RemotePlayer puller) && puller != null)
             {
-                // Being hauled up: rise toward the teammate holding the rope, or the edge the rope runs over.
                 Vector3 target = puller.LocalPosition + Vector3.down * 1.2f;
                 TeamRope pullRope = RopeWith(pulledBy);
                 if (pullRope != null)
@@ -305,8 +309,7 @@ namespace Crew.Rope
             float dt = Time.fixedDeltaTime;
             foreach (RemotePlayer partner in RopePartners())
             {
-                // The rope pulls toward the teammate, or toward the ledge it bends over: past that point you
-                // swing round it like a pendulum instead of being dragged through the rock.
+                // Pull toward the ledge the rope bends over, not through the rock
                 Vector3 pivot = partner.RopeAnchor;
                 float available = RopeLength;
                 bool wrapped = false;
@@ -324,13 +327,12 @@ namespace Crew.Rope
                 }
                 Vector3 dir = toPivot / distance;
                 Vector3 vel = player.GetVelocity();
-                float outward = -Vector3.Dot(vel, dir); // raw velocity units moving away from the pivot
+                float outward = -Vector3.Dot(vel, dir);
 
                 bool anchored = IsAnchor(partner);
                 bool hardStop = anchored || overstretch > HardLimitExtra;
                 if (hardStop && outward > 0f)
                 {
-                    // Cancel the outward part of our velocity: the rope goes taut and the rest becomes swing.
                     player.AddForce(dir * (outward / ForceToVel));
                     if (anchored && outward * VelToMetersPerSecond > 4f)
                     {
@@ -340,7 +342,7 @@ namespace Crew.Rope
                     }
                 }
 
-                // Spring back toward the pivot so the rope reels you in instead of just pinning you.
+                // Spring back toward the pivot so the rope reels you in instead of just pinning you
                 float accel = SlackStiffness * overstretch * (anchored ? 2f : 1f);
                 player.AddForce(dir * (accel * dt / VelToMetersPerSecond / ForceToVel));
             }

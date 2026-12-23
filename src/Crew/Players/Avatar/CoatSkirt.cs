@@ -3,22 +3,14 @@ using UnityEngine;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// A coat that hangs below the waist (lab coat, pier slicker, parka), simulated as panels that swing with the
-    /// body, settle under gravity and get pushed aside by the legs. Torso design space (pelvis at origin, +y up,
-    /// +z forward); the mesh bends to follow the panels.
-    /// </summary>
     public sealed class CoatSkirt
     {
         public const int Columns = 16;
 
-        /// <summary>Where the coat hangs from, just above the pelvis.</summary>
         public const float Waist = 0.06f;
 
-        /// <summary>How thick the legs are (AvatarDesign's thigh and shin), in design units.</summary>
         public const float ThighRadius = 0.085f, ShinRadius = 0.066f;
 
-        /// <summary>A leg, as a capsule in the torso's design space.</summary>
         public struct Capsule
         {
             public Vector3 A, B;
@@ -49,7 +41,6 @@ namespace Crew.Players.Avatar
 
         private static float Angle(int column) => (column + 0.5f) * Mathf.PI * 2f / Columns;
 
-        /// <summary>Puts the coat back at rest (after a teleport or a new outfit).</summary>
         public void Reset()
         {
             for (int i = 0; i < Columns; i++)
@@ -59,10 +50,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>
-        /// One step. <paramref name="down"/> is gravity's direction and <paramref name="acceleration"/> the pelvis
-        /// acceleration without gravity, both in torso space.
-        /// </summary>
         public void Step(float dt, Vector3 down, Vector3 acceleration, IList<Capsule> legs)
         {
             dt = Mathf.Clamp(dt, 0f, 0.05f);
@@ -72,8 +59,6 @@ namespace Crew.Players.Avatar
                 return;
             }
             const float stiffness = 70f, damping = 9f;
-            // The coat hangs straight down: tilting the body swings the hem back under the waist, a bit
-            // (it's heavy cloth, not a curtain).
             Vector3 sag = down.normalized - Vector3.down;
             for (int i = 0; i < Columns; i++)
             {
@@ -94,13 +79,10 @@ namespace Crew.Players.Avatar
                     Vector3 p = rest[i] + offset[i];
                     foreach (Capsule leg in legs)
                     {
-                        // Where the panel (waist to hem) comes nearest the leg.
                         Closest(top[i], p, leg.A, leg.B, out float s, out Vector3 onPanel, out Vector3 onLeg);
                         Vector3 away = onPanel - onLeg;
                         float d = away.magnitude;
-                        float clear = leg.Radius + 0.012f; // the cloth's own thickness
-                        // The coat stays on the outside of the leg: a leg that has gone through the panel
-                        // (a knee swung up through the front) pushes it out past itself, not back in.
+                        float clear = leg.Radius + 0.012f;
                         Vector3 outward = outwards[i];
                         float side = d > 1e-4f ? Vector3.Dot(away / d, outward) : -1f;
                         float need;
@@ -116,7 +98,6 @@ namespace Crew.Players.Avatar
                         }
                         else
                         {
-                            // Through it: out along the outward side of the leg, all the way past it.
                             n = d > 1e-4f ? -away / d : outward;
                             if (Vector3.Dot(n, outward) < 0f)
                             {
@@ -125,14 +106,13 @@ namespace Crew.Players.Avatar
                             need = clear + d;
                             if (d > clear * 3f)
                             {
-                                continue; // the leg's behind this panel, nowhere near it
+                                continue;
                             }
                         }
                         if (s < 0.02f)
                         {
                             continue;
                         }
-                        // Moving the hem by x moves this point by x*s, so push the hem enough to clear here.
                         p += n * (need / Mathf.Max(s, 0.25f));
                         if (keepVelocity)
                         {
@@ -143,11 +123,9 @@ namespace Crew.Players.Avatar
                             }
                         }
                     }
-                    // Cloth doesn't stretch: the hem stays its length from the waist (so it lifts as it's pushed).
                     p = top[i] + (p - top[i]).normalized * length[i];
                     offset[i] = p - rest[i];
                 }
-                // Neighbouring panels are one piece of cloth: smooth the hem round.
                 for (int i = 0; i < Columns; i++)
                 {
                     scratch[i] = (offset[(i + Columns - 1) % Columns] + offset[(i + 1) % Columns]) * 0.5f;
@@ -159,10 +137,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>
-        /// Bends the rest mesh to the panels: below the waist, vertices follow their panel more the lower they
-        /// are.
-        /// </summary>
         public void Deform(IList<Vector3> vertices, Vector3[] output)
         {
             float drop = Mathf.Max(0.01f, Waist - hem);
@@ -190,7 +164,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>Closest points between segments pq and ab; <paramref name="s"/> is how far along pq.</summary>
         private static void Closest(Vector3 p, Vector3 q, Vector3 a, Vector3 b, out float s, out Vector3 onPq, out Vector3 onAb)
         {
             Vector3 d1 = q - p, d2 = b - a, r = p - a;

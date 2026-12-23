@@ -6,28 +6,16 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Each PC destroys the levels well below its own player whenever it builds more map (WorldLoader keeps five
-    /// behind the current one, and ten after a reload). A destroyed level can't come back. In a lobby that left
-    /// teammates further down standing over nothing on the leader's PC, and a revive or spectate down there put
-    /// the leader into the void. This keeps every level a living teammate is in (and the stretch just below
-    /// them) until they've climbed on, up to a limit so a teammate left far behind can't hold the whole map.
-    /// </summary>
     internal static class LevelKeep
     {
-        /// <summary>Also keep levels whose top is this far below the lowest teammate (meters).</summary>
         private const float KeepBelow = 40f;
 
-        /// <summary>At most this many levels kept past what the game would have destroyed.</summary>
+        // At most this many levels kept past what the game would have destroyed
         private const int MaxExtraLevels = 30;
 
-        /// <summary>
-        /// A teammate silent this long (a load or network hitch) still has their levels kept: a destroyed level
-        /// can't come back. Same as the wait before the run is called over.
-        /// </summary>
+        // A teammate silent this long still has their levels kept: a destroyed level can't come back
         private const float SilenceKept = 60f;
 
-        /// <summary>The lowest living teammate, local space, or null. One in a chamber counts where they'll come back out.</summary>
         internal static float? LowestTeammateY()
         {
             if (PlayerSync.Instance == null)
@@ -58,10 +46,7 @@ namespace Crew.World
             return lowest;
         }
 
-        /// <summary>
-        /// Where in the current branch the game wants to stop destroying (exclusive), trimmed so teammates' levels
-        /// stay. Returns <paramref name="end"/> unchanged when nobody needs them.
-        /// </summary>
+        // Where in the current branch the game wants to stop destroying, trimmed so teammates' levels stay
         internal static int KeepFrom(List<WorldLoader.LevelInfo> tracker, int start, int end)
         {
             if (!NetSession.InLobbyRun || tracker == null || end <= start)
@@ -90,13 +75,7 @@ namespace Crew.World
             return Mathf.Max(keepFrom, end - MaxExtraLevels, start);
         }
 
-        // ---------------------------------------------------------------- Who has gone on
-
-        /// <summary>
-        /// This spot is past <paramref name="gate"/>: in a later level of the same branch (and out of the gate's
-        /// own room), or above everything built on this PC. A teammate there has already come through, so the
-        /// gate shouldn't wait for them. Teammates in a separate room (the shop) never count as gone on.
-        /// </summary>
+        // This spot is past gate: in a later level of the same branch, or above everything built on this PC
         internal static bool GoneOn(M_Level gate, RemotePlayer remote, System.Func<Vector3, bool> inGateRoom)
         {
             if (gate == null || remote == null || MapSync.InChamber(remote.SteamId))
@@ -153,9 +132,6 @@ namespace Crew.World
             {
                 return bestIndex > gateIndex;
             }
-            // In no level built here: past the top of the map means they climbed on ahead of this PC's building.
-            // Only on the main climb: in a branch (a shortcut, the Hadal) the old way can lie above it, and
-            // someone still back there hasn't gone on.
             return branch.parentLevel == null && top != null && pos.y > WorldCatchUp.TopOf(top) + 2f;
         }
     }
@@ -186,13 +162,6 @@ namespace Crew.World
 
 namespace Crew.World
 {
-    /// <summary>
-    /// A segment end (e.g. Habitation's lab ending) resumes building the next stretch and unloads the old one from
-    /// the same trigger. In a lobby the unloading waits until everyone is through the door, so it could land while
-    /// the next stretch was still being built. The builder had counted the levels when it started and indexed
-    /// past the end of the shortened list: it threw, never finished, and the game sat on LOADING for good. Unloading
-    /// now waits until the build is done.
-    /// </summary>
     [HarmonyPatch(typeof(WorldLoader), nameof(WorldLoader.UnloadPreviousLevels))]
     internal static class UnloadAfterBuildPatch
     {
@@ -200,7 +169,6 @@ namespace Crew.World
 
         private static readonly System.Reflection.MethodInfo UnloadRange = AccessTools.Method(typeof(WorldLoader), "UnloadLevelRange");
 
-        /// <summary>The unload waiting for the build: its branch, the level it counts from, and how far back to keep.</summary>
         private static WorldLoader.BranchInfo pendingBranch;
         private static WorldLoader.LevelInfo pendingLevel;
         private static int pendingOffset;
@@ -214,8 +182,7 @@ namespace Crew.World
             {
                 return true;
             }
-            // Remember what the trigger meant now: the build sets the branch's current level to the first new
-            // level when it finishes, and counting from there would unload the level the player is standing in.
+            // Remember what the trigger meant now: the build sets the branch's current level to the first new level when it finishes, and counting from there would unload the level the player is standing in
             WorldLoader.BranchInfo branch = __instance.currentBranch;
             WorldLoader.LevelInfo level = branch?.currentLevel;
             if (branch == null || level == null)
@@ -224,11 +191,10 @@ namespace Crew.World
             }
             if (waiting && waitingOn != __instance)
             {
-                waiting = false; // the old map's loader is gone, and its wait with it
+                waiting = false;
             }
             if (waiting && pendingBranch == branch && pendingLevel != null)
             {
-                // Several triggers while one build runs: keep the one that unloads the least.
                 int had = branch.levelTracker.IndexOf(pendingLevel) - pendingOffset;
                 int now = branch.levelTracker.IndexOf(level) - offset;
                 if (now < had)

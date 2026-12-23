@@ -2,9 +2,6 @@ using UnityEngine;
 
 namespace Crew.Rope
 {
-    /// <summary>
-    /// Team rope material: kernmantle with a woven sheath and a dark tracer, in the climbers' pixel style.
-    /// </summary>
     public static class RopeLook
     {
         private const int Around = 8;
@@ -31,7 +28,6 @@ namespace Crew.Rope
 
         private static Material Make()
         {
-            // The default primitive material is guaranteed to render in this game's pipeline.
             GameObject probe = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Shader shader = probe.GetComponent<Renderer>().sharedMaterial.shader;
             Object.Destroy(probe);
@@ -66,17 +62,14 @@ namespace Crew.Rope
             {
                 for (int x = 0; x < Around; x++)
                 {
-                    // Sheath strands cross in a herringbone: two diagonals, alternating bands.
                     bool left = ((x + y) & 3) < 2;
                     bool right = ((x - y + 64) & 3) < 2;
                     bool band = ((y >> 1) & 1) == 0;
                     Color c = (band ? left : right) ? Weave : Sheath;
-                    // Shadow in the grooves between strands.
                     if (((x + y) & 3) == 3 && band || ((x - y + 64) & 3) == 3 && !band)
                     {
                         c *= 0.72f;
                     }
-                    // One tracer thread spiralling round the rope, as on real dynamic ropes.
                     if (((x * 4 + y) & 31) < 2)
                     {
                         c = Tracer;

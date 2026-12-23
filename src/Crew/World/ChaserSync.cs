@@ -7,16 +7,13 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// The Hunter and chase-killers only targeted the host's player. On the host they now chase the nearest living
-    /// player. Their kill used to fire on "my target is within 2 m", which would have killed the host from afar,
-    /// so it now only lands on this PC's own player. Each PC's copy still does its own killing, and a chase-killer
-    /// no longer vanishes when the host dies.
-    /// </summary>
     public class ChaserSync : MonoBehaviour
     {
         private const float RetargetEvery = 0.5f;
         private float nextRetarget;
+
+        private static readonly AccessTools.FieldRef<DEN_SimpleChaseKiller, Queue<Vector3>> TrackPositions =
+            AccessTools.FieldRefAccess<DEN_SimpleChaseKiller, Queue<Vector3>>("playerTrackPositions");
 
         private static bool Live => NetSession.InLobbyRun;
 
@@ -33,7 +30,7 @@ namespace Crew.World
                 {
                     foreach (DEN_Hunter hunter in DEN_Hunter.activeHunters)
                     {
-                        if (hunter == null || hunter.dead || BindingHunter.Is(hunter)) continue; // the binding's Hunter keeps to its wearer
+                        if (hunter == null || hunter.dead || BindingHunter.Is(hunter)) continue;
                         Transform pick = TeethSync.Nearest(hunter.transform.position, hunter.target);
                         if (pick != null && pick != hunter.target)
                         {
@@ -45,13 +42,12 @@ namespace Crew.World
                 }
                 foreach (DEN_SimpleChaseKiller chaser in FindObjectsByType<DEN_SimpleChaseKiller>(FindObjectsSortMode.None))
                 {
-                    // The Tracker has its own behaviour built around the local player's handholds: leave it be.
                     if (chaser == null || chaser.dead || chaser.GetType() != typeof(DEN_SimpleChaseKiller)) continue;
                     Transform pick = TeethSync.Nearest(chaser.transform.position, chaser.target);
                     if (pick != null && pick != chaser.target)
                     {
                         chaser.target = pick;
-                        Traverse.Create(chaser).Field("playerTrackPositions").GetValue<Queue<Vector3>>()?.Clear();
+                        TrackPositions(chaser)?.Clear();
                         Plugin.Log.LogInfo($"{EnemySync.KindOf(chaser)} is after {TeethSync.Who(pick)}");
                     }
                 }
@@ -63,9 +59,6 @@ namespace Crew.World
             }
         }
 
-        // ---------------------------------------------------------------- Called from the patched game code
-
-        /// <summary>Stands in for <c>ENT_Player.playerObject.Kill(type, info)</c> in the chasers' movement.</summary>
         public static void KillIfMine(GameEntity player, string type, Denizen self)
         {
             if (ShouldKill(player, self)) player.Kill(type);
@@ -88,13 +81,12 @@ namespace Crew.World
                 bool targetIsMine = self.target == null || self.target == mine || self.target.IsChildOf(mine);
                 if (!targetIsMine && Vector3.Distance(self.transform.position, mine.position) >= 2f)
                 {
-                    return false; // it reached a teammate: their own PC does the kill
+                    return false;
                 }
             }
             return true;
         }
 
-        /// <summary>Stands in for <c>ENT_Player.playerObject</c> where the Hunter lays its trail: it follows its target.</summary>
         public static Component TrailOf(Denizen self)
         {
             if (Live && self != null && self.target != null)
@@ -104,7 +96,6 @@ namespace Crew.World
             return ENT_Player.playerObject;
         }
 
-        /// <summary>Stands in for the chase-killer's "the player is dead, go away": only once the whole team is down.</summary>
         public static bool DeadAndTeamDown(ENT_Player player)
         {
             if (player == null || !player.IsDead())
@@ -125,13 +116,10 @@ namespace Crew.World
             return true;
         }
 
-        // ---------------------------------------------------------------- Transpiler helpers
-
         private static readonly FieldInfo PlayerObject = AccessTools.Field(typeof(ENT_Player), nameof(ENT_Player.playerObject));
         private static readonly MethodInfo KillMine = AccessTools.Method(typeof(ChaserSync), nameof(KillIfMine));
         private static readonly MethodInfo KillMineInfo = AccessTools.Method(typeof(ChaserSync), nameof(KillIfMineInfo));
 
-        /// <summary>Swap the kill of the local player that follows a load of ENT_Player.playerObject for KillIfMine(..., this).</summary>
         internal static IEnumerable<CodeInstruction> SwapKill(IEnumerable<CodeInstruction> instructions, string where)
         {
             var list = new List<CodeInstruction>(instructions);

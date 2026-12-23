@@ -7,11 +7,6 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Permanent level changes that used to happen on one PC only, now shared: breakable handholds
-    /// (CL_Handhold_Breakable, anyone on it drops), shatter props (UT_ShatterProp), and item slots
-    /// (UT_InsertableItem, except on terminals, which stay personal).
-    /// </summary>
     public class LevelBreaks : MonoBehaviour
     {
         public static LevelBreaks Instance { get; private set; }
@@ -54,7 +49,7 @@ namespace Crew.World
             T c = FindById<T>(id, inactive);
             if (c == null)
             {
-                return; // already gone here, or not built yet
+                return;
             }
             Applying = true;
             try
@@ -82,11 +77,11 @@ namespace Crew.World
                     usedInteractors.RemoveWhere(u => u == null);
                     if (slot.disableOnInteract && !usedInteractors.Add(slot))
                     {
-                        return; // already used here
+                        return;
                     }
                     ButtonSync.RunShared(() => slot.interactEvent?.Invoke(null), slot.interactEvent);
                     if (slot.disableOnInteract) slot.DisableObject();
-                }, inactive: true); // some only switch on while the player holds an item up to them
+                }, inactive: true);
                 return;
             }
             Apply<UT_InsertableItem>(origin, id, slot =>
@@ -101,13 +96,11 @@ namespace Crew.World
             });
         }
 
-        // One use per slot each run: a teammate's replay never fires a slot twice.
+        // One use per slot each run: a teammate's replay never fires a slot twice
         internal static readonly System.Collections.Generic.HashSet<UT_ItemInteractor> usedInteractors = new System.Collections.Generic.HashSet<UT_ItemInteractor>();
 
-        // Rides the item-slot packet so older versions just ignore it.
         internal const string InteractorMark = "\u0001interactor";
 
-        // Shops, lockers, vending and other personal machines keep their item slots to themselves.
         internal static bool Personal(Component c)
         {
             return OnTerminal(c) || c.GetComponentInParent<ENV_EquipmentLocker>() != null || c.GetComponentInParent<ENV_VendingMachine>() != null

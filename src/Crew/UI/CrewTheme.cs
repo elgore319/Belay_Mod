@@ -2,13 +2,9 @@ using UnityEngine;
 
 namespace Crew.UI
 {
-    /// <summary>
-    /// Menu look matched to the game's: pixel font, black panels, grey pixel frames, white text, red for hover or
-    /// on. A separate GUISkin, so other mods keep their look.
-    /// </summary>
     internal static class CrewTheme
     {
-        // Colors taken from the game's menu canvases (text, frames and button highlight tints).
+        // Colors taken from the game's menu canvases
         public static readonly Color Text = Hex(0xE6E6E6);
         public static readonly Color Dim = Hex(0x8E8E8E);
         public static readonly Color Red = Hex(0xFF1C1C);
@@ -26,13 +22,12 @@ namespace Crew.UI
         private static Font skinFont;
         private static bool failed;
 
-        /// <summary>The tab bar style (the selected tab is shown inverted, like the game's menus).</summary>
+        // The tab bar style
         public static GUIStyle Tab { get; private set; }
 
-        /// <summary>A small grey label for hints.</summary>
         public static GUIStyle Hint { get; private set; }
 
-        /// <summary>The Crew skin, rebuilt once the game font becomes available. Null if it couldn't be built.</summary>
+        // The Crew skin, rebuilt once the game font becomes available
         public static GUISkin Skin
         {
             get
@@ -57,7 +52,7 @@ namespace Crew.UI
 
         private static void Build(Font font)
         {
-            // Called inside OnGUI, so GUI.skin is Unity's default skin here: start from a copy of it.
+            // Called inside OnGUI, so GUI.skin is Unity's default skin here: start from a copy of it
             GUISkin s = Object.Instantiate(GUI.skin);
             s.name = "Crew";
             s.hideFlags = HideFlags.HideAndDontSave;
@@ -69,7 +64,6 @@ namespace Crew.UI
             s.settings.selectionColor = new Color(Red.r, Red.g, Red.b, 0.45f);
             s.settings.doubleClickSelectsWord = true;
 
-            // Window: light grey pixel frame, black title bar with a red marker, near-black body.
             s.window = Style(font, TitleSize, Text);
             s.window.normal.background = WindowTexture();
             s.window.onNormal.background = s.window.normal.background;
@@ -130,7 +124,6 @@ namespace Crew.UI
             s.textField.focused.textColor = Color.white;
             s.textArea = new GUIStyle(s.textField) { name = "textarea", wordWrap = true };
 
-            // Slider: a thin grey rail with a white block, red while held or pointed at.
             s.horizontalSlider = new GUIStyle { name = "horizontalslider" };
             s.horizontalSlider.normal.background = Rail(Line);
             s.horizontalSlider.border = new RectOffset(2, 2, 0, 0);
@@ -143,7 +136,6 @@ namespace Crew.UI
             s.horizontalSliderThumb.fixedWidth = 10f;
             s.horizontalSliderThumb.fixedHeight = 18f;
 
-            // Scrollbars: a dark slot with a grey bar.
             s.verticalScrollbar = new GUIStyle { name = "verticalscrollbar" };
             s.verticalScrollbar.normal.background = Solid(Hex(0x101010));
             s.verticalScrollbar.fixedWidth = 10f;
@@ -171,7 +163,6 @@ namespace Crew.UI
             Hint = new GUIStyle(s.label) { name = "CrewHint", fontSize = BodySize - 2 };
             Hint.normal.textColor = Dim;
 
-            // GUILayout.Toolbar looks for buttonleft/mid/right; point them all at the button so the default ones aren't used.
             s.customStyles = new[]
             {
                 new GUIStyle(s.button) { name = "buttonleft" },
@@ -202,7 +193,6 @@ namespace Crew.UI
             return style;
         }
 
-        /// <summary>Black with a grey frame; red frame and text when pointed at, red fill when pressed, inverted when on.</summary>
         private static GUIStyle Button(Font font, int size)
         {
             GUIStyle b = Style(font, size, Text);
@@ -229,8 +219,6 @@ namespace Crew.UI
             return b;
         }
 
-        // ---------------------------------------------------------------- Pixel textures
-
         private static Texture2D NewTexture(int w, int h)
         {
             var t = new Texture2D(w, h, TextureFormat.RGBA32, false)
@@ -250,7 +238,6 @@ namespace Crew.UI
             return t;
         }
 
-        /// <summary>A fill with a pixel frame of the given width, for 9-slicing (border = width + 1).</summary>
         private static Texture2D Framed(Color fill, Color frame, int width)
         {
             const int size = 8;
@@ -269,7 +256,6 @@ namespace Crew.UI
             return t;
         }
 
-        /// <summary>The window: 2 px light frame, a black 40 px title bar with a red marker, a dark body.</summary>
         private static Texture2D WindowTexture()
         {
             const int w = 24, h = 64, frame = 2, bar = 40;
@@ -277,7 +263,7 @@ namespace Crew.UI
             var px = new Color[w * h];
             for (int row = 0; row < h; row++)
             {
-                int y = h - 1 - row; // texture rows go up; row counts down from the top
+                int y = h - 1 - row;
                 for (int x = 0; x < w; x++)
                 {
                     Color c;
@@ -305,7 +291,6 @@ namespace Crew.UI
             return t;
         }
 
-        /// <summary>A checkbox at the left of a 24x26 cell; the rest is transparent and stretches behind the text.</summary>
         private static Texture2D Checkbox(Color frame, bool on)
         {
             const int w = 24, h = 26, box = 18, top = 4, left = 1;
@@ -332,7 +317,6 @@ namespace Crew.UI
             return t;
         }
 
-        /// <summary>A 2 px rail across the middle of an 18 px tall slider.</summary>
         private static Texture2D Rail(Color c)
         {
             const int w = 8, h = 18;

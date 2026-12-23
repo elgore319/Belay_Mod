@@ -8,8 +8,6 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    // Pier cranes and the antenna: the player at the controls sends where it points and how far its tether is reeled,
-    // so replayed button holds don't drift apart on each PC.
     public class CraneSync : MonoBehaviour
     {
         private const float SendInterval = 0.1f;
@@ -28,7 +26,6 @@ namespace Crew.World
             public float Angle, Tether, At;
         }
 
-        // Cranes this PC's player drives, and when they last moved.
         private static readonly Dictionary<VEH_Crane, float> driving = new Dictionary<VEH_Crane, float>();
         private static readonly Dictionary<VEH_Crane, Remote> following = new Dictionary<VEH_Crane, Remote>();
         private float nextSend;
@@ -40,7 +37,6 @@ namespace Crew.World
             NetSession.Instance.On(PacketType.CraneState, Handle);
         }
 
-        // Set while this player's own hand presses or lets go of a hold button (not a teammate's replay).
         internal static bool LocalPress;
 
         internal static void LocalInput(VEH_Crane crane)
@@ -111,7 +107,7 @@ namespace Crew.World
             VEH_Crane crane = IdLookup.Find<VEH_Crane>(id);
             if (crane == null || driving.ContainsKey(crane))
             {
-                return; // not built here, or this player is at its controls too
+                return;
             }
             if (!following.TryGetValue(crane, out Remote remote))
             {
@@ -123,7 +119,6 @@ namespace Crew.World
             remote.At = Time.unscaledTime;
         }
 
-        // After the crane's own Update: ease toward the driver's angle and reel.
         internal static void Follow(VEH_Crane crane)
         {
             if (!following.TryGetValue(crane, out Remote remote))
@@ -144,7 +139,6 @@ namespace Crew.World
             }
             if (!fresh)
             {
-                // Held where the driver left it while replayed holds still say it's moving.
                 TurnVelocity(crane) = 0f;
                 if (CurTurn(crane) == 0f && CurReel(crane) == 0f) following.Remove(crane);
             }

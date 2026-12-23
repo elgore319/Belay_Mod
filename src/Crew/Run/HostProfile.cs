@@ -5,11 +5,6 @@ using HarmonyLib;
 
 namespace Crew.Run
 {
-    /// <summary>
-    /// Unlocks change level generation (save flags, progression unlocks, upgrades, beaten modes), so mixed saves
-    /// generated different areas. At run start the team's combined progress (anything anyone has unlocked) is
-    /// snapshotted into lobby data, and everyone, host included, answers those checks from it.
-    /// </summary>
     internal static class HostProfile
     {
         public const string LobbyKey = "crew_profile";
@@ -19,19 +14,16 @@ namespace Crew.Run
         private static readonly HashSet<string> Unlocks = new HashSet<string>();
         private static readonly HashSet<string> Upgrades = new HashSet<string>();
         private static readonly Dictionary<string, string> Codes = new Dictionary<string, string>();
-        /// <summary>Host: the progress each teammate last sent, as their own Capture text.</summary>
         private static readonly Dictionary<ulong, string> MemberProfiles = new Dictionary<ulong, string>();
-        /// <summary>Saved flags that hold a random code (keypad codes, radio settings); the host's values are used.</summary>
         private static readonly string[] CodeFlags = { "sinkcode", "chutecode", "diverfrequency", "diveramplitude" };
         private static bool won;
         private static bool unlockAll;
         private static int loadedRunId;
-        /// <summary>True while reading this PC's own progress, so the patches below don't answer for it.</summary>
+        // True while reading this PC's own progress, so the patches below don't answer for it
         internal static bool Capturing;
         private static string lastSent;
         private static float nextSendCheck;
 
-        /// <summary>The snapshot applies only while we're in a lobby run it was taken for.</summary>
         public static bool Active
         {
             get
@@ -42,9 +34,6 @@ namespace Crew.Run
             }
         }
 
-        // ---------------------------------------------------------------- Host: take the snapshot
-
-        /// <summary>This PC's own progress, straight from its save.</summary>
         public static string Capture()
         {
             var flags = new List<string>();
@@ -115,10 +104,6 @@ namespace Crew.Run
             return sb.ToString();
         }
 
-        /// <summary>
-        /// Host, at run start: its own progress plus every teammate's unlocks. Codes and "unlock all" stay the
-        /// host's.
-        /// </summary>
         public static string CaptureTeam(M_Gamemode mode)
         {
             string own = Capture();
@@ -181,7 +166,6 @@ namespace Crew.Run
             {
                 Plugin.Log.LogWarning($"Team progress snapshot is {text.Length} chars; trimming flags to fit lobby data");
                 text = text.Substring(0, MaxLength);
-                // Cut back to the last whole entry (if there's no separator left, keep the cut as is).
                 int lastBar = text.LastIndexOf('|');
                 if (lastBar > 0)
                 {
@@ -190,8 +174,6 @@ namespace Crew.Run
             }
             return text;
         }
-
-        // ---------------------------------------------------------------- Teammates: send own progress to the host
 
         public static void Register(NetSession net)
         {
@@ -204,9 +186,6 @@ namespace Crew.Run
             });
         }
 
-        /// <summary>
-        /// Every frame outside a run, non-hosts keep sending their progress to the host for the next run.
-        /// </summary>
         public static void Tick()
         {
             NetSession net = NetSession.Instance;
@@ -225,8 +204,6 @@ namespace Crew.Run
             lastSent = key;
             net.Send(PacketType.ProgressProfile, w => w.Write(text));
         }
-
-        // ---------------------------------------------------------------- Everyone: load it
 
         public static void Load(string text, int runId)
         {
@@ -266,10 +243,6 @@ namespace Crew.Run
             Plugin.Log.LogInfo($"Using the team's progress for this run: {Flags.Count} flags, {Unlocks.Count} unlocks, {Upgrades.Count} upgrades, beaten={won}");
         }
 
-        /// <summary>
-        /// The run copies saved flags into its own list at scene start. Rewrite that list from the team snapshot
-        /// (plus the host's codes).
-        /// </summary>
         public static void ApplyToRunFlags(CL_GameManager gMan)
         {
             if (!Active || gMan == null || gMan.sessionFlags == null) return;
@@ -308,8 +281,6 @@ namespace Crew.Run
             }
         }
 
-        // ---------------------------------------------------------------- Answers
-
         public static bool HasFlag(string name) => Flags.Contains(name);
         public static bool HasUnlock(string name) => Unlocks.Contains(name);
         public static bool OwnsUpgrade(string facility, string upgrade) => Upgrades.Contains(facility + "/" + upgrade);
@@ -328,7 +299,6 @@ namespace Crew.Run
             catch (System.Exception e) { Plugin.Log.LogWarning("Applying team progress to run flags failed: " + e.Message); }
         }
 
-        /// <summary>Saved flags come from the host. Flags set during this run (session flags) stay local.</summary>
         [HarmonyPatch(typeof(CL_GameManager), nameof(CL_GameManager.HasActiveFlag))]
         [HarmonyPrefix]
         private static bool HasActiveFlag(string name, ref bool __result)
@@ -380,7 +350,6 @@ namespace Crew.Run
             return HasWonGamemode(__instance, ref __result);
         }
 
-        /// <summary>"Unlock all" in settings forces some spawns on; use the host's setting.</summary>
         [HarmonyPatch(typeof(SpawnTable.SpawnSettings), nameof(SpawnTable.SpawnSettings.GetEffectiveSpawnChance))]
         [HarmonyPrefix]
         private static void SpawnChancePrefix(out bool __state)

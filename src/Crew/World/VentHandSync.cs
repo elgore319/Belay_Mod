@@ -8,13 +8,6 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// The hands in the vents (DEN_VentThing). The host hands each one to the closest player's PC (EnemyMotion),
-    /// and that PC's hand goes after its own player. Before, only the vent itself was copied, and every other PC
-    /// ran its own hand after its own player. Now the PC running a hand streams the hand, its arm and whether
-    /// it's holding someone, and the other PCs show exactly that, so everyone sees who it reaches for and drags.
-    /// It isn't handed to another player while it's holding someone.
-    /// </summary>
     public class VentHandSync : MonoBehaviour
     {
         public static VentHandSync Instance { get; private set; }
@@ -58,7 +51,6 @@ namespace Crew.World
             NetSession.Instance.On(PacketType.VentHand, Handle);
         }
 
-        /// <summary>True when this hand (on any PC) is holding a player.</summary>
         internal static bool Holding(AIGameEntity e)
         {
             if (!(e is DEN_VentThing vent) || Instance == null)
@@ -72,7 +64,6 @@ namespace Crew.World
             return HasGrabbed(vent);
         }
 
-        /// <summary>Another PC runs this hand and we're showing theirs.</summary>
         internal static bool IsPuppet(DEN_VentThing vent)
         {
             return Instance != null && Instance.remotes.TryGetValue(vent, out Remote r) && Time.unscaledTime - r.LastHeard <= StaleAfter
@@ -123,7 +114,6 @@ namespace Crew.World
             List<Transform> arms = Arms(vent);
             if (arms != null)
             {
-                // Each arm piece after the first starts at a bend; the first starts at the vent.
                 for (int k = 1; k < arms.Count && joints.Count < MaxJoints; k++)
                 {
                     if (arms[k] != null && arms[k].gameObject.activeSelf)
@@ -179,7 +169,7 @@ namespace Crew.World
                 Plugin.Log.LogInfo($"Showing {NetSession.NameOf(origin)}'s vent hand");
                 if (HasGrabbed(vent))
                 {
-                    vent.ReleaseGrapple(); // our own copy had hold of us: theirs is the real one
+                    vent.ReleaseGrapple();
                 }
             }
             bool wasHolding = rem.Holding;
@@ -197,7 +187,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>Right after the hand's own Update, before its animation runs: show the other PC's.</summary>
         internal static void AfterUpdate(DEN_VentThing vent)
         {
             if (Instance == null || !IsPuppet(vent) || !Instance.remotes.TryGetValue(vent, out Remote r))
@@ -265,13 +254,13 @@ namespace Crew.World
                 r.HandBody.rotation = hand.rotation;
             }
             r.Placed = true;
-            // Seen from outside: the real hand, never the one drawn on the held player's own screen.
+            // Seen from outside: the real hand, never the one drawn on the held player's own screen
             if (vent.handRenderer != null && !vent.handRenderer.activeSelf) vent.handRenderer.SetActive(true);
             if (vent.handSpriteRenderer != null && vent.handSpriteRenderer.gameObject.activeSelf) vent.handSpriteRenderer.gameObject.SetActive(false);
             DrawArm(vent, r);
         }
 
-        /// <summary>The arm from the vent through each bend to the hand, made of the game's own arm pieces.</summary>
+        // The arm from the vent through each bend to the hand, made of the game's own arm pieces
         private static void DrawArm(DEN_VentThing vent, Remote r)
         {
             List<Transform> arms = Arms(vent);
@@ -345,7 +334,6 @@ namespace Crew.World
     [HarmonyPatch]
     internal static class VentHandPatches
     {
-        /// <summary>A hand another PC runs doesn't reach, grab or retreat here on its own.</summary>
         [HarmonyPatch(typeof(DEN_VentThing), "LateUpdate")]
         [HarmonyPrefix]
         private static bool LateUpdate(DEN_VentThing __instance) => !VentHandSync.IsPuppet(__instance);

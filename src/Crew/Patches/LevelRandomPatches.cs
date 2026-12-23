@@ -9,13 +9,6 @@ using UnityEngine;
 
 namespace Crew.Patches
 {
-    /// <summary>
-    /// The lobby seed only makes the level list match: other code keeps drawing from UnityEngine.Random while
-    /// levels load, so mirroring, props and spawns drifted. So Random is reseeded before each level setup step
-    /// from the lobby seed, the level's generation index and the object's hierarchy path: on M_Level.OnSpawn
-    /// (before mirroring is decided) and on Awake/Start/OnEnable of level components that use Random (found by
-    /// scanning the game's IL).
-    /// </summary>
     internal static class LevelRandomPatches
     {
         private static readonly ConditionalWeakTable<M_Level, LevelKey> Keys = new ConditionalWeakTable<M_Level, LevelKey>();
@@ -50,13 +43,9 @@ namespace Crew.Patches
                 Plugin.Log.LogWarning("Couldn't sync level mirroring: " + e.Message);
             }
 
-            // The Hadal diver builds its body (and the handholds on it) from random segments. It's a DEN_
-            // creature, so the scan below skips it: seed it here so everyone rides the same diver.
             harmony.Patch(AccessTools.Method(typeof(DEN_HadalDiver), nameof(DEN_HadalDiver.GenerateDiver)),
                 prefix: new HarmonyMethod(typeof(LevelRandomPatches), nameof(ComponentPrefix)));
 
-            // Alien artifacts are each player's own pick: the device rolls its offer from a seed that also
-            // includes who this player is, so teammates are offered different artifacts.
             harmony.Patch(AccessTools.Method(typeof(ENV_ArtifactDevice), "Start"),
                 prefix: new HarmonyMethod(typeof(LevelRandomPatches), nameof(PersonalPrefix)));
 
@@ -77,27 +66,18 @@ namespace Crew.Patches
             Plugin.Log.LogInfo($"Level randomness synced for {patched} setup methods");
         }
 
-        // ---------------------------------------------------------------- Seeding
-
-        /// <summary>
-        /// The level's generation index. WorldLoader bumps idCounter right before spawning a level and its setup
-        /// runs that frame, so the first lookup sees its own id; later lookups reuse it.
-        /// </summary>
         private static int LevelId(M_Level level)
         {
             if (Keys.TryGetValue(level, out LevelKey key))
             {
                 return key.Id;
             }
-            // Its place in its own map branch, which every PC shares (the map-wide counter drifts once a branch
-            // is built at different times on different PCs).
             int id = BranchKeys.SpawningLevelKey()
                 ?? (WorldLoader.instance != null && IdCounter != null ? (int)IdCounter.GetValue(WorldLoader.instance) - 1 : 0);
             Keys.Add(level, new LevelKey { Id = id });
             return id;
         }
 
-        /// <summary>The level's generation-order id, the same on every PC.</summary>
         internal static int LevelIdOf(M_Level level) => LevelId(level);
 
         private static void OnSpawnPrefix(M_Level __instance)
@@ -112,15 +92,9 @@ namespace Crew.Patches
             FlipSeed = h;
         }
 
-        /// <summary>The seed of the level that just spawned, for its mirror roll.</summary>
         private static int? FlipSeed;
 
-        /// <summary>
-        /// The game decides whether a level is mirrored with its build rng right after the level spawns. That
-        /// rng has also picked the level list, which can differ in how many numbers it drew on each PC (one PC
-        /// takes a teammate's shared pick), so the mirror roll is taken from the level's own shared seed instead.
-        /// The build rng still advances as usual.
-        /// </summary>
+        // The game decides whether a level is mirrored with its build rng right after the level spawns
         private static float FlipRoll(ref PcgRandom rng)
         {
             float own = rng.NextF();
@@ -166,7 +140,6 @@ namespace Crew.Patches
             UnityEngine.Random.InitState(Hash(NetSession.Instance.Seed, LevelId(level), path));
         }
 
-        /// <summary>Like ComponentPrefix, but the roll differs per player (still stable for that player).</summary>
         private static void PersonalPrefix(Component __instance)
         {
             if (!Active || __instance == null)
@@ -184,7 +157,6 @@ namespace Crew.Patches
             return level.name.Replace("(Clone)", "");
         }
 
-        /// <summary>Sibling-index path from the level root, plus the component's type and index on its object.</summary>
         private static string PathInLevel(Component component, M_Level level)
         {
             var sb = new StringBuilder(LevelName(level));
@@ -222,14 +194,8 @@ namespace Crew.Patches
             }
         }
 
-        // ---------------------------------------------------------------- Finding setup code that uses Random
-
         private static readonly string[] SetupMethods = { "Awake", "Start", "OnEnable" };
 
-        /// <summary>
-        /// Game Awake/Start/OnEnable methods that reach UnityEngine.Random within a few calls. Players, managers,
-        /// UI and enemies are skipped; only level props matter.
-        /// </summary>
         private static IEnumerable<MethodInfo> FindRandomSetupMethods()
         {
             Assembly game = typeof(M_Level).Assembly;
@@ -252,7 +218,7 @@ namespace Crew.Patches
                 }
                 if (type == typeof(ENV_ArtifactDevice))
                 {
-                    continue; // patched on its own, per player
+                    continue;
                 }
                 if (typeof(ENT_Player).IsAssignableFrom(type) || type.Name.StartsWith("UI_") || type.Name.StartsWith("CL_") || type.Name.StartsWith("DEN_"))
                 {

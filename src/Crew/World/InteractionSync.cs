@@ -5,11 +5,6 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// Other level controls, shared like buttons (see ButtonSync): hold buttons and cranks run their events on
-    /// every PC; lever angles stream and each PC hits the same snap points; one-shot hand triggers fire for
-    /// everyone. Controls that buy or act on your own player stay local.
-    /// </summary>
     public class InteractionSync : MonoBehaviour
     {
         public static InteractionSync Instance { get; private set; }
@@ -22,6 +17,10 @@ namespace Crew.World
         private readonly Dictionary<CL_HoldLever, float> lastSentAngle = new Dictionary<CL_HoldLever, float>();
         private readonly Dictionary<string, Component> lookup = new Dictionary<string, Component>();
         private float nextLeverSend;
+
+        private static readonly AccessTools.FieldRef<CL_HoldLever, float> LeverAngle = AccessTools.FieldRefAccess<CL_HoldLever, float>("currentAngle");
+        internal static readonly AccessTools.FieldRef<CL_HoldLever, bool> LeverRanThisFrame = AccessTools.FieldRefAccess<CL_HoldLever, bool>("hasRunForAFrame");
+        internal static readonly AccessTools.FieldRef<UT_HandTrigger, bool> HandHasRun = AccessTools.FieldRefAccess<UT_HandTrigger, bool>("hasRun");
 
         private void Awake()
         {
@@ -37,8 +36,6 @@ namespace Crew.World
         }
 
         internal static bool Live => Instance != null && NetSession.InLobbyRun && !ButtonSync.Applying;
-
-        // ---------------------------------------------------------------- Sending
 
         internal static bool Shareable(CL_HoldButton b)
         {
@@ -85,14 +82,9 @@ namespace Crew.World
             NetSession.Instance.Send(PacketType.HandTouch, w => w.Write(id));
         }
 
-        /// <summary>Set while a teammate's lever snap is replayed here, so it isn't sent back.</summary>
         internal static bool ApplyingSnap;
 
-        /// <summary>
-        /// The local player pulled a lever into one of its snap points. Streaming the angle alone wasn't enough:
-        /// a lever that springs back to its nearest snap when nobody holds it (the Hadal diver's summon lever)
-        /// never reached the snap on teammates' PCs, so its event only ran for the puller.
-        /// </summary>
+        // The local player pulled a lever into one of its snap points
         internal void SendLeverSnap(CL_HoldLever lever, int index)
         {
             string id = ButtonSync.ObjectId(lever);
@@ -102,7 +94,7 @@ namespace Crew.World
                 return;
             }
             Plugin.Log.LogInfo($"Lever snap {index}: {id}");
-            waitingSnaps.Remove(id); // our pull is newer than a teammate's that was waiting
+            waitingSnaps.Remove(id);
             NetSession.Instance.Send(PacketType.LeverSnap, w =>
             {
                 w.Write(id);
@@ -110,8 +102,6 @@ namespace Crew.World
             });
         }
 
-        // Teammates' lever pulls that couldn't land yet (lever not loaded or switched off, map building, in this
-        // player's hand): tried again for a while, so the lever's event still runs here.
         private readonly Dictionary<string, (int index, float until)> waitingSnaps = new Dictionary<string, (int, float)>();
         private float nextSnapRetry;
         private int snapsRun;
@@ -163,7 +153,7 @@ namespace Crew.World
         {
             if (LoadGuard.Busy)
             {
-                // Running the lever's event while the map builds can hang the load.
+                // Running the lever's event while the map builds can hang the load
                 WaitSnap(id, index, until);
                 return;
             }
@@ -183,11 +173,10 @@ namespace Crew.World
             CL_HoldLever.SnapPoint snap = lever.snapPoints[index];
             if (snap.isActive)
             {
-                return; // already there
+                return;
             }
             if (heldLevers.Contains(lever) || InHand(lever))
             {
-                // This player has it in hand: their own pull decides, as with streamed angles. Try again after.
                 WaitSnap(id, index, until);
                 return;
             }
@@ -206,7 +195,6 @@ namespace Crew.World
                     {
                         other.isActive = false;
                         if (other.inactiveMaterial != null) other.SetMaterial(other.inactiveMaterial);
-                        // Leaving that position runs its exit event here too, as it did for the puller.
                         AudioManager.PlaySound(other.exitSound, lever.transform.position);
                         CL_HoldLever.SnapPoint left = other;
                         ButtonSync.RunShared(() => left.onExited?.Invoke(), left.onExited);
@@ -225,7 +213,7 @@ namespace Crew.World
             }
             catch (System.Exception e)
             {
-                // Not left marked as there, or every later pull of it would be skipped as "already there".
+                // Not left marked as there, or every later pull of it would be skipped as "already there"
                 snap.isActive = false;
                 Plugin.Log.LogWarning($"Teammate's lever pull failed here ({id}, {index}): {e.Message}");
             }
@@ -242,7 +230,7 @@ namespace Crew.World
             {
                 return;
             }
-            float angle = Traverse.Create(lever).Field("currentAngle").GetValue<float>();
+            float angle = LeverAngle(lever);
             lastSentAngle[lever] = angle;
             string id = ButtonSync.ObjectId(lever);
             NetSession.Instance.Send(PacketType.LeverAngle, w =>
@@ -268,15 +256,13 @@ namespace Crew.World
             heldLevers.RemoveWhere(l => l == null);
             foreach (CL_HoldLever lever in heldLevers)
             {
-                float angle = Traverse.Create(lever).Field("currentAngle").GetValue<float>();
+                float angle = LeverAngle(lever);
                 if (!lastSentAngle.TryGetValue(lever, out float last) || Mathf.Abs(last - angle) > 0.5f)
                 {
                     SendLever(lever);
                 }
             }
         }
-
-        // ---------------------------------------------------------------- Receiving
 
         private T Find<T>(string id) where T : Component
         {
@@ -362,15 +348,14 @@ namespace Crew.World
                 Plugin.Log.LogInfo("Teammate touched a hand trigger that isn't loaded here: " + id);
                 return;
             }
-            var hasRun = Traverse.Create(trigger).Field("hasRun");
-            if (hasRun.GetValue<bool>())
+            if (HandHasRun(trigger))
             {
                 return;
             }
             ButtonSync.Applying = true;
             try
             {
-                hasRun.SetValue(true);
+                HandHasRun(trigger) = true;
                 ButtonSync.RunShared(() => trigger.onEnter?.Invoke(trigger.transform), trigger.onEnter);
             }
             catch (System.Exception e)
@@ -387,7 +372,6 @@ namespace Crew.World
     [HarmonyPatch]
     internal static class InteractionSyncPatches
     {
-        // Start of a hold: Interact() bumps presses when it actually starts.
         [HarmonyPatch(typeof(CL_HoldButton), nameof(CL_HoldButton.Interact), new System.Type[0])]
         [HarmonyPrefix]
         private static void HoldStartPrefix(CL_HoldButton __instance, out int __state)
@@ -405,7 +389,6 @@ namespace Crew.World
             }
         }
 
-        // Letting go (or finishing, which also stops).
         [HarmonyPatch(typeof(CL_HoldButton), "Stop")]
         [HarmonyPrefix]
         private static void StopPrefix(CL_HoldButton __instance, out bool __state)
@@ -423,7 +406,6 @@ namespace Crew.World
             }
         }
 
-        // Releasing before the end fires failEvent.
         [HarmonyPatch(typeof(CL_HoldButton), nameof(CL_HoldButton.StopInteract))]
         [HarmonyPrefix]
         private static void StopInteractPrefix(CL_HoldButton __instance, out bool __state)
@@ -441,7 +423,6 @@ namespace Crew.World
             }
         }
 
-        // Finishing a hold happens in Update.
         [HarmonyPatch(typeof(CL_HoldButton), nameof(CL_HoldButton.Update))]
         [HarmonyPrefix]
         private static void UpdatePrefix(CL_HoldButton __instance, out bool __state)
@@ -459,7 +440,6 @@ namespace Crew.World
             }
         }
 
-        // A lever reaching a snap point while the local player holds it.
         [HarmonyPatch(typeof(CL_HoldLever.SnapPoint), nameof(CL_HoldLever.SnapPoint.OnEnterState))]
         [HarmonyPrefix]
         private static void SnapPrefix(CL_HoldLever.SnapPoint __instance, CL_HoldLever lever)
@@ -469,7 +449,7 @@ namespace Crew.World
                 return;
             }
             if (Traverse.Create(lever).Field("hands").GetValue<System.Collections.IList>()?.Count > 0
-                && Traverse.Create(lever).Field("hasRunForAFrame").GetValue<bool>())
+                && InteractionSync.LeverRanThisFrame(lever))
             {
                 int index = System.Array.IndexOf(lever.snapPoints, __instance);
                 if (index >= 0)
@@ -479,19 +459,18 @@ namespace Crew.World
             }
         }
 
-        // One-shot hand triggers.
         [HarmonyPatch(typeof(UT_HandTrigger), "OnTriggerEnter")]
         [HarmonyPrefix]
         private static void HandPrefix(UT_HandTrigger __instance, out bool __state)
         {
-            __state = __instance.runOnce && !Traverse.Create(__instance).Field("hasRun").GetValue<bool>();
+            __state = __instance.runOnce && !InteractionSync.HandHasRun(__instance);
         }
 
         [HarmonyPatch(typeof(UT_HandTrigger), "OnTriggerEnter")]
         [HarmonyPostfix]
         private static void HandPostfix(UT_HandTrigger __instance, bool __state)
         {
-            if (__state && Traverse.Create(__instance).Field("hasRun").GetValue<bool>() && InteractionSync.Live)
+            if (__state && InteractionSync.HandHasRun(__instance) && InteractionSync.Live)
             {
                 InteractionSync.Instance.SendHandTouch(__instance);
             }

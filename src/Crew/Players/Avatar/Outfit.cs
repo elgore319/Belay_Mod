@@ -6,18 +6,12 @@ using UnityEngine;
 
 namespace Crew.Players.Avatar
 {
-    /// <summary>
-    /// A player's climber choices beyond gloves: headgear and jacket, headgear, trouser and pack colors. 0 =
-    /// standard (lobby color).
-    /// </summary>
     public struct Outfit
     {
         public int Headgear, Jacket, Hat, Pants, Pack;
 
-        /// <summary>A lore look (<see cref="LoreLooks"/>); 0 is the standard climber.</summary>
         public int Look;
 
-        /// <summary>In Roach Mode right now (not a choice: follows the binding), drawn as the giant roach.</summary>
         public bool Roach;
 
         public bool Same(Outfit o)
@@ -30,7 +24,6 @@ namespace Crew.Players.Avatar
             return Headgear + "," + Jacket + "," + Hat + "," + Pants + "," + Pack + "," + Look + "," + (Roach ? 1 : 0);
         }
 
-        /// <summary>Reads what <see cref="ToString"/> wrote; anything unknown or out of range becomes standard.</summary>
         public static Outfit Parse(string text)
         {
             var o = new Outfit();
@@ -56,16 +49,12 @@ namespace Crew.Players.Avatar
         }
     }
 
-    /// <summary>
-    /// Outfit choices: the local pick (saved in config) and each teammate's (lobby member data).
-    /// </summary>
     public static class Outfits
     {
         private const string Key = "crew_outfit";
 
         public static readonly string[] HeadgearNames = { "Helmet", "Beanie", "Hood up", "Balaclava" };
 
-        /// <summary>Names of the lore looks, for the menu.</summary>
         public static readonly string[] LookNames = System.Array.ConvertAll(LoreLooks.Selectable, l => LoreLooks.All[l].Name);
 
         public struct Swatch
@@ -74,7 +63,7 @@ namespace Crew.Players.Avatar
             public Color Color;
         }
 
-        /// <summary>Index 0 is the standard look; the rest are muted to sit in the game's grimy palette.</summary>
+        // Index 0 is the standard look; the rest are muted to sit in the game's grimy palette
         public static readonly Swatch[] Colors =
         {
             new Swatch { Name = "Standard", Color = Color.clear },
@@ -119,7 +108,6 @@ namespace Crew.Players.Avatar
             return true;
         }
 
-        /// <summary>The local player's outfit.</summary>
         public static Outfit Local
         {
             get
@@ -149,7 +137,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>Shares the local outfit with the lobby when it changes. Cheap; call often.</summary>
         public static void PublishTick()
         {
             if (Time.unscaledTime < nextPublish)
@@ -171,10 +158,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        /// <summary>
-        /// What a teammate wears: their shared choice, the standard look if none was shared, or the local outfit
-        /// for test bots.
-        /// </summary>
         public static Outfit Of(SteamId id)
         {
             if (cache.TryGetValue(id.Value, out KeyValuePair<float, Outfit> hit) && Time.unscaledTime < hit.Key)

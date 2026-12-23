@@ -3,13 +3,8 @@ using HarmonyLib;
 
 namespace Crew.Run
 {
-    /// <summary>
-    /// Anyone reaching the ending wins for the whole team: every other PC (alive, dead or spectating) runs the
-    /// game's own win sequence.
-    /// </summary>
     internal static class WinSync
     {
-        /// <summary>Set while Crew runs a teammate's win here, so it isn't sent back.</summary>
         internal static bool Applying;
         private static bool listening;
 

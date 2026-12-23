@@ -4,13 +4,8 @@ using UnityEngine;
 
 namespace Crew.Players
 {
-    /// <summary>
-    /// Plays a teammate's snapshots back smoothly: drawn a short self-adjusting delay in the past on a curve
-    /// through nearby snapshots (head turns too). If packets stop, the body coasts briefly instead of freezing.
-    /// </summary>
     public class MotionBuffer
     {
-        /// <summary>One snapshot as drawn on this PC, with its world positions resolved this frame.</summary>
         public struct Frame
         {
             public Vector3 Body;
@@ -18,9 +13,7 @@ namespace Crew.Players
             public Vector3 RightHand;
             public float Yaw;
             public float Pitch;
-            /// <summary>Movement of the body relative to whatever it stands on, in meters per second.</summary>
             public Vector3 Velocity;
-            /// <summary>The snapshot whose flags (grips, crouch, held items...) apply now.</summary>
             public PlayerState State;
         }
 
@@ -31,9 +24,7 @@ namespace Crew.Players
         }
 
         private const int Capacity = 32;
-        /// <summary>Furthest the body coasts past the newest snapshot before it waits.</summary>
         private const float MaxExtrapolate = 0.15f;
-        /// <summary>A jump this big between snapshots is a teleport (revive, dev teleport), not movement.</summary>
         private const float TeleportDistance = 8f;
 
         private readonly List<Snapshot> snapshots = new List<Snapshot>(Capacity);
@@ -42,7 +33,6 @@ namespace Crew.Players
         private float playback;
         private bool started;
 
-        /// <summary>How far behind the newest snapshot the body is drawn.</summary>
         public float Delay => Mathf.Clamp(interval * 1.3f + jitter * 2.5f + 0.01f, 0.04f, 0.3f);
 
         public void Add(PlayerState state, float now)
@@ -57,11 +47,10 @@ namespace Crew.Players
                     jitter = Mathf.Lerp(jitter, Mathf.Abs(gap - interval), 0.1f);
                     interval = Mathf.Lerp(interval, gap, 0.1f);
                 }
-                // Packets that land in the same frame still get spread out a little.
                 time = Mathf.Max(now, last + interval * 0.25f);
                 if (gap > 1f)
                 {
-                    // Back from a stall: don't play the stale history.
+                    // Back from a stall: don't play the stale history
                     snapshots.Clear();
                     started = false;
                 }
@@ -73,7 +62,6 @@ namespace Crew.Players
             snapshots.Add(new Snapshot { State = state, Time = time });
         }
 
-        /// <summary>Drops the history so the next frame draws the newest snapshot as it is.</summary>
         public void Reset()
         {
             if (snapshots.Count > 1)
@@ -83,7 +71,6 @@ namespace Crew.Players
             started = false;
         }
 
-        /// <summary>Advances the playback clock by <paramref name="dt"/> and samples the body at it.</summary>
         public Frame Sample(float now, float dt)
         {
             float target = now - Delay;
@@ -94,12 +81,10 @@ namespace Crew.Players
             }
             else
             {
-                // Run the clock a touch fast or slow to settle on the target delay without a visible jump.
                 float error = target - playback;
                 playback += dt * (1f + Mathf.Clamp(error * 4f, -0.15f, 0.15f));
             }
 
-            // Old snapshots are only needed as the curve's lead-in.
             while (snapshots.Count > 3 && snapshots[1].Time < playback - 0.05f)
             {
                 snapshots.RemoveAt(0);
@@ -129,7 +114,7 @@ namespace Crew.Players
             Vector3 p1 = Body(sa.State), p2 = Body(sb.State);
             if ((p2 - p1).sqrMagnitude > TeleportDistance * TeleportDistance)
             {
-                // A teleport: be there at once instead of flying across the map.
+                // A teleport: be there at once instead of flying across the map
                 Frame jump = Resolve(sb.State, Vector3.zero);
                 return jump;
             }
@@ -152,10 +137,7 @@ namespace Crew.Players
             };
         }
 
-        /// <summary>
-        /// Curve slope at snapshot <paramref name="index"/> (Catmull-Rom from neighbours), clamped so sudden stops
-        /// don't overshoot into walls.
-        /// </summary>
+        // Curve slope at snapshot index, clamped so sudden stops don't overshoot into walls
         private Vector3 Tangent(int index, Vector3 p1, Vector3 p2, float span, Vector3 segment)
         {
             int before = index - 1, after = index + 1;
@@ -208,7 +190,7 @@ namespace Crew.Players
             }
             if (ahead > MaxExtrapolate)
             {
-                // Stalled: let the walk cycle wind down instead of running on the spot.
+                // Stalled: let the walk cycle wind down instead of running on the spot
                 frame.Velocity = Vector3.zero;
             }
             return frame;
@@ -228,9 +210,6 @@ namespace Crew.Players
             };
         }
 
-        /// <summary>
-        /// A snapshot's body position on this PC. Elevator riders are placed on our own copy of the elevator.
-        /// </summary>
         public static Vector3 Body(PlayerState state)
         {
             Transform platform = PlatformRide.Resolve(state.PlatformId);

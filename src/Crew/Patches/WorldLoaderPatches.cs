@@ -3,9 +3,6 @@ using HarmonyLib;
 
 namespace Crew.Patches
 {
-    /// <summary>
-    /// Same level layout for the whole lobby: feed WorldLoader the lobby seed before each run is generated.
-    /// </summary>
     [HarmonyPatch(typeof(WorldLoader))]
     internal static class WorldLoaderPatches
     {
@@ -23,10 +20,6 @@ namespace Crew.Patches
             Plugin.Log.LogInfo("Using lobby seed " + net.Seed);
         }
 
-        /// <summary>
-        /// WorldLoader reseeds from a field it bumps each time it builds more map, and each PC does that at
-        /// different moments, so seeds drifted. Seed from the lobby seed plus the level count instead.
-        /// </summary>
         [HarmonyPatch("GenerateLevels")]
         [HarmonyPrefix]
         private static void SeedEachBuild(WorldLoader.BranchInfo branch, WorldLoader.GenerationParameters genParams, ref int ___seed)
@@ -44,8 +37,6 @@ namespace Crew.Patches
             int seed;
             unchecked
             {
-                // A branch built later on one PC than another still gets the same levels, and so does every
-                // later build in that branch: count levels within the branch, not across the whole map.
                 seed = World.ShortcutSync.BuildSeed
                     ?? (net.Seed * 486187739 + BranchKeys.CountOf(branch) * 16777619 + BranchKeys.SaltOf(branch) * 31 + 0x2F1);
             }
@@ -56,7 +47,7 @@ namespace Crew.Patches
             ___seed = seed - offset;
         }
 
-        /// <summary>The save system bumps the seed on some restarts; that would split the lobby.</summary>
+        // The save system bumps the seed on some restarts; that would split the lobby
         [HarmonyPatch("IncrementSeed")]
         [HarmonyPrefix]
         private static bool BlockSeedIncrement()

@@ -9,14 +9,6 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    /// <summary>
-    /// The Teeth, the Face and the Hunter are run by the host only. Before, every PC ran its own copy and the host
-    /// just nudged its position, so each player saw them leap, burrow, hunt and turn on their own. Now the host
-    /// streams each one's body, model, state and animation, and on other PCs the copy is a puppet: its own
-    /// movement and decisions are switched off and it follows the host's. Each PC's copy still bites, hurts and
-    /// kills its own player where the host's creature reaches them. A copy the host has but this PC doesn't is
-    /// spawned here, and one the host gets rid of goes here too.
-    /// </summary>
     public class CreatureSync : MonoBehaviour
     {
         public static CreatureSync Instance { get; private set; }
@@ -30,10 +22,8 @@ namespace Crew.World
 
         private const byte KindTeeth = 0, KindFace = 1, KindHunter = 2;
 
-        /// <summary>The copies on this PC that follow the host's.</summary>
         internal static readonly HashSet<AIGameEntity> Puppets = new HashSet<AIGameEntity>();
 
-        /// <summary>Set while this PC applies the host's state change to a puppet.</summary>
         internal static bool ApplyingState;
 
         internal static bool Handles(GameEntity e) => e is DEN_Teeth || e is DEN_Face || e is DEN_Hunter;
@@ -45,12 +35,10 @@ namespace Crew.World
         private static readonly AccessTools.FieldRef<DEN_Teeth, bool> TeethLocked = AccessTools.FieldRefAccess<DEN_Teeth, bool>("locked");
         private static readonly AccessTools.FieldRef<AIGameEntity, AIStateComponent> CurrentState = AccessTools.FieldRefAccess<AIGameEntity, AIStateComponent>("currentState");
 
-        // Host
         private readonly Dictionary<AIGameEntity, int> netIds = new Dictionary<AIGameEntity, int>();
         private int nextNetId = 1;
         private float nextSend;
 
-        // Other PCs
         private class Copy
         {
             public byte Kind;
@@ -114,8 +102,6 @@ namespace Crew.World
             try { CheckCopies(); } catch (System.Exception e) { Plugin.Log.LogWarning("Creature copies: " + e.Message); }
         }
 
-        // ---------------------------------------------------------------- Host
-
         private static IEnumerable<AIGameEntity> HostCreatures()
         {
             DEN_Teeth teeth = DEN_Teeth.instance;
@@ -144,7 +130,6 @@ namespace Crew.World
             var list = new List<AIGameEntity>(HostCreatures());
             if (list.Count > MaxPerPacket)
             {
-                // More than fit in one packet: take turns, so every creature is still heard well within GoneAfter.
                 int start = (sendRotation++ * MaxPerPacket) % list.Count;
                 var turn = new List<AIGameEntity>(MaxPerPacket);
                 for (int i = 0; i < MaxPerPacket; i++)
@@ -210,7 +195,7 @@ namespace Crew.World
                 }
                 case DEN_Hunter hunter:
                 {
-                    // Bit 1: frozen (it can't catch anyone). Older versions ignore the flags here.
+                    // Bit 1: frozen
                     w.Write((byte)(BindingHunter.Frozen(hunter) ? 1 : 0));
                     w.Write(hunter.health);
                     break;
@@ -226,7 +211,6 @@ namespace Crew.World
 
         private static Quaternion ReadRot(BinaryReader r) => new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
 
-        /// <summary>After a revive on another PC: the host's Teeth backs off, like it does when hurt.</summary>
         private void HandleRequest(SteamId origin, BinaryReader r)
         {
             string what = r.ReadString();
@@ -246,7 +230,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>Called on this PC after its player is revived.</summary>
         internal static void AfterRevive()
         {
             DEN_Teeth teeth = DEN_Teeth.instance;
@@ -256,8 +239,6 @@ namespace Crew.World
             }
         }
 
-        // ---------------------------------------------------------------- Other PCs
-
         private void HandleStates(SteamId origin, BinaryReader r)
         {
             if (origin == NetSession.LocalId || origin != NetSession.Instance.HostId || NetSession.Instance.IsHost || !Live)
@@ -266,7 +247,6 @@ namespace Crew.World
             }
             if (lastHost != origin)
             {
-                // A new host numbers its creatures afresh: the old ids mean other creatures now.
                 if (lastHost.Value != 0)
                 {
                     ReleaseAll();
@@ -346,7 +326,7 @@ namespace Crew.World
                 float score = Vector3.Distance(here, c.Pos);
                 if (EnemySync.Instance != null && Vector3.Distance(EnemySync.Instance.SpawnOf(e), spawn) < 5f)
                 {
-                    score -= 1000f; // same spawn spot: surely the same one
+                    score -= 1000f;
                 }
                 if (score < bestScore)
                 {
@@ -356,7 +336,7 @@ namespace Crew.World
             }
             if (best == null && c.Kind == KindTeeth && DEN_Teeth.instance != null && !DEN_Teeth.instance.dead)
             {
-                // The game only keeps one Teeth (a second one removes itself): take it over from the old copy.
+                // The game only keeps one Teeth: take it over from the old copy
                 foreach (Copy other in copies.Values)
                 {
                     if (other != c && other.Enemy == DEN_Teeth.instance)
@@ -378,7 +358,6 @@ namespace Crew.World
             c.Enemy = best;
             c.Body = best.GetComponent<Rigidbody>();
             c.Placed = false;
-            // A different creature: it hasn't been put in the host's state yet.
             c.State = "";
             c.GeoActive = true;
             Puppets.Add(best);
@@ -416,7 +395,7 @@ namespace Crew.World
             return false;
         }
 
-        /// <summary>The host has one and this PC doesn't (it never passed the spot that brings it): make one.</summary>
+        // The host has one and this PC doesn't: make one
         private AIGameEntity SpawnHere(Copy c)
         {
             if (Time.unscaledTime < c.NextSpawnTry)
@@ -439,7 +418,6 @@ namespace Crew.World
             }
             try
             {
-                // Put the whole prefab down so the creature lands where the host's is.
                 Transform root = prefab.transform.root;
                 Vector3 offset = prefab.transform.position - root.position;
                 GameObject made = Instantiate(root.gameObject, at - offset, root.rotation);
@@ -468,7 +446,7 @@ namespace Crew.World
             {
                 if (!(o is AIGameEntity e) || e.gameObject.scene.IsValid())
                 {
-                    continue; // something in the world, not a prefab
+                    continue;
                 }
                 if (EnemySync.KindOf(e) == kindName)
                 {
@@ -489,7 +467,6 @@ namespace Crew.World
                 bool leaping = (flags & 8) != 0;
                 if (leaping && !wasLeaping)
                 {
-                    // Winding up a leap: the host's jump itself comes through as its position.
                     a?.SetTrigger("leap");
                     teeth.clipHandler?.PlaySound("teeth:grunt");
                 }
@@ -500,7 +477,6 @@ namespace Crew.World
                 bool geoActive = (flags & 1) != 0;
                 if (geoActive && !c.GeoActive && state == "burrow")
                 {
-                    // Coming back up out of a burrow.
                     a?.SetTrigger("burrowend");
                     teeth.clipHandler?.PlaySound("teeth:burrowend");
                     CL_CameraControl.ShakeAtPosition(teeth.transform.position, 0.2f, 15f);
@@ -542,10 +518,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>
-        /// The Teeth's burrow runs a long routine that moves it to a burrow near this PC's player, so on a puppet
-        /// it's played as just its sounds and animation; the host decides where it comes back up.
-        /// </summary>
         private static void TeethState(DEN_Teeth teeth, string before, string state)
         {
             AIStateComponent current = CurrentState(teeth);
@@ -595,14 +567,12 @@ namespace Crew.World
                 Copy c = pair.Value;
                 if (hostQuiet)
                 {
-                    // Not hearing from the host at all: let the copies act on their own again.
                     Unpuppet(c);
                     (done ??= new List<int>()).Add(pair.Key);
                     continue;
                 }
                 if (Time.unscaledTime - c.LastHeard > GoneAfter)
                 {
-                    // The host's is gone (killed, despawned): this one goes too.
                     if (c.Enemy != null && !c.Enemy.dead)
                     {
                         Plugin.Log.LogInfo($"The host's {Name(c.Kind)} is gone, removing it here");
@@ -689,8 +659,6 @@ namespace Crew.World
                         case DEN_Hunter hunter:
                             hunter.health = Mathf.Min(c.Value, hunter.maxHealth);
                             if (snap && c.Placed) hunter.ResetSegments();
-                            // Its own movement is off here, and that's where it catches you.
-                            // Not while the host's is frozen or this PC's level keeps Hunters away from here.
                             if (me != null && !me.dead && Vector3.Distance(me.transform.position, pos) < 2f
                                 && (c.Flags & 1) == 0 && !BindingHunter.Frozen(hunter)
                                 && !BindingHunter.SafeHere(me.transform.position, pos))
@@ -729,7 +697,6 @@ namespace Crew.World
                 snap ? c.GeoRot : Quaternion.Slerp(geo.rotation, c.GeoRot, k));
         }
 
-        /// <summary>Right after the Teeth's own Update, before its animation runs: use the host's animation.</summary>
         internal static void AfterTeethUpdate(DEN_Teeth teeth)
         {
             if (Instance == null || !Puppets.Contains(teeth) || teeth.anim == null)
@@ -783,8 +750,6 @@ namespace Crew.World
         private static string Name(byte kind) => kind == KindTeeth ? "the Teeth" : kind == KindFace ? "the Face" : "the Hunter";
     }
 
-    // ---------------------------------------------------------------- Puppets don't think for themselves
-
     [HarmonyPatch]
     internal static class CreaturePuppetPatches
     {
@@ -825,11 +790,10 @@ namespace Crew.World
         [HarmonyPrefix]
         private static bool HunterTrack(DEN_Hunter __instance) => !CreatureSync.IsPuppet(__instance);
 
-        /// <summary>A puppet only changes state when the host's does.</summary>
         [HarmonyPatch(typeof(AIGameEntity), nameof(AIGameEntity.ChangeState))]
         [HarmonyPrefix]
         private static bool ChangeState(AIGameEntity __instance) => CreatureSync.ApplyingState || !CreatureSync.IsPuppet(__instance)
-            || CurrentStateOf(__instance) == null; // its first state: without one its Update throws every frame
+            || CurrentStateOf(__instance) == null;
 
         private static readonly AccessTools.FieldRef<AIGameEntity, DarkMachine.AI.AIStateComponent> CurrentStateOf =
             AccessTools.FieldRefAccess<AIGameEntity, DarkMachine.AI.AIStateComponent>("currentState");
@@ -837,10 +801,7 @@ namespace Crew.World
         private static readonly AccessTools.FieldRef<DEN_Face, float> HeadDistance = AccessTools.FieldRefAccess<DEN_Face, float>("headDistance");
         private static readonly AccessTools.FieldRef<DEN_Face, GameEntity> TargetEntity = AccessTools.FieldRefAccess<DEN_Face, GameEntity>("targetEntity");
 
-        /// <summary>
-        /// On the host, a Face chasing a teammate has no entity to hurt, and the game then never updates how far its
-        /// head is from its target, which sets its speed. Keep that distance right.
-        /// </summary>
+        // Host: a Face chasing a teammate never updates its head distance, so do it here
         [HarmonyPatch(typeof(DEN_Face), "TargetCollisionCheck")]
         [HarmonyPostfix]
         private static void FaceDistance(DEN_Face __instance)
@@ -851,7 +812,6 @@ namespace Crew.World
             }
         }
 
-        /// <summary>A teammate's hit replayed here doesn't freeze this PC's game for a moment.</summary>
         [HarmonyPatch(typeof(CL_GameManager), nameof(CL_GameManager.FreezeForTime))]
         [HarmonyPrefix]
         private static bool NoFreezeOnReplay() => !EnemySync.Applying;
