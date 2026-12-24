@@ -20,7 +20,7 @@ namespace Crew.Net
 
         public static RunInfo Parse(string raw)
         {
-            var run = new RunInfo { Settings = new List<string>() };
+            RunInfo run = new RunInfo { Settings = new List<string>() };
             if (string.IsNullOrEmpty(raw))
             {
                 return run;

@@ -98,7 +98,6 @@ namespace Crew.World
             return false;
         }
 
-        // The spawn point of the built level nearest this spot, or null
         internal static Vector3? NearestBuiltSpot(Vector3 worldPos)
         {
             WorldLoader loader = WorldLoader.instance;

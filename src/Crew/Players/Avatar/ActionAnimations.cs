@@ -142,7 +142,7 @@ namespace Crew.Players.Avatar
 
         public static Sample Evaluate(PlayerAction action, float elapsed)
         {
-            var sample = new Sample { AtMouth = action == PlayerAction.Eat };
+            Sample sample = new Sample { AtMouth = action == PlayerAction.Eat };
             Key[] keys = KeysOf(action);
             if (keys == null || !Playing(action, elapsed))
             {

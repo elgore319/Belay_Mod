@@ -36,11 +36,11 @@ namespace Crew.Run
 
         public static string Capture()
         {
-            var flags = new List<string>();
-            var unlocks = new List<string>();
-            var upgrades = new List<string>();
-            var wonModes = new List<string>();
-            var codes = new List<string>();
+            List<string> flags = new List<string>();
+            List<string> unlocks = new List<string>();
+            List<string> upgrades = new List<string>();
+            List<string> wonModes = new List<string>();
+            List<string> codes = new List<string>();
             Capturing = true;
             try
             {
@@ -56,7 +56,7 @@ namespace Crew.Run
                         else if (f.value) flags.Add(f.name);
                     }
                 }
-                var dict = Traverse.Create(typeof(CL_ProgressionManager)).Field("progressionDict").GetValue<Dictionary<string, ProgressionUnlock>>();
+                Dictionary<string, ProgressionUnlock> dict = Traverse.Create(typeof(CL_ProgressionManager)).Field("progressionDict").GetValue<Dictionary<string, ProgressionUnlock>>();
                 if (dict != null)
                 {
                     foreach (KeyValuePair<string, ProgressionUnlock> kv in dict)
@@ -94,7 +94,7 @@ namespace Crew.Run
             }
             bool all = SettingsManager.settings != null && SettingsManager.settings.unlockAll;
 
-            var sb = new StringBuilder();
+            StringBuilder sb = new StringBuilder();
             sb.Append("A:").Append(all ? '1' : '0').Append('\n');
             sb.Append("M:").Append(string.Join("|", wonModes)).Append('\n');
             sb.Append("D:").Append(string.Join("|", codes)).Append('\n');
@@ -107,15 +107,15 @@ namespace Crew.Run
         public static string CaptureTeam(M_Gamemode mode)
         {
             string own = Capture();
-            var flags = new HashSet<string>();
-            var unlocks = new HashSet<string>();
-            var upgrades = new HashSet<string>();
-            var wonModes = new HashSet<string>();
+            HashSet<string> flags = new HashSet<string>();
+            HashSet<string> unlocks = new HashSet<string>();
+            HashSet<string> upgrades = new HashSet<string>();
+            HashSet<string> wonModes = new HashSet<string>();
             string codes = "";
             bool all = false;
             int teammates = 0;
             NetSession net = NetSession.Instance;
-            var texts = new List<string> { own };
+            List<string> texts = new List<string> { own };
             if (net != null)
             {
                 foreach (Steamworks.SteamId id in net.MemberIds())
@@ -153,7 +153,7 @@ namespace Crew.Run
                 try { hasWon = mode.HasWonGamemode(); } catch { } finally { Capturing = false; }
             }
 
-            var sb = new StringBuilder();
+            StringBuilder sb = new StringBuilder();
             sb.Append("W:").Append(hasWon ? '1' : '0').Append('\n');
             sb.Append("A:").Append(all ? '1' : '0').Append('\n');
             sb.Append("D:").Append(codes).Append('\n');
@@ -247,7 +247,7 @@ namespace Crew.Run
         {
             if (!Active || gMan == null || gMan.sessionFlags == null) return;
             int turnedOn = 0, turnedOff = 0;
-            var present = new HashSet<string>();
+            HashSet<string> present = new HashSet<string>();
             foreach (CL_GameManager.SessionFlag f in gMan.sessionFlags)
             {
                 if (f == null || string.IsNullOrEmpty(f.name)) continue;
@@ -307,7 +307,7 @@ namespace Crew.Run
             {
                 return true;
             }
-            var session = Traverse.Create(CL_GameManager.gMan).Field("sessionFlagDict").GetValue() as System.Collections.IDictionary;
+            System.Collections.IDictionary session = Traverse.Create(CL_GameManager.gMan).Field("sessionFlagDict").GetValue() as System.Collections.IDictionary;
             if (session != null && session.Contains(name))
             {
                 return true;

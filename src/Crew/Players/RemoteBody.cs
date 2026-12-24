@@ -6,7 +6,6 @@ namespace Crew.Players
 {
     public class RemoteBody : MonoBehaviour, Damageable
     {
-        // The player's capsule, at the game's player scale
         public static float Radius => 0.32f * PlayerSize.Scale;
         public static float Height => 1.5f * PlayerSize.Scale;
 
@@ -27,10 +26,10 @@ namespace Crew.Players
 
         public static RemoteBody Create(RemotePlayer owner)
         {
-            var go = new GameObject("Body");
+            GameObject go = new GameObject("Body");
             go.transform.SetParent(owner.transform, false);
             go.layer = PlayerContact.BodyLayer;
-            var result = go.AddComponent<RemoteBody>();
+            RemoteBody result = go.AddComponent<RemoteBody>();
             result.Owner = owner;
             result.Build();
             World.PropSync.Instance?.OnBodyCreated(result);
@@ -49,7 +48,7 @@ namespace Crew.Players
             body.useGravity = false;
             body.interpolation = RigidbodyInterpolation.None;
 
-            var tagger = gameObject.AddComponent<ObjectTagger>();
+            ObjectTagger tagger = gameObject.AddComponent<ObjectTagger>();
             tagger.tags = new List<string> { "Handhold", "Damageable" };
 
             Handhold = gameObject.AddComponent<CL_Handhold>();

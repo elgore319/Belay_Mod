@@ -43,7 +43,7 @@ namespace Crew.UI
 
         public static void Refresh()
         {
-            var byFile = new Dictionary<string, ModEntry>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, ModEntry> byFile = new Dictionary<string, ModEntry>(StringComparer.OrdinalIgnoreCase);
             string ownPath = System.IO.Path.GetFullPath(typeof(Plugin).Assembly.Location);
 
             foreach (PluginInfo info in Chainloader.PluginInfos.Values)

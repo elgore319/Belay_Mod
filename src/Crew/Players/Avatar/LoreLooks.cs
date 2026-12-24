@@ -14,7 +14,6 @@ namespace Crew.Players.Avatar
             public string Blurb;
             public Color Jacket, Trim, Pants, Pack, Hat, Accent, Flesh, Boot, Glove;
             public float Grime;
-            // Set for looks that wear one of the game's own models
             public string Model;
         }
 
@@ -327,8 +326,8 @@ namespace Crew.Players.Avatar
         {
             const int Segments = 20;
             const float Thick = 0.009f;
-            var inner = new Vector3[Segments + 1];
-            var outer = new Vector3[Segments + 1];
+            Vector3[] inner = new Vector3[Segments + 1];
+            Vector3[] outer = new Vector3[Segments + 1];
             for (int i = 0; i <= Segments; i++)
             {
                 float a = i * 2f * Mathf.PI / Segments;
@@ -533,7 +532,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        // The look's coat skirt, or false
         public static bool SkirtShape(int look, out float hem, out float flare, out float back)
         {
             back = 0f;
@@ -674,7 +672,7 @@ namespace Crew.Players.Avatar
                     for (int seg = 1; seg <= 4; seg++)
                     {
                         float t = seg / 4f;
-                        var p = new Vector3(side * (0.012f + reach * t), y - 0.03f * t * t, 0.138f - 0.035f * t * t);
+                        Vector3 p = new Vector3(side * (0.012f + reach * t), y - 0.03f * t * t, 0.138f - 0.035f * t * t);
                         k.Tube(prev, p, 0.008f, 0.008f, 5);
                         prev = p;
                     }

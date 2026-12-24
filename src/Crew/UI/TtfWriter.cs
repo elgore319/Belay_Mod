@@ -25,7 +25,7 @@ namespace Crew.UI
         {
             int upp = unitsPerPixel;
             int unitsPerEm = pixelsPerEm * upp;
-            var sorted = new List<Glyph>(glyphs);
+            List<Glyph> sorted = new List<Glyph>(glyphs);
             sorted.RemoveAll(g => g.Codepoint <= 0 || g.Codepoint > 0xFFFE);
             sorted.Sort((a, b) => a.Codepoint.CompareTo(b.Codepoint));
             for (int i = sorted.Count - 1; i > 0; i--)
@@ -37,10 +37,10 @@ namespace Crew.UI
             }
 
             int numGlyphs = sorted.Count + 1;
-            var glyf = new MemoryStream();
-            var loca = new List<uint> { 0 };
-            var advances = new List<int> { 0 };
-            var lsbs = new List<int> { 0 };
+            MemoryStream glyf = new MemoryStream();
+            List<uint> loca = new List<uint> { 0 };
+            List<int> advances = new List<int> { 0 };
+            List<int> lsbs = new List<int> { 0 };
             int maxPoints = 0, maxContours = 0;
             int xMinAll = 0, yMinAll = 0, xMaxAll = 0, yMaxAll = 0, advMax = 0;
             bool any = false;
@@ -59,7 +59,7 @@ namespace Crew.UI
                     continue;
                 }
                 int xMin = int.MaxValue, yMin = int.MaxValue, xMax = int.MinValue, yMax = int.MinValue;
-                var pts = new List<int[]>();
+                List<int[]> pts = new List<int[]>();
                 foreach (Rect r in rects)
                 {
                     int x0 = (g.Left + r.X0) * upp, x1 = (g.Left + r.X1) * upp;
@@ -84,7 +84,7 @@ namespace Crew.UI
                 maxPoints = Math.Max(maxPoints, pts.Count);
                 maxContours = Math.Max(maxContours, rects.Count);
 
-                var w = new BigEndian(glyf);
+                BigEndian w = new BigEndian(glyf);
                 w.I16(rects.Count);
                 w.I16(xMin); w.I16(yMin); w.I16(xMax); w.I16(yMax);
                 for (int i = 0; i < rects.Count; i++)
@@ -117,10 +117,10 @@ namespace Crew.UI
 
             int ascent = ascentPx * upp;
             int descent = Math.Abs(descentPx) * upp;
-            var tables = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
+            SortedDictionary<string, byte[]> tables = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
 
             {
-                var s = new MemoryStream(); var w = new BigEndian(s);
+                MemoryStream s = new MemoryStream(); BigEndian w = new BigEndian(s);
                 w.U32(0x00010000); w.U32(0x00010000); w.U32(0); w.U32(0x5F0F3CF5);
                 w.U16(0x000B); w.U16(unitsPerEm);
                 w.U32(0); w.U32(0); w.U32(0); w.U32(0);
@@ -129,7 +129,7 @@ namespace Crew.UI
                 tables["head"] = s.ToArray();
             }
             {
-                var s = new MemoryStream(); var w = new BigEndian(s);
+                MemoryStream s = new MemoryStream(); BigEndian w = new BigEndian(s);
                 w.U32(0x00010000); w.I16(ascent); w.I16(-descent); w.I16(0);
                 w.U16(advMax); w.I16(Math.Min(0, xMinAll)); w.I16(0); w.I16(xMaxAll);
                 w.I16(1); w.I16(0); w.I16(0);
@@ -138,13 +138,13 @@ namespace Crew.UI
                 tables["hhea"] = s.ToArray();
             }
             {
-                var s = new MemoryStream(); var w = new BigEndian(s);
+                MemoryStream s = new MemoryStream(); BigEndian w = new BigEndian(s);
                 w.U32(0x00010000); w.U16(numGlyphs); w.U16(maxPoints); w.U16(maxContours);
                 w.U16(0); w.U16(0); w.U16(2); w.U16(0); w.U16(0); w.U16(0); w.U16(0); w.U16(0); w.U16(0); w.U16(0); w.U16(0);
                 tables["maxp"] = s.ToArray();
             }
             {
-                var s = new MemoryStream(); var w = new BigEndian(s);
+                MemoryStream s = new MemoryStream(); BigEndian w = new BigEndian(s);
                 for (int i = 0; i < numGlyphs; i++)
                 {
                     w.U16(advances[i]); w.I16(lsbs[i]);
@@ -152,7 +152,7 @@ namespace Crew.UI
                 tables["hmtx"] = s.ToArray();
             }
             {
-                var s = new MemoryStream(); var w = new BigEndian(s);
+                MemoryStream s = new MemoryStream(); BigEndian w = new BigEndian(s);
                 foreach (uint o in loca)
                 {
                     w.U32(o);
@@ -166,7 +166,7 @@ namespace Crew.UI
             }
             tables["cmap"] = Cmap(sorted);
             {
-                var s = new MemoryStream(); var w = new BigEndian(s);
+                MemoryStream s = new MemoryStream(); BigEndian w = new BigEndian(s);
                 int avg = sorted.Count > 0 ? advances[1] : unitsPerEm / 2;
                 w.U16(4); w.I16(avg); w.U16(400); w.U16(5); w.U16(0);
                 for (int i = 0; i < 10; i++)
@@ -188,7 +188,7 @@ namespace Crew.UI
             }
             tables["name"] = Name(family);
             {
-                var s = new MemoryStream(); var w = new BigEndian(s);
+                MemoryStream s = new MemoryStream(); BigEndian w = new BigEndian(s);
                 w.U32(0x00030000); w.U32(0); w.I16(-upp); w.I16(upp); w.U32(1); w.U32(0); w.U32(0); w.U32(0); w.U32(0);
                 tables["post"] = s.ToArray();
             }
@@ -198,16 +198,16 @@ namespace Crew.UI
 
         private static List<Rect> Rectangles(bool[,] pixels)
         {
-            var result = new List<Rect>();
+            List<Rect> result = new List<Rect>();
             if (pixels == null)
             {
                 return result;
             }
             int w = pixels.GetLength(0), h = pixels.GetLength(1);
-            var open = new Dictionary<long, int>();
+            Dictionary<long, int> open = new Dictionary<long, int>();
             for (int y = 0; y < h; y++)
             {
-                var next = new Dictionary<long, int>();
+                Dictionary<long, int> next = new Dictionary<long, int>();
                 int x = 0;
                 while (x < w)
                 {
@@ -242,9 +242,9 @@ namespace Crew.UI
 
         private static byte[] Cmap(List<Glyph> sorted)
         {
-            var starts = new List<int>();
-            var ends = new List<int>();
-            var deltas = new List<int>();
+            List<int> starts = new List<int>();
+            List<int> ends = new List<int>();
+            List<int> deltas = new List<int>();
             for (int i = 0; i < sorted.Count; i++)
             {
                 int code = sorted[i].Codepoint;
@@ -266,7 +266,7 @@ namespace Crew.UI
                 searchRange *= 2;
                 entrySelector++;
             }
-            var sub = new MemoryStream(); var w = new BigEndian(sub);
+            MemoryStream sub = new MemoryStream(); BigEndian w = new BigEndian(sub);
             int length = 16 + segCount * 8;
             w.U16(4); w.U16(length); w.U16(0);
             w.U16(segCount * 2); w.U16(searchRange); w.U16(entrySelector); w.U16(segCount * 2 - searchRange);
@@ -277,7 +277,7 @@ namespace Crew.UI
             for (int i = 0; i < segCount; i++) w.U16(0);
             byte[] subtable = sub.ToArray();
 
-            var s = new MemoryStream(); var h = new BigEndian(s);
+            MemoryStream s = new MemoryStream(); BigEndian h = new BigEndian(s);
             h.U16(0); h.U16(2);
             h.U16(0); h.U16(3); h.U32(4 + 8 * 2);
             h.U16(3); h.U16(1); h.U32(4 + 8 * 2);
@@ -287,7 +287,7 @@ namespace Crew.UI
 
         private static byte[] Name(string family)
         {
-            var records = new List<KeyValuePair<int, string>>
+            List<KeyValuePair<int, string>> records = new List<KeyValuePair<int, string>>
             {
                 new KeyValuePair<int, string>(1, family),
                 new KeyValuePair<int, string>(2, "Regular"),
@@ -295,10 +295,10 @@ namespace Crew.UI
                 new KeyValuePair<int, string>(4, family),
                 new KeyValuePair<int, string>(6, family.Replace(" ", "")),
             };
-            var strings = new MemoryStream();
-            var s = new MemoryStream(); var w = new BigEndian(s);
+            MemoryStream strings = new MemoryStream();
+            MemoryStream s = new MemoryStream(); BigEndian w = new BigEndian(s);
             w.U16(0); w.U16(records.Count); w.U16(6 + 12 * records.Count);
-            foreach (var r in records)
+            foreach (KeyValuePair<int, string> r in records)
             {
                 byte[] text = Encoding.BigEndianUnicode.GetBytes(r.Value);
                 w.U16(3); w.U16(1); w.U16(0x409); w.U16(r.Key); w.U16(text.Length); w.U16((int)strings.Length);
@@ -318,11 +318,11 @@ namespace Crew.UI
                 entrySelector++;
             }
             searchRange *= 16;
-            var s = new MemoryStream(); var w = new BigEndian(s);
+            MemoryStream s = new MemoryStream(); BigEndian w = new BigEndian(s);
             w.U32(0x00010000); w.U16(count); w.U16(searchRange); w.U16(entrySelector); w.U16(count * 16 - searchRange);
             int offset = 12 + 16 * count;
             int headOffset = 0;
-            foreach (var t in tables)
+            foreach (KeyValuePair<string, byte[]> t in tables)
             {
                 s.Write(Encoding.ASCII.GetBytes(t.Key), 0, 4);
                 w.U32(Checksum(t.Value)); w.U32((uint)offset); w.U32((uint)t.Value.Length);
@@ -332,7 +332,7 @@ namespace Crew.UI
                 }
                 offset += (t.Value.Length + 3) & ~3;
             }
-            foreach (var t in tables)
+            foreach (KeyValuePair<string, byte[]> t in tables)
             {
                 s.Write(t.Value, 0, t.Value.Length);
                 while (s.Length % 4 != 0)

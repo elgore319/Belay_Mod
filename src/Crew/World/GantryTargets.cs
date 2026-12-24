@@ -26,7 +26,7 @@ namespace Crew.World
             {
                 return mode;
             }
-            var names = new List<string>();
+            List<string> names = new List<string>();
             M_Level level = g.GetComponentInParent<M_Level>(true);
             if (level == null && WorldLoader.instance != null)
             {

@@ -34,7 +34,6 @@ namespace Crew.Dev
         private static bool levelLoading;
         private float levelArrived = -1f;
 
-        // "levels: a b c" in the flag file: load each level alone (level tester) while hosting and photograph it
         private void RunLevelQueue()
         {
             if (levelQueue == null)
@@ -113,11 +112,10 @@ namespace Crew.Dev
                 Plugin.Log.LogWarning("[Dev] Photo tour: can't load " + name);
                 return;
             }
-            var args = HarmonyLib.Traverse.Create(typeof(CL_GameManager)).Field("gamemodeArgs").GetValue<List<string>>();
+            List<string> args = HarmonyLib.Traverse.Create(typeof(CL_GameManager)).Field("gamemodeArgs").GetValue<List<string>>();
             args?.Clear();
             args?.Add(name);
             CL_GameManager.gamemode = tester;
-            // A new run each time, or the team's level list from the last load is reused
             Run.RunFlow.Instance?.HostStartingRun(tester);
             levelLoading = true;
             levelArrived = -1f;
@@ -220,7 +218,6 @@ namespace Crew.Dev
             for (int step = 0; step < MaxTourSteps; step++)
             {
                 status = $"Touring: level {step + 1}";
-                // Placement scans run every two seconds; give the new level time to be placed into.
                 yield return new WaitForSecondsRealtime(4.5f);
                 yield return ShootAll(false);
                 player = ENT_Player.playerObject;
@@ -259,7 +256,7 @@ namespace Crew.Dev
         private IEnumerator ShootAll(bool finish)
         {
             Begin();
-            var todo = new List<(Object key, string kind, M_Level level, Bounds bounds, Vector3 front, string note)>();
+            List<(Object key, string kind, M_Level level, Bounds bounds, Vector3 front, string note)> todo = new List<(Object key, string kind, M_Level level, Bounds bounds, Vector3 front, string note)>();
             foreach (VoteTerminalMarker m in new List<VoteTerminalMarker>(VoteTerminal.All()))
             {
                 if (m == null || shot.Contains(m) || !m.gameObject.activeInHierarchy) continue;
@@ -278,7 +275,7 @@ namespace Crew.Dev
                 if (m == null || shot.Contains(m) || !m.gameObject.activeInHierarchy) continue;
                 todo.Add((m, "chamber", m.Level, RenderBounds(m.gameObject), m.transform.forward, ""));
             }
-            foreach (var item in todo)
+            foreach ((Object key, string kind, M_Level level, Bounds bounds, Vector3 front, string note) item in todo)
             {
                 if (item.key == null) continue;
                 shot.Add(item.key);
@@ -316,7 +313,7 @@ namespace Crew.Dev
         private static Bounds RenderBounds(GameObject go)
         {
             bool any = false;
-            var b = new Bounds(go.transform.position + Vector3.up, Vector3.one);
+            Bounds b = new Bounds(go.transform.position + Vector3.up, Vector3.one);
             foreach (Renderer r in go.GetComponentsInChildren<Renderer>())
             {
                 if (r is ParticleSystemRenderer) continue;
@@ -351,9 +348,9 @@ namespace Crew.Dev
                 want = hit.point - dir.normalized * 0.25f;
             }
             Camera main = Camera.main;
-            var go = new GameObject("Belay_PhotoCam");
-            var rt = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
-            var tex = new Texture2D(Width, Height, TextureFormat.RGB24, false);
+            GameObject go = new GameObject("Belay_PhotoCam");
+            RenderTexture rt = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
+            Texture2D tex = new Texture2D(Width, Height, TextureFormat.RGB24, false);
             RenderTexture previous = RenderTexture.active;
             try
             {
@@ -366,7 +363,6 @@ namespace Crew.Dev
                 cam.farClipPlane = Mathf.Max(cam.farClipPlane, 200f);
                 go.transform.position = want;
                 go.transform.rotation = Quaternion.LookRotation(look - want, Vector3.up);
-                // A soft fill light at the lens: the rooms are dark and a black photo shows nothing.
                 Light fill = go.AddComponent<Light>();
                 fill.type = LightType.Point;
                 fill.range = distance * 3f;

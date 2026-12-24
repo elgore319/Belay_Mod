@@ -41,10 +41,10 @@ namespace Crew.Players.Avatar
             }
 
             int[] piece = Pieces(verts, tris, out int count);
-            var low = new Vector3[count];
-            var high = new Vector3[count];
-            var sum = new Vector3[count];
-            var n2 = new int[count];
+            Vector3[] low = new Vector3[count];
+            Vector3[] high = new Vector3[count];
+            Vector3[] sum = new Vector3[count];
+            int[] n2 = new int[count];
             for (int p = 0; p < count; p++)
             {
                 low[p] = Vector3.one * float.MaxValue;
@@ -120,8 +120,8 @@ namespace Crew.Players.Avatar
 
         private static int[] Pieces(List<Vector3> verts, int[] tris, out int count)
         {
-            var parent = new int[verts.Count];
-            var same = new Dictionary<Vector3Int, int>();
+            int[] parent = new int[verts.Count];
+            Dictionary<Vector3Int, int> same = new Dictionary<Vector3Int, int>();
             for (int i = 0; i < verts.Count; i++)
             {
                 parent[i] = i;
@@ -142,7 +142,7 @@ namespace Crew.Players.Avatar
             for (int i = 0; i < verts.Count; i++)
             {
                 Vector3 v = verts[i] * 10000f;
-                var key = new Vector3Int(Mathf.RoundToInt(v.x), Mathf.RoundToInt(v.y), Mathf.RoundToInt(v.z));
+                Vector3Int key = new Vector3Int(Mathf.RoundToInt(v.x), Mathf.RoundToInt(v.y), Mathf.RoundToInt(v.z));
                 if (same.TryGetValue(key, out int other))
                 {
                     Join(i, other);
@@ -157,8 +157,8 @@ namespace Crew.Players.Avatar
                 Join(tris[t], tris[t + 1]);
                 Join(tris[t], tris[t + 2]);
             }
-            var ids = new Dictionary<int, int>();
-            var piece = new int[verts.Count];
+            Dictionary<int, int> ids = new Dictionary<int, int>();
+            int[] piece = new int[verts.Count];
             for (int i = 0; i < verts.Count; i++)
             {
                 int r = Find(i);
@@ -181,7 +181,7 @@ namespace Crew.Players.Avatar
         {
             const int Blue = 0, Black = 1, Grey = 2;
             const float Z = -0.13f;
-            var k = new MeshKit(3) { TileSize = 0.2f, Softness = 0.4f };
+            MeshKit k = new MeshKit(3) { TileSize = 0.2f, Softness = 0.4f };
 
             k.Use(Blue).Loft(new[]
             {

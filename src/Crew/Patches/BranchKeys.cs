@@ -38,7 +38,6 @@ namespace Crew.Patches
 
         internal static string BuildKey(WorldLoader.BranchInfo branch) => SaltOf(branch) + ":" + CountOf(branch);
 
-        // The level being spawned right now: its branch's salt mixed with its place in that branch
         internal static int? SpawningLevelKey()
         {
             WorldLoader loader = WorldLoader.instance;
@@ -47,7 +46,7 @@ namespace Crew.Patches
             if (!(BranchesField.GetValue(loader) is IEnumerable branches)) return null;
             foreach (object o in branches)
             {
-                var branch = o as WorldLoader.BranchInfo;
+                WorldLoader.BranchInfo branch = o as WorldLoader.BranchInfo;
                 if (!(LevelIdsField.GetValue(branch) is IList ids) || ids.Count == 0) continue;
                 object last = ids[ids.Count - 1];
                 if (last != null && (int)IdField.GetValue(last) == id)

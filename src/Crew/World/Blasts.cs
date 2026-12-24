@@ -73,7 +73,7 @@ namespace Crew.World
         {
             string name = r.ReadString();
             Vector3 at = WorldSpace.ToLocal(r.ReadVector());
-            var rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            Quaternion rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             if (origin == NetSession.LocalId || !Live)
             {
                 return;

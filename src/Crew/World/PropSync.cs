@@ -87,7 +87,7 @@ namespace Crew.World
                 Plugin.Log.LogWarning($"Prop id clash, {name} stays local (same as {clash.Name})");
                 return;
             }
-            var entry = new Entry { Id = id, Name = name, Prop = prop, Body = rb };
+            Entry entry = new Entry { Id = id, Name = name, Prop = prop, Body = rb };
             byId[id] = entry;
             byProp[prop] = entry;
             IgnoreTeammateBodies(prop);
@@ -426,7 +426,7 @@ namespace Crew.World
             uint id = r.ReadUInt32();
             byte flags = r.ReadByte();
             Vector3 pos = r.ReadVector();
-            var rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            Quaternion rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             Vector3 vel = r.ReadVector();
             Vector3 ang = r.ReadVector();
             if (!Live || origin == NetSession.LocalId || !byId.TryGetValue(id, out Entry e) || !Alive(e))
@@ -584,7 +584,7 @@ namespace Crew.World
             Applying = true;
             try
             {
-                var info = Damageable.DamageInfo.CreateDamageInfo(999f, "crew-sync");
+                Damageable.DamageInfo info = Damageable.DamageInfo.CreateDamageInfo(999f, "crew-sync");
                 info.tags.Add("SkipPropDelayedKill");
                 e.Prop.Kill("crew-sync", info);
             }

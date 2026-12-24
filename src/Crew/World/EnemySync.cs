@@ -74,7 +74,7 @@ namespace Crew.World
             {
                 return known;
             }
-            var entry = new Entry { Enemy = enemy, Kind = KindOf(enemy), SpawnShared = WorldSpace.ToShared(enemy.transform.position) };
+            Entry entry = new Entry { Enemy = enemy, Kind = KindOf(enemy), SpawnShared = WorldSpace.ToShared(enemy.transform.position) };
             entries[enemy] = entry;
             return entry;
         }
@@ -84,8 +84,8 @@ namespace Crew.World
         {
             AIGameEntity bySpawn = null, byNow = null;
             float bestSpawn = 2.5f, bestNow = 5f, bySpawnNow = float.MaxValue;
-            var stale = new List<AIGameEntity>();
-            foreach (var pair in entries)
+            List<AIGameEntity> stale = new List<AIGameEntity>();
+            foreach (KeyValuePair<AIGameEntity, Entry> pair in entries)
             {
                 Entry e = pair.Value;
                 if (pair.Key == null)
@@ -224,7 +224,7 @@ namespace Crew.World
             {
                 return;
             }
-            var info = new Damageable.DamageInfo
+            Damageable.DamageInfo info = new Damageable.DamageInfo
             {
                 amount = amount,
                 type = type,
@@ -263,7 +263,7 @@ namespace Crew.World
             {
                 return;
             }
-            var field = Traverse.Create(enemy).Field("health");
+            Traverse field = Traverse.Create(enemy).Field("health");
             float current = field.GetValue<float>();
             if (health < current)
             {
@@ -386,7 +386,7 @@ namespace Crew.World
     {
         private static IEnumerable<System.Reflection.MethodBase> TargetMethods()
         {
-            var args = new[] { typeof(Damageable.DamageInfo) };
+            System.Type[] args = new[] { typeof(Damageable.DamageInfo) };
             yield return AccessTools.Method(typeof(DEN_Turret), nameof(DEN_Turret.Damage), args);
             yield return AccessTools.Method(typeof(DEN_Phage), nameof(DEN_Phage.Damage), args);
             yield return AccessTools.Method(typeof(DEN_Tracker), nameof(DEN_Tracker.Damage), args);
@@ -431,7 +431,7 @@ namespace Crew.World
     {
         private static IEnumerable<System.Reflection.MethodBase> TargetMethods()
         {
-            var args = new[] { typeof(string), typeof(Damageable.DamageInfo) };
+            System.Type[] args = new[] { typeof(string), typeof(Damageable.DamageInfo) };
             yield return AccessTools.Method(typeof(DEN_Bloodbug), nameof(DEN_Bloodbug.Kill), args);
             yield return AccessTools.Method(typeof(DEN_Mother), nameof(DEN_Mother.Kill), args);
             yield return AccessTools.Method(typeof(DEN_Turret), nameof(DEN_Turret.Kill), args);

@@ -10,7 +10,7 @@ namespace Crew.Players.Avatar
 
         public static PixelTextures.Recipe[] RapierRecipes()
         {
-            var r = new PixelTextures.Recipe[SlotCount];
+            PixelTextures.Recipe[] r = new PixelTextures.Recipe[SlotCount];
             r[MetalSlot] = new PixelTextures.Recipe
             {
                 Base = new Color(0.34f, 0.33f, 0.36f),
@@ -95,7 +95,7 @@ namespace Crew.Players.Avatar
 
         private static void Cup(MeshKit k, Vector3 front, float radius, float depth, int rings, int segments)
         {
-            var points = new Vector3[rings + 1, segments];
+            Vector3[,] points = new Vector3[rings + 1, segments];
             for (int r = 0; r <= rings; r++)
             {
                 float t = (float)r / rings;

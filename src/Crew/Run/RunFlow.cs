@@ -131,7 +131,7 @@ namespace Crew.Run
 
         public void HostStartingRun(M_Gamemode mode)
         {
-            var settings = new List<string>();
+            List<string> settings = new List<string>();
             if (mode.gamemodeSettings != null)
             {
                 foreach (GamemodeSetting setting in mode.gamemodeSettings)
@@ -175,7 +175,6 @@ namespace Crew.Run
             }
         }
 
-        // Loads into the host's run
         private bool FollowRun(RunInfo run)
         {
             if (!run.IsValid)
@@ -215,7 +214,6 @@ namespace Crew.Run
             return true;
         }
 
-        // Match the host's gamemode options, which the game keeps in the save file
         private static void ApplySettings(M_Gamemode mode, List<string> active)
         {
             if (mode.gamemodeSettings == null || StatManager.saveData == null)
@@ -232,7 +230,6 @@ namespace Crew.Run
             }
         }
 
-        // Decides, once per spawn, whether this player joined a run already underway
         private void CatchUpToHost()
         {
             if (Time.unscaledTime - spawnTime > CatchUpWindow)
@@ -317,7 +314,7 @@ namespace Crew.Run
                 return false;
             }
             CL_SaveManager.loadSessionSaveOnLoad = false;
-            var mode = Traverse.Create(__instance).Field("baseGamemode").GetValue<M_Gamemode>();
+            M_Gamemode mode = Traverse.Create(__instance).Field("baseGamemode").GetValue<M_Gamemode>();
             if (mode != null)
             {
                 RunFlow.Instance.HostStartingRun(mode);

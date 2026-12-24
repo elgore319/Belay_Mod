@@ -59,7 +59,7 @@ namespace Crew.World
             }
             float dt = PollInterval - pollTimer;
             pollTimer = PollInterval;
-            foreach (var pair in new List<KeyValuePair<UT_InstantDeath, Track>>(fields))
+            foreach (KeyValuePair<UT_InstantDeath, Track> pair in new List<KeyValuePair<UT_InstantDeath, Track>>(fields))
             {
                 UT_InstantDeath death = pair.Key;
                 Track t = pair.Value;

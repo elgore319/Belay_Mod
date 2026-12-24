@@ -37,22 +37,21 @@ namespace Crew.Run
             {
                 return;
             }
-            var bans = new HashSet<string>(Banned);
+            HashSet<string> bans = new HashSet<string>(Banned);
             if (banned) bans.Add(t.name);
             else bans.Remove(t.name);
             net.SetLobbyData(NetSession.KeyBannedTrinkets, string.Join("|", bans.OrderBy(n => n)));
         }
 
-        // Every trinket and binding the game ships, trinkets first
         public static List<Trinket> All()
         {
-            var result = new List<Trinket>();
+            List<Trinket> result = new List<Trinket>();
             List<CL_AssetManager.WKDatabaseHolder> dbs = Databases();
             if (dbs == null)
             {
                 return result;
             }
-            var seen = new HashSet<string>();
+            HashSet<string> seen = new HashSet<string>();
             foreach (CL_AssetManager.WKDatabaseHolder holder in dbs)
             {
                 if (holder?.database?.trinketAssets == null) continue;
@@ -78,7 +77,7 @@ namespace Crew.Run
             {
                 return;
             }
-            var kept = new List<string>();
+            List<string> kept = new List<string>();
             foreach (string name in picked)
             {
                 Trinket t = CL_AssetManager.GetTrinketAsset(name);

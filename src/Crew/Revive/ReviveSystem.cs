@@ -15,15 +15,12 @@ namespace Crew.Revive
         private const float RunOverDelay = 3f;
         // A client ends the run itself if everyone has looked dead this long and the host's word never came
         private const float ClientRunOverDelay = 12f;
-        // How long after ending the run we wait to see the game-over screen start before forcing it
         private const float GameOverCheckDelay = 4f;
 
         public static ReviveSystem Instance { get; private set; }
 
-        // Lets the game's own death/game-over sequence run
         internal static bool AllowGameOver;
 
-        // Lets the game's own death call run its disk revive
         internal static bool AllowTeamReload;
 
         private const float TeamReloadLimit = 30f;
@@ -107,7 +104,6 @@ namespace Crew.Revive
             Prompt = null;
             if (CL_GameManager.gMan != runManager)
             {
-                // A new run
                 runManager = CL_GameManager.gMan;
                 ResetRun();
                 TeamDiskSave.NewRun();
@@ -287,7 +283,6 @@ namespace Crew.Revive
                 orbitPitch = Mathf.Clamp(orbitPitch + pitchInput, -80f, 80f);
             }
 
-            // Smooth the teammate's position every rendered frame, independent of network and physics rates
             float dt = Mathf.Max(Time.unscaledDeltaTime, 0.0001f);
             Vector3 pivot = target.LocalPosition + Vector3.up * 1.4f;
             if (!spectateEyeValid || (spectatePivot - pivot).sqrMagnitude > 400f)
@@ -300,7 +295,6 @@ namespace Crew.Revive
             }
             Quaternion look = Quaternion.Euler(orbitPitch, orbitYaw, 0f);
             Vector3 back = look * Vector3.back;
-            // Keep the camera on our side of walls and floors
             float wanted = orbitZoom;
             if (WorldProbe.CastCamera(spectatePivot, back, orbitZoom + 0.3f, out RaycastHit hit))
             {
@@ -326,7 +320,6 @@ namespace Crew.Revive
             if (Time.unscaledTime >= nextLevelSync)
             {
                 nextLevelSync = Time.unscaledTime + 1f;
-                // Watch them in their map: into the shop or an artifact room with them, or back out to the main map
                 World.MapSync.Follow(target.SteamId);
                 if (!World.MapSync.InChamber(target.SteamId))
                 {
@@ -374,7 +367,7 @@ namespace Crew.Revive
 
         private static List<RemotePlayer> LivingRemotes(float silence)
         {
-            var alive = new List<RemotePlayer>();
+            List<RemotePlayer> alive = new List<RemotePlayer>();
             foreach (SteamId id in NetSession.Instance.MemberOrder())
             {
                 if (PlayerSync.Instance.Remotes.TryGetValue(id, out RemotePlayer remote) && remote != null
@@ -388,7 +381,7 @@ namespace Crew.Revive
 
         private static List<SteamId> DeadMembers()
         {
-            var dead = new List<SteamId>();
+            List<SteamId> dead = new List<SteamId>();
             foreach (SteamId id in NetSession.Instance.MemberOrder())
             {
                 if (id == NetSession.LocalId)
@@ -477,7 +470,6 @@ namespace Crew.Revive
             }
         }
 
-        // Starts the game-over screen if the game's death call bailed early
         private void CheckGameOverStarted()
         {
             if (!runOver || gameOverCheckAt < 0f || Time.unscaledTime < gameOverCheckAt)
@@ -503,7 +495,7 @@ namespace Crew.Revive
                 Plugin.Log.LogWarning("The game-over screen didn't start after the run ended; starting it directly");
                 try
                 {
-                    var sequence = AccessTools.Method(typeof(CL_GameManager), "EndGameSequence");
+                    System.Reflection.MethodInfo sequence = AccessTools.Method(typeof(CL_GameManager), "EndGameSequence");
                     gMan.StartCoroutine((System.Collections.IEnumerator)sequence.Invoke(gMan, new object[] { false }));
                 }
                 catch (System.Exception e)
@@ -569,7 +561,6 @@ namespace Crew.Revive
             gameOverCheckAt = -1f;
         }
 
-        // Whole team down with a disk save: every PC runs the game's disk revive when the host says so
         private void StartTeamReload(string id)
         {
             if (runOver || teamReloadAt >= 0f)
@@ -756,7 +747,6 @@ namespace Crew.Revive
             }
         }
 
-        // Which way the reviver's biochamber faces (NaN: no chamber). Trails the packet, so older builds skip it.
         private static float ReadPodYaw(System.IO.BinaryReader reader)
         {
             System.IO.Stream stream = reader.BaseStream;
@@ -812,7 +802,6 @@ namespace Crew.Revive
             landingSince[target] = Time.unscaledTime;
             Revived?.Invoke(target, reviver, sharedSpawn);
             bool totem = free && !NetSession.Instance.IsLocalBot(reviver);
-            // Match the reviver's chamber so the teammate isn't regrown in thin air
             BioChamberMarker chamber = null;
             if (!free && WorldSpace.Ready)
             {
@@ -876,7 +865,6 @@ namespace Crew.Revive
                 return;
             }
             bool waitedTooLong = Time.unscaledTime - pendingSince > ReviveWaitLimit;
-            // Revive into the reviver's map
             bool theirRoom = World.MapSync.InChamber(pendingReviver);
             if (!World.MapSync.Follow(pendingReviver) && !waitedTooLong)
             {
@@ -919,8 +907,6 @@ namespace Crew.Revive
             BioChamberMarker pod = BioChambers.At(spot);
             if (pod != null)
             {
-                // Standing on the chamber's floor, facing out; a plain teleport to the floor spot put the body
-                // half inside the plinth, and the push out of it could land the player outside the chamber.
                 BioChambers.StandIn(pod, out Vector3 standAt, out Quaternion facing);
                 player.Teleport(standAt, facing);
             }
@@ -995,7 +981,7 @@ namespace Crew.Revive
                 WorldLoader loader = WorldLoader.instance;
                 if (loader != null)
                 {
-                    var branch = loader.GetBranchOfLevel(best);
+                    WorldLoader.BranchInfo branch = loader.GetBranchOfLevel(best);
                     if (branch != null && branch != loader.GetCurrentBranch())
                     {
                         loader.ChangeBranch(branch);

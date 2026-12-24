@@ -59,7 +59,7 @@ namespace Crew.Players.Avatar
             holder = new GameObject("ModelReform").transform;
             holder.SetParent(parent, false);
 
-            var bones = new List<Transform>();
+            List<Transform> bones = new List<Transform>();
             foreach (SkinnedMeshRenderer r in model.Model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 if (!r.enabled || r.sharedMesh == null)
@@ -73,7 +73,7 @@ namespace Crew.Players.Avatar
                         bones.Add(b);
                     }
                 }
-                var surface = new Surface { Renderer = r, Original = r.sharedMesh };
+                Surface surface = new Surface { Renderer = r, Original = r.sharedMesh };
                 Mesh copy = ReadableCopy(r.sharedMesh);
                 if (copy != null)
                 {
@@ -103,7 +103,7 @@ namespace Crew.Players.Avatar
                 throw new System.Exception("no rig");
             }
             int[] parentOf = new int[bones.Count];
-            var names = new string[bones.Count];
+            string[] names = new string[bones.Count];
             for (int i = 0; i < bones.Count; i++)
             {
                 names[i] = bones[i].name;
@@ -120,12 +120,12 @@ namespace Crew.Players.Avatar
             }
 
             Matrix4x4 toModel = model.Model.worldToLocalMatrix;
-            var bonePositions = new Vector3[bones.Count];
+            Vector3[] bonePositions = new Vector3[bones.Count];
             for (int i = 0; i < bones.Count; i++)
             {
                 bonePositions[i] = toModel.MultiplyPoint3x4(bones[i].position);
             }
-            var body = new List<Vector3>();
+            List<Vector3> body = new List<Vector3>();
             foreach (Surface s in surfaces)
             {
                 if (s.Vertices == null)
@@ -133,7 +133,7 @@ namespace Crew.Players.Avatar
                     continue;
                 }
                 s.Renderer.sharedMesh = s.Clothes;
-                var baked = new Mesh();
+                Mesh baked = new Mesh();
                 s.Renderer.BakeMesh(baked, true);
                 Matrix4x4 m = toModel * s.Renderer.transform.localToWorldMatrix;
                 foreach (Vector3 v in baked.vertices)
@@ -146,7 +146,7 @@ namespace Crew.Players.Avatar
             float inset = ReformModel.InsetFor(segments);
             foreach (ReformModel.Segment seg in segments)
             {
-                var piece = new Piece
+                Piece piece = new Piece
                 {
                     From = bones[seg.From], To = bones[seg.To], Stage = seg.Stage,
                     Radius = seg.Radius, BindLength = (bonePositions[seg.To] - bonePositions[seg.From]).magnitude,
@@ -175,8 +175,8 @@ namespace Crew.Players.Avatar
                 }
                 Matrix4x4[] bind = s.Clothes.bindposes;
                 Transform[] rbones = s.Renderer.bones;
-                var meshBones = new List<Vector3>();
-                var meshParents = new List<int>();
+                List<Vector3> meshBones = new List<Vector3>();
+                List<int> meshParents = new List<int>();
                 for (int i = 0; i < rbones.Length && i < bind.Length; i++)
                 {
                     meshBones.Add(bind[i].inverse.MultiplyPoint3x4(Vector3.zero));
@@ -195,7 +195,7 @@ namespace Crew.Players.Avatar
                 s.Skin = Object.Instantiate(s.Clothes);
                 s.Skin.name = s.Original.name + "_ReformSkin";
                 s.Skin.MarkDynamic();
-                var go = new GameObject(s.Renderer.name + "Skin");
+                GameObject go = new GameObject(s.Renderer.name + "Skin");
                 go.transform.SetParent(s.Renderer.transform.parent, false);
                 go.transform.localPosition = s.Renderer.transform.localPosition;
                 go.transform.localRotation = s.Renderer.transform.localRotation;
@@ -206,7 +206,7 @@ namespace Crew.Players.Avatar
                 skinRenderer.sharedMesh = s.Skin;
                 skinRenderer.updateWhenOffscreen = true;
                 skinRenderer.shadowCastingMode = ShadowCastingMode.Off;
-                var set = new Material[Mathf.Max(1, s.Skin.subMeshCount)];
+                Material[] set = new Material[Mathf.Max(1, s.Skin.subMeshCount)];
                 for (int i = 0; i < set.Length; i++)
                 {
                     set[i] = skinMaterial;
@@ -225,10 +225,10 @@ namespace Crew.Players.Avatar
 
         private Transform Part(string name, Mesh mesh, Material material)
         {
-            var go = new GameObject(name);
+            GameObject go = new GameObject(name);
             go.transform.SetParent(holder, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r = go.AddComponent<MeshRenderer>();
+            MeshRenderer r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = material;
             r.shadowCastingMode = ShadowCastingMode.Off;
             go.SetActive(false);
@@ -397,12 +397,12 @@ namespace Crew.Players.Avatar
             bool skinned = bones != null && bones.Length == vertices.Length;
             float patch = ReformModel.PatchSize(vertices);
 
-            var outVertices = new List<Vector3>();
-            var outNormals = new List<Vector3>();
-            var outUvs = new List<Vector2>();
-            var outBones = new List<BoneWeight>();
-            var subTriangles = new List<int>[source.subMeshCount];
-            var mix = new Dictionary<int, float>();
+            List<Vector3> outVertices = new List<Vector3>();
+            List<Vector3> outNormals = new List<Vector3>();
+            List<Vector2> outUvs = new List<Vector2>();
+            List<BoneWeight> outBones = new List<BoneWeight>();
+            List<int>[] subTriangles = new List<int>[source.subMeshCount];
+            Dictionary<int, float> mix = new Dictionary<int, float>();
             for (int sub = 0; sub < source.subMeshCount; sub++)
             {
                 int[] triangles = source.GetTriangles(sub);
@@ -411,7 +411,7 @@ namespace Crew.Players.Avatar
                 outVertices.AddRange(ReformModel.Blend(vertices, corners, weights));
                 outNormals.AddRange(ReformModel.Blend(normals, corners, weights));
                 outUvs.AddRange(ReformModel.Blend(uvs, corners, weights));
-                var list = new List<int>(weights.Length);
+                List<int> list = new List<int>(weights.Length);
                 for (int i = 0; i < weights.Length; i++)
                 {
                     list.Add(start + i);
@@ -437,7 +437,7 @@ namespace Crew.Players.Avatar
                 }
                 subTriangles[sub] = list;
             }
-            var mesh = new Mesh { name = source.name, indexFormat = IndexFormat.UInt32 };
+            Mesh mesh = new Mesh { name = source.name, indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(outVertices);
             mesh.SetNormals(outNormals);
             mesh.SetUVs(0, outUvs);
@@ -466,10 +466,9 @@ namespace Crew.Players.Avatar
             mix[bone] = had + weight;
         }
 
-        // The four strongest bones of a blend, normalized, as Unity's 4-bone skinning wants
         private static BoneWeight Strongest(Dictionary<int, float> mix)
         {
-            var top = new List<KeyValuePair<int, float>>(mix);
+            List<KeyValuePair<int, float>> top = new List<KeyValuePair<int, float>>(mix);
             top.Sort((a, b) => b.Value.CompareTo(a.Value));
             float total = 0f;
             for (int i = 0; i < top.Count && i < 4; i++)
@@ -477,7 +476,7 @@ namespace Crew.Players.Avatar
                 total += top[i].Value;
             }
             total = Mathf.Max(total, 1e-6f);
-            var w = new BoneWeight();
+            BoneWeight w = new BoneWeight();
             if (top.Count > 0) { w.boneIndex0 = top[0].Key; w.weight0 = top[0].Value / total; }
             if (top.Count > 1) { w.boneIndex1 = top[1].Key; w.weight1 = top[1].Value / total; }
             if (top.Count > 2) { w.boneIndex2 = top[2].Key; w.weight2 = top[2].Value / total; }
@@ -505,7 +504,7 @@ namespace Crew.Players.Avatar
                 {
                     using (GraphicsBuffer buffer = source.GetVertexBuffer(stream))
                     {
-                        var data = new byte[buffer.count * buffer.stride];
+                        byte[] data = new byte[buffer.count * buffer.stride];
                         buffer.GetData(data);
                         copy.SetVertexBufferData(data, 0, 0, data.Length, stream, quiet);
                     }
@@ -515,13 +514,13 @@ namespace Crew.Players.Avatar
                     copy.SetIndexBufferParams(indices.count, source.indexFormat);
                     if (source.indexFormat == IndexFormat.UInt16)
                     {
-                        var data = new ushort[indices.count];
+                        ushort[] data = new ushort[indices.count];
                         indices.GetData(data);
                         copy.SetIndexBufferData(data, 0, 0, data.Length, quiet);
                     }
                     else
                     {
-                        var data = new int[indices.count];
+                        int[] data = new int[indices.count];
                         indices.GetData(data);
                         copy.SetIndexBufferData(data, 0, 0, data.Length, quiet);
                     }

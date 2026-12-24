@@ -60,7 +60,7 @@ namespace Crew
             UpdateRepo = Config.Bind("Updates", "UpdateRepo", DefaultUpdateRepo, "GitHub repo (owner/name) whose releases Crew updates from.");
 #endif
 
-            var harmony = new Harmony(Guid);
+            Harmony harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Plugin).Assembly);
             Patches.LevelRandomPatches.Apply(harmony);
 

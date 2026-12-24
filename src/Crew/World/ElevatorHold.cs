@@ -120,7 +120,7 @@ namespace Crew.World
             }
             scratch.Clear();
             scratch.AddRange(held);
-            foreach (var pair in scratch)
+            foreach (KeyValuePair<Component, System.Action> pair in scratch)
             {
                 if (pair.Key == null)
                 {
@@ -153,9 +153,9 @@ namespace Crew.World
 
         private void ReleaseAll()
         {
-            var starts = new List<KeyValuePair<Component, System.Action>>(held);
+            List<KeyValuePair<Component, System.Action>> starts = new List<KeyValuePair<Component, System.Action>>(held);
             held.Clear();
-            foreach (var pair in starts)
+            foreach (KeyValuePair<Component, System.Action> pair in starts)
             {
                 if (pair.Key == null) continue;
                 Releasing = true;

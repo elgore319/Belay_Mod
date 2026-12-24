@@ -14,7 +14,7 @@ namespace Crew.World
             {
                 return null;
             }
-            var key = (typeof(T), id);
+            (Type, string id) key = (typeof(T), id);
             if (hits.TryGetValue(key, out Component known))
             {
                 if (known is T t && t != null && (inactive == FindObjectsInactive.Include || t.gameObject.activeInHierarchy)
@@ -41,7 +41,7 @@ namespace Crew.World
 
         internal static Dictionary<string, T> All<T>(FindObjectsInactive inactive = FindObjectsInactive.Exclude) where T : Component
         {
-            var map = new Dictionary<string, T>();
+            Dictionary<string, T> map = new Dictionary<string, T>();
             foreach (T c in UnityEngine.Object.FindObjectsByType<T>(inactive, FindObjectsSortMode.None))
             {
                 if (c != null)

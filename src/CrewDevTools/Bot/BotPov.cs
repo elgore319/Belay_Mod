@@ -159,7 +159,7 @@ namespace Crew.Bot
             }
             if (cam == null)
             {
-                var go = new GameObject("Crew_BotPovCamera");
+                GameObject go = new GameObject("Crew_BotPovCamera");
                 DontDestroyOnLoad(go);
                 cam = go.AddComponent<Camera>();
                 copiedFrom = null;
@@ -319,7 +319,7 @@ namespace Crew.Bot
 
         private void DrawWindow(int id)
         {
-            var view = new Rect(4f, 20f, window.width - 8f, window.height - 24f);
+            Rect view = new Rect(4f, 20f, window.width - 8f, window.height - 24f);
             if (texture != null && Active)
             {
                 GUI.DrawTexture(view, texture, ScaleMode.ScaleToFit, false);
@@ -333,7 +333,7 @@ namespace Crew.Bot
                 Visible = false;
             }
 
-            var grip = new Rect(window.width - 16f, window.height - 16f, 16f, 16f);
+            Rect grip = new Rect(window.width - 16f, window.height - 16f, 16f, 16f);
             GUI.Label(grip, "◢");
             Event e = Event.current;
             if (e.type == EventType.MouseDown && grip.Contains(e.mousePosition))

@@ -19,7 +19,6 @@ namespace Crew.Rope
         // Segments next to your own harness can't be grabbed, so looking down while climbing grabs the wall
         private const float NoGrabNearHarness = 1.2f;
 
-        // The game's swinging ropes: swingSpeed 4 * 2.5 as push, swingDrag 20 on the hands
         private const float SwingAccel = 16f;
         private const float SwingHandDrag = 20f;
         private const float VelToMetersPerSecond = 175f;
@@ -34,7 +33,6 @@ namespace Crew.Rope
         public float Length { get; private set; }
         public bool Live { get; private set; }
 
-        // True while the local player is swinging on this rope
         public bool Swinging { get; private set; }
 
         public int HeldNode { get; private set; } = -1;
@@ -62,9 +60,9 @@ namespace Crew.Rope
 
         public static TeamRope Create(SteamId a, SteamId b, float length)
         {
-            var go = new GameObject("Crew_Rope");
+            GameObject go = new GameObject("Crew_Rope");
             DontDestroyOnLoad(go);
-            var rope = go.AddComponent<TeamRope>();
+            TeamRope rope = go.AddComponent<TeamRope>();
             rope.EndA = a;
             rope.EndB = b;
             rope.Build(length);
@@ -73,9 +71,9 @@ namespace Crew.Rope
 
         public static TeamRope CreateHanging(Vector3 anchorShared, float length)
         {
-            var go = new GameObject("Crew_HangingRope");
+            GameObject go = new GameObject("Crew_HangingRope");
             DontDestroyOnLoad(go);
-            var rope = go.AddComponent<TeamRope>();
+            TeamRope rope = go.AddComponent<TeamRope>();
             rope.hanging = true;
             rope.AnchorShared = anchorShared;
             rope.Build(length);
@@ -84,9 +82,9 @@ namespace Crew.Rope
 
         public static TeamRope CreateFixed(Vector3 anchorShared, Vector3 otherShared, float length)
         {
-            var go = new GameObject("Crew_FixedRope");
+            GameObject go = new GameObject("Crew_FixedRope");
             DontDestroyOnLoad(go);
-            var rope = go.AddComponent<TeamRope>();
+            TeamRope rope = go.AddComponent<TeamRope>();
             rope.hanging = true;
             rope.fixedEnd = true;
             rope.AnchorShared = anchorShared;
@@ -153,7 +151,6 @@ namespace Crew.Rope
             }
         }
 
-        // A layer grab casts see
         private static int HoldLayer
         {
             get
@@ -176,7 +173,7 @@ namespace Crew.Rope
         {
             if (mesh == null)
             {
-                var child = new GameObject("Crew_RopeMesh");
+                GameObject child = new GameObject("Crew_RopeMesh");
                 child.transform.SetParent(transform, false);
                 child.AddComponent<MeshFilter>().sharedMesh = mesh = new Mesh { name = "Crew_Rope" };
                 mesh.MarkDynamic();
@@ -187,7 +184,7 @@ namespace Crew.Rope
             vertices = new Vector3[ringCount * ring];
             normals = new Vector3[vertices.Length];
             uvs = new Vector2[vertices.Length];
-            var triangles = new int[(ringCount - 1) * Sides * 6];
+            int[] triangles = new int[(ringCount - 1) * Sides * 6];
             int t = 0;
             for (int r = 0; r < ringCount - 1; r++)
             {
@@ -516,7 +513,6 @@ namespace Crew.Rope
             return best;
         }
 
-        // The game's rope swing: sprint turns move keys into a push
         private Vector3 SwingInput(ENT_Player player)
         {
             bool swing;

@@ -32,7 +32,7 @@ namespace Crew.Rope
             Shader shader = probe.GetComponent<Renderer>().sharedMaterial.shader;
             Object.Destroy(probe);
 
-            var texture = new Texture2D(Around, Along, TextureFormat.RGBA32, false)
+            Texture2D texture = new Texture2D(Around, Along, TextureFormat.RGBA32, false)
             {
                 name = "Crew_Rope",
                 filterMode = FilterMode.Point,
@@ -41,7 +41,7 @@ namespace Crew.Rope
             texture.SetPixels32(Pixels());
             texture.Apply(false, true);
 
-            var m = new Material(shader) { name = "Crew_Rope", color = Color.white, mainTexture = texture };
+            Material m = new Material(shader) { name = "Crew_Rope", color = Color.white, mainTexture = texture };
             if (m.HasProperty("_EmissionColor"))
             {
                 Crew.Players.Avatar.SelfLit.Enable(m);
@@ -57,7 +57,7 @@ namespace Crew.Rope
 
         public static Color32[] Pixels()
         {
-            var pixels = new Color32[Around * Along];
+            Color32[] pixels = new Color32[Around * Along];
             for (int y = 0; y < Along; y++)
             {
                 for (int x = 0; x < Around; x++)

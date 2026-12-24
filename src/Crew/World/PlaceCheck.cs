@@ -20,11 +20,11 @@ namespace Crew.World
             }
             if (c.GetComponentInParent<RemoteBody>() != null || c.GetComponentInParent<RemotePlayer>() != null)
             {
-                return false; // teammates and bots move
+                return false;
             }
             if (c.attachedRigidbody != null && !c.attachedRigidbody.isKinematic)
             {
-                // Bottles and boxes get pushed aside, but a couch or shelf would end up inside the copy.
+                // Bottles and boxes get pushed aside, but a couch or shelf would end up inside the copy
                 Vector3 s = c.bounds.size;
                 return Mathf.Max(s.x, Mathf.Max(s.y, s.z)) >= FurnitureSize;
             }
@@ -91,14 +91,14 @@ namespace Crew.World
                     }
                     Vector3 s = r.bounds.size;
                     float big = Mathf.Max(s.x, Mathf.Max(s.y, s.z));
-                    // Prop-sized and standing up (flat decals, wires and level shells don't count).
+                    // Prop-sized and standing up
                     if (big < 0.35f || big > 2.6f || s.y < 0.3f)
                     {
                         continue;
                     }
                     if (r.GetComponentInChildren<Collider>() != null || r.GetComponentInParent<Collider>() != null)
                     {
-                        continue; // has collision, so the physics checks already see it
+                        continue;
                     }
                     list.Add(r);
                 }
@@ -116,14 +116,13 @@ namespace Crew.World
 
         private static readonly Dictionary<M_Level, List<(Transform root, Bounds box)>> propBoxes = new Dictionary<M_Level, List<(Transform, Bounds)>>();
 
-        // Whole props (a tape deck, a roach deposit) whose looks overlap the box, even where their colliders are small
         internal static int PropsOverlapping(M_Level level, Bounds box, Transform ignore)
         {
             if (level == null)
             {
                 return 0;
             }
-            if (!propBoxes.TryGetValue(level, out var list))
+            if (!propBoxes.TryGetValue(level, out List<(Transform root, Bounds box)> list))
             {
                 if (propBoxes.Count > 64)
                 {
@@ -143,10 +142,10 @@ namespace Crew.World
                     Rigidbody body = t.GetComponent<Rigidbody>();
                     if (body != null && !body.isKinematic)
                     {
-                        continue; // loose props get pushed aside
+                        continue;
                     }
                     bool any = false;
-                    var b = new Bounds(t.position, Vector3.zero);
+                    Bounds b = new Bounds(t.position, Vector3.zero);
                     foreach (Renderer r in t.GetComponentsInChildren<Renderer>())
                     {
                         if (r == null || !r.enabled || r.bounds.size.sqrMagnitude < 0.0001f) continue;
@@ -220,12 +219,10 @@ namespace Crew.World
                 {
                     if (d != null)
                     {
-                        // The door's own mesh middle is where people walk through, not its hinge.
                         Renderer r = d.GetComponentInChildren<Renderer>();
                         list.Add((d.transform, r != null ? d.transform.InverseTransformPoint(r.bounds.center) : Vector3.zero));
                     }
                 }
-                // Doors that are only part of the walls (elevator doors and such)
                 foreach (MeshRenderer r in level.GetComponentsInChildren<MeshRenderer>())
                 {
                     if (r == null || r.name.IndexOf("Door", System.StringComparison.OrdinalIgnoreCase) < 0 || r.GetComponentInParent<UT_Door>() != null)

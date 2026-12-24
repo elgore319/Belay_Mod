@@ -107,7 +107,7 @@ namespace Crew.Players
 
         private static string PathIn(Transform root, Transform t)
         {
-            var parts = new List<string>();
+            List<string> parts = new List<string>();
             while (t != null && t != root)
             {
                 parts.Add(t.name);
@@ -272,7 +272,7 @@ namespace Crew.Players
             {
                 try
                 {
-                    var p = (ParticleSystem.Particle)EmitParticle.GetValue(emitParams);
+                    ParticleSystem.Particle p = (ParticleSystem.Particle)EmitParticle.GetValue(emitParams);
                     posSet = (bool)EmitPosSet.GetValue(emitParams);
                     velSet = (bool)EmitVelSet.GetValue(emitParams);
                     lifeSet = (bool)EmitLifeSet.GetValue(emitParams);
@@ -412,13 +412,13 @@ namespace Crew.Players
 
         private static Quaternion ReadRot(BinaryReader r)
         {
-            var q = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            Quaternion q = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             return q.x == 0f && q.y == 0f && q.z == 0f && q.w == 0f ? Quaternion.identity : Quaternion.Normalize(q);
         }
 
         private void HandleEffect(SteamId origin, BinaryReader r)
         {
-            var kind = (Fx)r.ReadByte();
+            Fx kind = (Fx)r.ReadByte();
             int hand = r.ReadByte();
             string prefab = r.ReadString();
             try
@@ -523,7 +523,7 @@ namespace Crew.Players
             }
             else
             {
-                var p = new ParticleSystem.EmitParams();
+                ParticleSystem.EmitParams p = new ParticleSystem.EmitParams();
                 if (posSet)
                 {
                     p.position = m.System.main.simulationSpace == ParticleSystemSimulationSpace.World ? WorldSpace.ToLocal(pPos) : pPos;
@@ -598,12 +598,12 @@ namespace Crew.Players
 
         private void SendState()
         {
-            var fx = new List<LoopFx>[2];
-            var sounds = new List<LoopSound>[2];
-            var tongue = new bool[2];
-            var tip = new Vector3[2];
-            var tongueScale = new Vector3[2];
-            var prefabs = new string[2];
+            List<LoopFx>[] fx = new List<LoopFx>[2];
+            List<LoopSound>[] sounds = new List<LoopSound>[2];
+            bool[] tongue = new bool[2];
+            Vector3[] tip = new Vector3[2];
+            Vector3[] tongueScale = new Vector3[2];
+            string[] prefabs = new string[2];
             bool any = false;
             Transform cam = Cam;
             for (int hand = 0; hand < 2; hand++)
@@ -658,8 +658,8 @@ namespace Crew.Players
             sentState = any;
             // Unreliable packets over ~1200 bytes are dropped outright, which would stop every held effect for this player on other PCs: keep the entries within a budget
             int budget = 1050;
-            var fxCount = new int[2];
-            var soundCount = new int[2];
+            int[] fxCount = new int[2];
+            int[] soundCount = new int[2];
             for (int hand = 0; hand < 2; hand++)
             {
                 budget -= 4 + (prefabs[hand]?.Length ?? 0) + 2 + 1 + 24;
@@ -945,7 +945,7 @@ namespace Crew.Players
             string key = origin.Value + "|" + hand + "|" + prefab + "|" + path;
             if (!loops.TryGetValue(key, out LoopAudio la) || la.Source == null)
             {
-                var go = new GameObject("Crew_ItemLoop_" + prefab);
+                GameObject go = new GameObject("Crew_ItemLoop_" + prefab);
                 AudioSource s = go.AddComponent<AudioSource>();
                 HandItem asset = HandAsset(prefab);
                 Transform t = asset == null ? null : path.Length == 0 ? asset.transform : asset.transform.Find(path);
@@ -1003,7 +1003,7 @@ namespace Crew.Players
             string key = origin.Value + "|" + hand;
             if (!tongues.TryGetValue(key, out TongueCopy t) || t.Mesh == null)
             {
-                var hook = HandAsset(prefab) as HandItem_GrapplingHook;
+                HandItem_GrapplingHook hook = HandAsset(prefab) as HandItem_GrapplingHook;
                 if (hook == null || hook.hookMesh == null)
                 {
                     return;
@@ -1323,7 +1323,7 @@ namespace Crew.Players
 
         internal static IEnumerable<MethodBase> Targets()
         {
-            var seen = new HashSet<MethodBase>();
+            HashSet<MethodBase> seen = new HashSet<MethodBase>();
             foreach (Type t in AccessTools.GetTypesFromAssembly(typeof(HandItem).Assembly))
             {
                 if (t == null || !(t == typeof(HandItem) || t.IsSubclassOf(typeof(HandItem))))
@@ -1383,7 +1383,7 @@ namespace Crew.Players
     {
         internal static IEnumerable<MethodBase> Targets()
         {
-            var seen = new HashSet<MethodBase>();
+            HashSet<MethodBase> seen = new HashSet<MethodBase>();
             foreach (Type t in AccessTools.GetTypesFromAssembly(typeof(HandItem).Assembly))
             {
                 if (t == null || t.IsInterface || !typeof(Damageable).IsAssignableFrom(t)) continue;
@@ -1494,7 +1494,6 @@ namespace Crew.Players
             });
         }
 
-        // Play/PlayOneShot get inlined, so patch the helpers they call
         private static void SourcePlay(AudioSource source) => SourceSound(source, source != null ? source.clip : null, 1f);
 
         private static void SourceOneShot(AudioSource source, AudioClip clip, float volumeScale) => SourceSound(source, clip, volumeScale, true);
@@ -1666,7 +1665,7 @@ namespace Crew.Players
                 return;
             }
             done = true;
-            var h = new Harmony(Plugin.Guid + ".itemeffects");
+            Harmony h = new Harmony(Plugin.Guid + ".itemeffects");
             int ok = 0, failed = 0;
             void Patch(MethodBase target, Type cls, string prefix = null, string postfix = null, string finalizer = null)
             {

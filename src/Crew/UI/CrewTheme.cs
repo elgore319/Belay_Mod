@@ -4,7 +4,6 @@ namespace Crew.UI
 {
     internal static class CrewTheme
     {
-        // Colors taken from the game's menu canvases
         public static readonly Color Text = Hex(0xE6E6E6);
         public static readonly Color Dim = Hex(0x8E8E8E);
         public static readonly Color Red = Hex(0xFF1C1C);
@@ -22,12 +21,10 @@ namespace Crew.UI
         private static Font skinFont;
         private static bool failed;
 
-        // The tab bar style
         public static GUIStyle Tab { get; private set; }
 
         public static GUIStyle Hint { get; private set; }
 
-        // The Crew skin, rebuilt once the game font becomes available
         public static GUISkin Skin
         {
             get
@@ -181,7 +178,7 @@ namespace Crew.UI
 
         private static GUIStyle Style(Font font, int size, Color text)
         {
-            var style = new GUIStyle { font = font, fontSize = size, richText = false };
+            GUIStyle style = new GUIStyle { font = font, fontSize = size, richText = false };
             style.normal.textColor = text;
             style.hover.textColor = text;
             style.active.textColor = text;
@@ -221,7 +218,7 @@ namespace Crew.UI
 
         private static Texture2D NewTexture(int w, int h)
         {
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            Texture2D t = new Texture2D(w, h, TextureFormat.RGBA32, false)
             {
                 filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp,
@@ -242,7 +239,7 @@ namespace Crew.UI
         {
             const int size = 8;
             Texture2D t = NewTexture(size, size);
-            var px = new Color[size * size];
+            Color[] px = new Color[size * size];
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
@@ -260,7 +257,7 @@ namespace Crew.UI
         {
             const int w = 24, h = 64, frame = 2, bar = 40;
             Texture2D t = NewTexture(w, h);
-            var px = new Color[w * h];
+            Color[] px = new Color[w * h];
             for (int row = 0; row < h; row++)
             {
                 int y = h - 1 - row;
@@ -295,7 +292,7 @@ namespace Crew.UI
         {
             const int w = 24, h = 26, box = 18, top = 4, left = 1;
             Texture2D t = NewTexture(w, h);
-            var px = new Color[w * h];
+            Color[] px = new Color[w * h];
             for (int row = 0; row < h; row++)
             {
                 int y = h - 1 - row;
@@ -321,7 +318,7 @@ namespace Crew.UI
         {
             const int w = 8, h = 18;
             Texture2D t = NewTexture(w, h);
-            var px = new Color[w * h];
+            Color[] px = new Color[w * h];
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)

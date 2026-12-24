@@ -80,7 +80,7 @@ namespace Crew.Players.Avatar
                 return null;
             }
             Matrix4x4 toRoot = Matrix4x4.Scale(prefab.transform.lossyScale) * prefab.transform.worldToLocalMatrix;
-            var pieces = new List<Piece>();
+            List<Piece> pieces = new List<Piece>();
             foreach (Renderer renderer in prefab.GetComponentsInChildren<Renderer>(true))
             {
                 if (!renderer.enabled || renderer.GetType().Name.Contains("Particle") || renderer is LineRenderer || renderer is TrailRenderer)
@@ -96,7 +96,7 @@ namespace Crew.Players.Avatar
                 {
                     continue;
                 }
-                var piece = new Piece { Materials = renderer.sharedMaterials, Matrix = toRoot * renderer.transform.localToWorldMatrix };
+                Piece piece = new Piece { Materials = renderer.sharedMaterials, Matrix = toRoot * renderer.transform.localToWorldMatrix };
                 if (renderer is MeshRenderer)
                 {
                     MeshFilter filter = renderer.GetComponent<MeshFilter>();
@@ -125,8 +125,8 @@ namespace Crew.Players.Avatar
             Vector3 massSum = Vector3.zero;
             float massTotal = 0f;
             int unread = 0;
-            var verts = new List<Vector3>();
-            var tris = new List<int>();
+            List<Vector3> verts = new List<Vector3>();
+            List<int> tris = new List<int>();
             foreach (Piece piece in pieces)
             {
                 Bounds local = piece.Mesh != null ? piece.Mesh.bounds : piece.Sprite.bounds;
@@ -165,20 +165,20 @@ namespace Crew.Players.Avatar
 
             if (holder == null)
             {
-                var go = new GameObject("Crew_HeldItemTemplates");
+                GameObject go = new GameObject("Crew_HeldItemTemplates");
                 go.SetActive(false);
                 UnityEngine.Object.DontDestroyOnLoad(go);
                 holder = go.transform;
             }
-            var root = new GameObject("Crew_HeldTemplate_" + prefabName);
+            GameObject root = new GameObject("Crew_HeldTemplate_" + prefabName);
             root.transform.SetParent(holder, false);
-            var model = new GameObject("Model");
+            GameObject model = new GameObject("Model");
             model.transform.SetParent(root.transform, false);
             model.transform.localRotation = fit.rotation;
             model.transform.localPosition = fit.GetColumn(3);
             foreach (Piece piece in pieces)
             {
-                var part = new GameObject(piece.Mesh != null ? piece.Mesh.name : piece.Sprite.name);
+                GameObject part = new GameObject(piece.Mesh != null ? piece.Mesh.name : piece.Sprite.name);
                 part.transform.SetParent(model.transform, false);
                 part.transform.localPosition = piece.Matrix.GetColumn(3);
                 part.transform.localRotation = piece.Matrix.rotation;
@@ -240,9 +240,9 @@ namespace Crew.Players.Avatar
                 lengths[prefabName] = 1.06f;
             }
             Transform parent = Holder();
-            var root = new GameObject("Crew_HeldTemplate_" + prefabName);
+            GameObject root = new GameObject("Crew_HeldTemplate_" + prefabName);
             root.transform.SetParent(parent, false);
-            var model = new GameObject("Model");
+            GameObject model = new GameObject("Model");
             model.transform.SetParent(root.transform, false);
             model.AddComponent<MeshFilter>().sharedMesh = kit.ToMesh("Crew_" + prefabName);
             MeshRenderer r = model.AddComponent<MeshRenderer>();
@@ -256,7 +256,7 @@ namespace Crew.Players.Avatar
         {
             if (holder == null)
             {
-                var go = new GameObject("Crew_HeldItemTemplates");
+                GameObject go = new GameObject("Crew_HeldItemTemplates");
                 go.SetActive(false);
                 UnityEngine.Object.DontDestroyOnLoad(go);
                 holder = go.transform;
@@ -264,7 +264,6 @@ namespace Crew.Players.Avatar
             return holder;
         }
 
-        // A mesh's vertices and triangles
         private static bool ReadMesh(Mesh mesh, List<Vector3> verts, List<int> tris)
         {
             verts.Clear();
@@ -300,7 +299,7 @@ namespace Crew.Players.Avatar
 
         private static bool ReadMeshFromGpu(Mesh mesh, List<Vector3> verts, List<int> tris)
         {
-            var position = UnityEngine.Rendering.VertexAttribute.Position;
+            UnityEngine.Rendering.VertexAttribute position = UnityEngine.Rendering.VertexAttribute.Position;
             if (!mesh.HasVertexAttribute(position) || mesh.GetVertexAttributeFormat(position) != UnityEngine.Rendering.VertexAttributeFormat.Float32
                 || mesh.GetVertexAttributeDimension(position) < 3)
             {
@@ -314,7 +313,7 @@ namespace Crew.Players.Avatar
             {
                 return false;
             }
-            var raw = new byte[stride * count];
+            byte[] raw = new byte[stride * count];
             using (GraphicsBuffer vb = mesh.GetVertexBuffer(stream))
             {
                 if (vb == null || vb.count * vb.stride < raw.Length)
@@ -338,7 +337,7 @@ namespace Crew.Players.Avatar
                 indices = new int[ib.count];
                 if (mesh.indexFormat == UnityEngine.Rendering.IndexFormat.UInt16)
                 {
-                    var shorts = new ushort[ib.count];
+                    ushort[] shorts = new ushort[ib.count];
                     ib.GetData(shorts);
                     for (int i = 0; i < shorts.Length; i++)
                     {
@@ -352,7 +351,7 @@ namespace Crew.Players.Avatar
             }
             for (int s = 0; s < mesh.subMeshCount; s++)
             {
-                var sub = mesh.GetSubMesh(s);
+                UnityEngine.Rendering.SubMeshDescriptor sub = mesh.GetSubMesh(s);
                 if (sub.topology != MeshTopology.Triangles)
                 {
                     continue;
@@ -368,7 +367,7 @@ namespace Crew.Players.Avatar
         private static Bounds Transform(Bounds b, Matrix4x4 m)
         {
             Vector3 c = m.MultiplyPoint3x4(b.center);
-            var result = new Bounds(c, Vector3.zero);
+            Bounds result = new Bounds(c, Vector3.zero);
             for (int i = 0; i < 8; i++)
             {
                 Vector3 corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));

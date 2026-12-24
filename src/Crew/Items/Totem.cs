@@ -12,7 +12,6 @@ namespace Crew.Items
         public const string Id = "Crew_Totem";
         public const int Price = 4;
 
-        // The game's save disks, the ones a totem can stand in for
         private static readonly HashSet<string> SaveDisks = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "Item_Floppy_T1", "Item_Floppy_T2", "Item_Floppy_T3",
@@ -185,11 +184,11 @@ namespace Crew.Items
             {
                 return totemMesh;
             }
-            var kit = new MeshKit(TotemLook.SlotCount);
+            MeshKit kit = new MeshKit(TotemLook.SlotCount);
             TotemLook.Build(kit, new Vector3(0, -TotemLook.Height * 0.5f, 0), Vector3.up, Vector3.forward);
             Mesh mesh = kit.ToMesh("Crew_Totem");
             // One more submesh holding every triangle, for the game's outline material
-            var all = new List<int>();
+            List<int> all = new List<int>();
             foreach (List<int> sub in kit.Submeshes)
             {
                 all.AddRange(sub);
@@ -211,7 +210,7 @@ namespace Crew.Items
             slotTextures = new Texture2D[recipes.Length];
             for (int i = 0; i < recipes.Length; i++)
             {
-                var texture = new Texture2D(PixelTextures.Size, PixelTextures.Size, TextureFormat.RGBA32, false)
+                Texture2D texture = new Texture2D(PixelTextures.Size, PixelTextures.Size, TextureFormat.RGBA32, false)
                 {
                     name = "Crew_Totem_" + i,
                     filterMode = FilterMode.Point,
@@ -232,12 +231,12 @@ namespace Crew.Items
                 return cached;
             }
             Texture2D[] textures = SlotTextures();
-            var slots = new List<Material>();
+            List<Material> slots = new List<Material>();
             if (sheet != null && sheet.HasProperty("_MainTex"))
             {
                 for (int i = 0; i < textures.Length; i++)
                 {
-                    var m = new Material(sheet) { name = "Crew_Totem_" + i, mainTexture = textures[i] };
+                    Material m = new Material(sheet) { name = "Crew_Totem_" + i, mainTexture = textures[i] };
                     m.mainTextureScale = Vector2.one;
                     m.mainTextureOffset = Vector2.zero;
                     slots.Add(m);
@@ -294,7 +293,7 @@ namespace Crew.Items
                 {
                     Bounds local = filter.sharedMesh.bounds;
                     Matrix4x4 toRoot = box.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
-                    var b = new Bounds(toRoot.MultiplyPoint3x4(local.center), Vector3.zero);
+                    Bounds b = new Bounds(toRoot.MultiplyPoint3x4(local.center), Vector3.zero);
                     for (int i = 0; i < 8; i++)
                     {
                         Vector3 corner = local.center + Vector3.Scale(local.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
@@ -325,14 +324,14 @@ namespace Crew.Items
                 return handSprite;
             }
             int n = TotemLook.SpriteSize;
-            var texture = new Texture2D(n, n, TextureFormat.RGBA32, false)
+            Texture2D texture = new Texture2D(n, n, TextureFormat.RGBA32, false)
             {
                 name = "Crew_Totem_Hand",
                 filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp,
             };
             texture.SetPixels32(TotemLook.DrawSprite());
-            texture.Apply(false, false); // kept readable so the vending button can be cropped
+            texture.Apply(false, false);
             handSprite = Sprite.Create(texture, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), TotemLook.SpritePixelsPerUnit);
             handSprite.name = "Crew_Totem_Hand";
             return handSprite;

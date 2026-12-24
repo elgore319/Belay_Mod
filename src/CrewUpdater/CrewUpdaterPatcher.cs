@@ -123,15 +123,15 @@ namespace CrewUpdater
             try
             {
                 ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
-                var req = (HttpWebRequest)WebRequest.Create(url);
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
                 req.UserAgent = "Crew-Updater";
                 req.Accept = "application/vnd.github+json";
                 req.Headers["Cache-Control"] = "no-cache";
                 req.Timeout = timeoutSeconds * 1000;
                 req.ReadWriteTimeout = timeoutSeconds * 1000;
-                using (var resp = req.GetResponse())
-                using (var stream = resp.GetResponseStream())
-                using (var mem = new MemoryStream())
+                using (WebResponse resp = req.GetResponse())
+                using (Stream stream = resp.GetResponseStream())
+                using (MemoryStream mem = new MemoryStream())
                 {
                     stream.CopyTo(mem);
                     return mem.ToArray();
@@ -149,7 +149,7 @@ namespace CrewUpdater
             string curl = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "curl.exe");
             if (!File.Exists(curl)) throw new Exception("curl.exe not found");
             string tmp = Path.Combine(Path.GetTempPath(), "crew-update-" + Guid.NewGuid().ToString("N"));
-            var psi = new ProcessStartInfo(curl,
+            ProcessStartInfo psi = new ProcessStartInfo(curl,
                 $"-sSfL --max-time {timeoutSeconds} -H \"User-Agent: Crew-Updater\" -H \"Accept: application/vnd.github+json\" -o \"{tmp}\" \"{url}\"")
             {
                 UseShellExecute = false,
@@ -157,7 +157,7 @@ namespace CrewUpdater
             };
             try
             {
-                using (var p = Process.Start(psi))
+                using (Process p = Process.Start(psi))
                 {
                     if (!p.WaitForExit((timeoutSeconds + 2) * 1000))
                     {

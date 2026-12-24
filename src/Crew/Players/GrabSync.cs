@@ -65,7 +65,7 @@ namespace Crew.Players
             {
                 return;
             }
-            var g = new Grab { Victim = victim, FixedShared = at };
+            Grab g = new Grab { Victim = victim, FixedShared = at };
             if (kind.Length > 0)
             {
                 g.Enemy = EnemySync.Instance.Find(kind, spawn, at);
@@ -74,7 +74,7 @@ namespace Crew.Players
             {
                 Snap(trap, true);
             }
-            var go = new GameObject("Crew_Grab");
+            GameObject go = new GameObject("Crew_Grab");
             g.Line = go.AddComponent<LineRenderer>();
             g.Line.positionCount = 2;
             g.Line.startWidth = 0.09f;

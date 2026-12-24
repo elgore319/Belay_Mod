@@ -123,7 +123,6 @@ namespace Crew.Net
         public Vector3 PlatformPosition;
         public Vector3 PlatformLeftHand;
         public Vector3 PlatformRightHand;
-        // Carrying the game's lamp, so the avatar wears one
         public bool Headlamp;
 
         public void Write(BinaryWriter w)
@@ -165,7 +164,7 @@ namespace Crew.Net
 
         public static PlayerState Read(BinaryReader r)
         {
-            var s = new PlayerState
+            PlayerState s = new PlayerState
             {
                 Position = r.ReadVector(),
                 Yaw = r.ReadSingle(),

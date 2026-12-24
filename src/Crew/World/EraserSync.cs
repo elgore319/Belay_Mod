@@ -31,7 +31,7 @@ namespace Crew.World
     {
         private static IEnumerable<MethodBase> TargetMethods()
         {
-            var found = new List<MethodBase>();
+            List<MethodBase> found = new List<MethodBase>();
             void Scan(Type t)
             {
                 foreach (Type inner in t.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))

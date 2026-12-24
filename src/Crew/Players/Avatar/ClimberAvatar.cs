@@ -5,15 +5,12 @@ namespace Crew.Players.Avatar
 {
     public partial class ClimberAvatar
     {
-        // Player transform height above the soles
         public static float FeetDrop => 0.75f * PlayerSize.Scale;
 
-        // Fits the design to the game's capsule so the eyes sit at the player's camera and hands are in reach
         public static float Scale => ShrinkToCamera * PlayerSize.Scale;
 
         public const float ShrinkToCamera = 0.725f;
 
-        // How much of its own texture the avatar shows with no light on it, like the game's world
         public const float SelfLight = 0.55f;
 
         private static ConfigEntry<bool> headlamps;
@@ -49,7 +46,6 @@ namespace Crew.Players.Avatar
         private static readonly Mesh[] headMeshes = new Mesh[AvatarDesign.HeadStyles];
         private static readonly Mesh[] lookHeads = new Mesh[LoreLooks.Count];
         private static readonly Mesh[] lookExtras = new Mesh[LoreLooks.Count];
-        // Each head's headlamp, shown only while the player carries the game's lamp
         private static readonly Mesh[] headLamps = new Mesh[AvatarDesign.HeadStyles];
         private static readonly Mesh[] lookLamps = new Mesh[LoreLooks.Count];
         private static Mesh torsoMesh, upperArmMesh, forearmMesh, thighMesh, shinMesh, bootMesh;
@@ -143,7 +139,7 @@ namespace Crew.Players.Avatar
             lampGear.localScale = Vector3.one;
             lampGear.gameObject.SetActive(false);
 
-            var lampObject = new GameObject("Headlamp");
+            GameObject lampObject = new GameObject("Headlamp");
             lampObject.transform.SetParent(head, false);
             lampObject.transform.localPosition = new Vector3(0, 0.215f, 0.17f);
             lampObject.transform.localRotation = Quaternion.Euler(12f, 0, 0);
@@ -678,10 +674,10 @@ namespace Crew.Players.Avatar
 
         private Transform Part(string name, Mesh mesh, Material[] materials)
         {
-            var go = new GameObject(name);
+            GameObject go = new GameObject(name);
             go.transform.SetParent(root, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = go.AddComponent<MeshRenderer>();
+            MeshRenderer renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterials = materials;
             go.transform.localScale = Vector3.one * Scale;
             return go.transform;
@@ -786,7 +782,7 @@ namespace Crew.Players.Avatar
 
         private static Mesh Build(string name, System.Action<MeshKit> build, out Mesh lampMesh)
         {
-            var kit = new MeshKit(Slot.Count) { LampKit = new MeshKit(Slot.Count) };
+            MeshKit kit = new MeshKit(Slot.Count) { LampKit = new MeshKit(Slot.Count) };
             build(kit);
             Mesh mesh = kit.ToMesh(name);
             Object.DontDestroyOnLoad(mesh);
@@ -797,7 +793,7 @@ namespace Crew.Players.Avatar
 
         private static Mesh Build(string name, System.Action<MeshKit> build)
         {
-            var kit = new MeshKit(Slot.Count);
+            MeshKit kit = new MeshKit(Slot.Count);
             build(kit);
             Mesh mesh = kit.ToMesh(name);
             Object.DontDestroyOnLoad(mesh);
@@ -812,10 +808,10 @@ namespace Crew.Players.Avatar
                 litShader = probe.GetComponent<Renderer>().sharedMaterial.shader;
                 Object.Destroy(probe);
             }
-            var materials = new Material[Slot.Count];
+            Material[] materials = new Material[Slot.Count];
             for (int i = 0; i < Slot.Count; i++)
             {
-                var material = new Material(litShader) { color = Color.white };
+                Material material = new Material(litShader) { color = Color.white };
                 // Matte, like the game's characters; only the goggles and metal catch a little light
                 float gloss = i == Slot.Visor ? 0.6f : i == Slot.Metal ? 0.35f : 0f;
                 if (material.HasProperty("_Glossiness"))
@@ -836,7 +832,7 @@ namespace Crew.Players.Avatar
                 litShader = probe.GetComponent<Renderer>().sharedMaterial.shader;
                 Object.Destroy(probe);
             }
-            var materials = new Material[recipes.Length];
+            Material[] materials = new Material[recipes.Length];
             for (int i = 0; i < recipes.Length; i++)
             {
                 materials[i] = new Material(litShader) { color = Color.white };
@@ -844,7 +840,7 @@ namespace Crew.Players.Avatar
                 {
                     materials[i].SetFloat("_Glossiness", i == glossySlot ? 0.45f : 0f);
                 }
-                var texture = new Texture2D(PixelTextures.Size, PixelTextures.Size, TextureFormat.RGBA32, false)
+                Texture2D texture = new Texture2D(PixelTextures.Size, PixelTextures.Size, TextureFormat.RGBA32, false)
                 {
                     name = "Crew_Item_" + i,
                     filterMode = FilterMode.Point,
@@ -869,7 +865,7 @@ namespace Crew.Players.Avatar
             {
                 Material material = materials[i];
                 Texture old = material.mainTexture;
-                var texture = new Texture2D(PixelTextures.Size, PixelTextures.Size, TextureFormat.RGBA32, false)
+                Texture2D texture = new Texture2D(PixelTextures.Size, PixelTextures.Size, TextureFormat.RGBA32, false)
                 {
                     name = "Crew_Avatar_" + i,
                     filterMode = FilterMode.Point,

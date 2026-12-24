@@ -149,7 +149,7 @@ namespace Crew.Players.Avatar
                             return;
                         }
                         byte[] data = request.GetData<byte>().ToArray();
-                        var tris = new int[length];
+                        int[] tris = new int[length];
                         for (int i = 0; i < length; i++)
                         {
                             int at = (start + i) * (wide ? 4 : 2);
@@ -269,16 +269,16 @@ namespace Crew.Players.Avatar
 
         private static GameObject Build(Vector3[] pos, Vector3[] normals0, Vector2[] uv0, int[] tris0, Material material)
         {
-            var holder = new GameObject("Crew_RadSuitSource");
+            GameObject holder = new GameObject("Crew_RadSuitSource");
             holder.SetActive(false);
             UnityEngine.Object.DontDestroyOnLoad(holder);
-            var root = new GameObject("RadSuit");
+            GameObject root = new GameObject("RadSuit");
             root.transform.SetParent(holder.transform, false);
 
-            var bones = new Transform[(int)Bone.Count];
+            Transform[] bones = new Transform[(int)Bone.Count];
             Transform Make(Bone b, Transform parent, Vector3 at)
             {
-                var t = new GameObject(BoneNames[(int)b]).transform;
+                Transform t = new GameObject(BoneNames[(int)b]).transform;
                 t.SetParent(parent, false);
                 t.position = root.transform.TransformPoint(at);
                 bones[(int)b] = t;
@@ -299,14 +299,14 @@ namespace Crew.Players.Avatar
                 Make(thigh, bones[(int)Bone.Hips], Vector3.Scale(Hip, m));
                 Make(thigh + 1, bones[(int)thigh], Vector3.Scale(Knee, m));
                 Transform foot = Make(thigh + 2, bones[(int)thigh + 1], Vector3.Scale(Ankle, m));
-                var sole = new GameObject("Sole").transform;
+                Transform sole = new GameObject("Sole").transform;
                 sole.SetParent(foot, false);
                 sole.position = root.transform.TransformPoint(Vector3.Scale(Sole, m));
             }
 
             RadSuitRig.Rig(pos, normals0, uv0, tris0, out List<Vector3> verts, out List<Vector3> normals,
                 out List<Vector2> uvs, out List<BoneWeight> weights, out List<int> tris);
-            var mesh = new Mesh { name = "Crew_RadSuit" };
+            Mesh mesh = new Mesh { name = "Crew_RadSuit" };
             if (verts.Count > 65000)
             {
                 mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
@@ -317,10 +317,10 @@ namespace Crew.Players.Avatar
             mesh.SetTriangles(tris, 0);
             mesh.boneWeights = weights.ToArray();
             mesh.RecalculateBounds();
-            var skin = new GameObject("RadSuit_Body").AddComponent<SkinnedMeshRenderer>();
+            SkinnedMeshRenderer skin = new GameObject("RadSuit_Body").AddComponent<SkinnedMeshRenderer>();
             skin.transform.SetParent(root.transform, false);
             skin.sharedMesh = mesh;
-            var bind = new Matrix4x4[bones.Length];
+            Matrix4x4[] bind = new Matrix4x4[bones.Length];
             for (int i = 0; i < bones.Length; i++)
             {
                 bind[i] = bones[i].worldToLocalMatrix * root.transform.localToWorldMatrix;

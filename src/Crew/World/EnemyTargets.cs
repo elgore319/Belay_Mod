@@ -90,7 +90,7 @@ namespace Crew.World
             {
                 return mine;
             }
-            if (picks.TryGetValue(self, out var known) && known.t != null && Time.unscaledTime < known.until)
+            if (picks.TryGetValue(self, out (Transform t, float until) known) && known.t != null && Time.unscaledTime < known.until)
             {
                 return known.t;
             }
@@ -105,13 +105,13 @@ namespace Crew.World
 
         internal static IEnumerable<CodeInstruction> SwapPlayerTransform(IEnumerable<CodeInstruction> instructions)
         {
-            var list = new List<CodeInstruction>(instructions);
+            List<CodeInstruction> list = new List<CodeInstruction>(instructions);
             int swapped = 0;
             for (int i = 0; i < list.Count - 1; i++)
             {
                 if (list[i].Calls(GetPlayer) && list[i + 1].Calls(GetTransform))
                 {
-                    var load = new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(list[i]);
+                    CodeInstruction load = new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(list[i]);
                     list[i] = load;
                     list[i + 1] = new CodeInstruction(OpCodes.Call, Target);
                     swapped++;

@@ -34,7 +34,6 @@ namespace Crew.World
             public Quaternion TargetRot;
             public float LastHeard;
             public float NextFind;
-            // Where this PC last put its copy
             public bool HasShown;
             public Vector3 ShownShared;
             public Quaternion ShownRot;
@@ -108,7 +107,7 @@ namespace Crew.World
 
         private static List<Vector3> PlayerSpots()
         {
-            var spots = new List<Vector3>();
+            List<Vector3> spots = new List<Vector3>();
             if (ENT_Player.playerObject != null)
             {
                 spots.Add(ENT_Player.playerObject.transform.position);
@@ -126,7 +125,7 @@ namespace Crew.World
         private void SendStates()
         {
             List<Vector3> players = PlayerSpots();
-            var batch = new List<(AIGameEntity e, float d)>();
+            List<(AIGameEntity e, float d)> batch = new List<(AIGameEntity e, float d)>();
             foreach (AIGameEntity e in EnemySync.Instance.Known())
             {
                 if (!e.gameObject.activeInHierarchy || EnemyTargets.Personal(e) || CreatureSync.Handles(e) || !RunsHere(e))
@@ -144,7 +143,7 @@ namespace Crew.World
                 }
                 Vector3 pos = e.transform.position;
                 Quaternion rot = e.transform.rotation;
-                if (lastSent.TryGetValue(e, out var last) && Time.unscaledTime - last.time < FullRefresh
+                if (lastSent.TryGetValue(e, out (Vector3 pos, Quaternion rot, float time) last) && Time.unscaledTime - last.time < FullRefresh
                     && (last.pos - pos).sqrMagnitude < 0.0004f && Quaternion.Angle(last.rot, rot) < 1f)
                 {
                     continue;
@@ -342,7 +341,7 @@ namespace Crew.World
                 string kind = r.ReadString();
                 Vector3 spawn = r.ReadVector();
                 Vector3 now = r.ReadVector();
-                var rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                Quaternion rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
                 long id = ((long)(origin.Value & 0xFFFFFFFF) << 32) | (uint)rawId;
                 if (!follows.TryGetValue(id, out Follow f))
                 {
@@ -391,7 +390,7 @@ namespace Crew.World
             }
             float dt = Mathf.Max(Time.deltaTime, 0.0001f);
             List<long> done = null;
-            foreach (var pair in follows)
+            foreach (KeyValuePair<long, Follow> pair in follows)
             {
                 Follow f = pair.Value;
                 if (f.Enemy == null)

@@ -25,7 +25,6 @@ namespace Crew.Players.Avatar
 
     public static class AvatarDesign
     {
-        // Skeleton proportions, measured from the soles of the feet
         public const float PelvisHeight = 0.84f;
         public const float ShoulderHeight = 0.48f * TorsoStretch;
         public const float ShoulderWidth = 0.19f;
@@ -45,19 +44,16 @@ namespace Crew.Players.Avatar
         public static readonly Vector3 LimbSlim = new Vector3(0.88f, 0.88f, 1f);
         public const float HarnessLoopDrop = 0.06f;
 
-        // Palette pulled toward the game's: rusty maroon grime, bone, charcoal, slate
         public static readonly Color GrimeColor = new Color(0.27f, 0.11f, 0.13f);
         public static readonly Color RustColor = new Color(0.64f, 0.28f, 0.16f);
         public static readonly Color BoneColor = new Color(0.7f, 0.65f, 0.62f);
 
-        // The player's lobby color, muted and darkened so it sits in the game's grimy palette
         public static Color Muted(Color player, float saturation = 0.6f, float value = 0.7f)
         {
             Color.RGBToHSV(player, out float h, out float s, out float v);
             return Color.HSVToRGB(h, Mathf.Clamp01(s * saturation), Mathf.Clamp01(v * value));
         }
 
-        // Texture recipes per material slot
         public static PixelTextures.Recipe[] Recipes(Color player, Color? jacket = null, Color? hat = null,
             Color? pants = null, Color? pack = null)
         {
@@ -69,7 +65,7 @@ namespace Crew.Players.Avatar
                     GrimeAmount = grime, SpeckAmount = speck, Contrast = contrast, Suit = true,
                 };
             }
-            var r = new PixelTextures.Recipe[Slot.Count];
+            PixelTextures.Recipe[] r = new PixelTextures.Recipe[Slot.Count];
             r[Slot.Jacket] = R(jacket ?? Muted(player), 0.3f, 0.06f);
             r[Slot.JacketTrim] = R(jacket.HasValue ? Muted(jacket.Value, 0.85f, 0.6f) : Muted(player, 0.5f, 0.42f), 0.3f, 0.05f);
             r[Slot.Pants] = R(pants ?? new Color(0.27f, 0.23f, 0.26f), 0.3f, 0.03f);
@@ -458,7 +454,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        // Hands
         public const float HandUvMinZ = -0.05f;
         public const float HandUvLength = 0.22f;
         public const float HandUvMinX = -0.052f;

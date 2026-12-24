@@ -13,10 +13,8 @@ namespace Crew.Items
 
         public class Definition
         {
-            // Asset id
             public string Id;
             public string DisplayName;
-            // Picks the game item to copy
             public Func<Item_Object, bool> Template;
             public Func<Item_Object, bool> Fallback;
             public Action<HandItem> SetupHand;
@@ -175,10 +173,9 @@ namespace Crew.Items
             return io;
         }
 
-        // One log line listing the game's items and their hand item types, to pick templates from
         private static void LogCatalog(WKAssetDatabase db)
         {
-            var sb = new StringBuilder("Game items: ");
+            StringBuilder sb = new StringBuilder("Game items: ");
             foreach (GameObject go in db.itemPrefabs)
             {
                 Item_Object io = go != null ? go.GetComponent<Item_Object>() : null;
@@ -249,7 +246,6 @@ namespace Crew.Items
         private static readonly Dictionary<Sprite, Rect> opaqueRects = new Dictionary<Sprite, Rect>();
         private static readonly Dictionary<Definition, Sprite> fittedButtons = new Dictionary<Definition, Sprite>();
 
-        // Our own button art is drawn at hand size; shrink it to match the machine's item pictures.
         private static Sprite FitButtonSprite(Definition def, ENV_VendingMachine vendor)
         {
             if (fittedButtons.TryGetValue(def, out Sprite fitted) && fitted != null)
@@ -258,8 +254,8 @@ namespace Crew.Items
             }
             try
             {
-                var heights = new List<float>();
-                var widths = new List<float>();
+                List<float> heights = new List<float>();
+                List<float> widths = new List<float>();
                 foreach (ENV_VendingMachine.Purchase p in vendor.purchaseList)
                 {
                     if (p?.itemObject == null || p.purchaseSprite == null || p.purchaseSprite == def.ButtonSprite)
@@ -300,7 +296,7 @@ namespace Crew.Items
             }
         }
 
-        // Pixel box of a sprite's visible part, read back from the GPU since game textures aren't readable.
+        // Pixel box of a sprite's visible part, read back from the GPU since game textures aren't readable
         private static Rect OpaqueRect(Sprite sprite)
         {
             if (opaqueRects.TryGetValue(sprite, out Rect cached))
@@ -325,7 +321,7 @@ namespace Crew.Items
             {
                 RenderTexture rt = null;
                 RenderTexture before = RenderTexture.active;
-                var read = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                Texture2D read = new Texture2D(w, h, TextureFormat.RGBA32, false);
                 try
                 {
                     Color32[] px;

@@ -22,7 +22,7 @@ namespace Crew.Players
 
         private static void Receive(SteamId origin, System.IO.BinaryReader r)
         {
-            var action = (PlayerAction)r.ReadByte();
+            PlayerAction action = (PlayerAction)r.ReadByte();
             int hand = r.ReadByte();
             if (origin == NetSession.LocalId || PlayerSync.Instance == null)
             {

@@ -99,7 +99,7 @@ namespace Crew.World
 
         private void SendWalls()
         {
-            var running = new List<DEN_Deathwall>();
+            List<DEN_Deathwall> running = new List<DEN_Deathwall>();
             foreach (DEN_DeathwallManager m in managers)
             {
                 List<DEN_Deathwall> list = m != null ? Running(m) : null;

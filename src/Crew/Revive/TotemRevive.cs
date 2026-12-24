@@ -35,7 +35,7 @@ namespace Crew.Revive
         {
             if (instance == null)
             {
-                var go = new GameObject("Crew_TotemRevive");
+                GameObject go = new GameObject("Crew_TotemRevive");
                 DontDestroyOnLoad(go);
                 instance = go.AddComponent<TotemRevive>();
             }
@@ -50,7 +50,7 @@ namespace Crew.Revive
             }
             const int n = 128;
             ring = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            var px = new Color32[n * n];
+            Color32[] px = new Color32[n * n];
             Color ember = Reform.GlowColor;
             for (int y = 0; y < n; y++)
             {
@@ -81,7 +81,7 @@ namespace Crew.Revive
             float eased = p * p;
             float diagonal = Mathf.Sqrt(Screen.width * Screen.width + Screen.height * Screen.height);
             float size = Mathf.Lerp(diagonal * 0.06f, diagonal * 2.6f, eased);
-            var rect = new Rect((Screen.width - size) * 0.5f, (Screen.height - size) * 0.5f, size, size);
+            Rect rect = new Rect((Screen.width - size) * 0.5f, (Screen.height - size) * 0.5f, size, size);
             Color old = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, 1f - Mathf.Clamp01((p - 0.75f) / 0.25f));
             GUI.DrawTexture(rect, Ring());

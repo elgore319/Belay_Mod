@@ -116,7 +116,7 @@ namespace Crew.Players.Avatar
                 PixelTextures.Recipe bone = Crew.Items.TotemLook.Recipes()[Crew.Items.TotemLook.BoneSlot];
                 boneMaterials = MakeItemMaterials(new[] { bone }, -1);
                 Texture2D meat = MeatTexture();
-                var skin = new Texture2D(meat.width, meat.height, TextureFormat.RGBA32, false) { name = "Crew_ReformSkin", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+                Texture2D skin = new Texture2D(meat.width, meat.height, TextureFormat.RGBA32, false) { name = "Crew_ReformSkin", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
                 skin.SetPixels32(Reform.SkinFrom(meat.GetPixels32()));
                 skin.Apply(false, false);
                 muscleMaterial = FleshMaterial(meat, Reform.Layer.Muscle);
@@ -154,7 +154,7 @@ namespace Crew.Players.Avatar
 
         private static Texture2D Remade(Texture2D like, Color32[] pixels, string name)
         {
-            var texture = new Texture2D(like.width, like.height, TextureFormat.RGBA32, false) { name = name, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+            Texture2D texture = new Texture2D(like.width, like.height, TextureFormat.RGBA32, false) { name = name, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
             return texture;
@@ -165,10 +165,10 @@ namespace Crew.Players.Avatar
             Transform bone = null;
             if (kind != Reform.Part.Gear && !clothesOnly)
             {
-                var go = new GameObject(flesh.name + "Bone");
+                GameObject go = new GameObject(flesh.name + "Bone");
                 go.transform.SetParent(root, false);
                 go.AddComponent<MeshFilter>().sharedMesh = BoneMesh((int)kind);
-                var r = go.AddComponent<MeshRenderer>();
+                MeshRenderer r = go.AddComponent<MeshRenderer>();
                 r.sharedMaterials = boneMaterials;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 go.SetActive(false);
@@ -180,7 +180,7 @@ namespace Crew.Players.Avatar
                 muscle = LayerObject(flesh, "Muscle", muscleMaterial);
                 skin = LayerObject(flesh, "Skin", skinMaterial);
             }
-            var piece = new ReformPiece { Flesh = flesh, Bone = bone, Muscle = muscle, Skin = skin, Kind = kind, Seed = 17 + reformPieces.Count * 31 };
+            ReformPiece piece = new ReformPiece { Flesh = flesh, Bone = bone, Muscle = muscle, Skin = skin, Kind = kind, Seed = 17 + reformPieces.Count * 31 };
             if (muscle != null)
             {
                 piece.MuscleMesh = new Mesh { name = flesh.name + "Muscle" };
@@ -198,17 +198,16 @@ namespace Crew.Players.Avatar
 
         private Transform LayerObject(Transform flesh, string layer, Material material)
         {
-            var go = new GameObject(flesh.name + layer);
+            GameObject go = new GameObject(flesh.name + layer);
             go.transform.SetParent(root, false);
             go.AddComponent<MeshFilter>();
-            var r = go.AddComponent<MeshRenderer>();
+            MeshRenderer r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = material;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             go.SetActive(false);
             return go.transform;
         }
 
-        // Flesh texture: the meat cut from the game's food item sheet so it tiles, or a stand-in
         private static Texture2D MeatTexture()
         {
             try
@@ -227,7 +226,7 @@ namespace Crew.Players.Avatar
                     Graphics.Blit(source, rt, new Vector2(r.z, r.w), new Vector2(r.x, r.y));
                     RenderTexture previous = RenderTexture.active;
                     RenderTexture.active = rt;
-                    var texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "Crew_ReformMeat", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+                    Texture2D texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "Crew_ReformMeat", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
                     texture.ReadPixels(new Rect(0, 0, w, h), 0, 0, false);
                     texture.Apply(false, false);
                     RenderTexture.active = previous;
@@ -240,7 +239,7 @@ namespace Crew.Players.Avatar
             {
                 Plugin.Log?.LogWarning("Revive effect: couldn't copy the game's meat texture: " + e.Message);
             }
-            var fallback = new Texture2D(PixelTextures.Size, PixelTextures.Size, TextureFormat.RGBA32, false) { name = "Crew_ReformMeat", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+            Texture2D fallback = new Texture2D(PixelTextures.Size, PixelTextures.Size, TextureFormat.RGBA32, false) { name = "Crew_ReformMeat", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
             fallback.SetPixels32(PixelTextures.Generate(Reform.FallbackMeat, 611));
             fallback.Apply(false, false);
             return fallback;
@@ -270,7 +269,7 @@ namespace Crew.Players.Avatar
             {
                 return mesh;
             }
-            var kit = new MeshKit(1) { TileSize = 0.12f };
+            MeshKit kit = new MeshKit(1) { TileSize = 0.12f };
             Reform.BuildBone(kit, (Reform.Part)kind);
             mesh = kit.ToMesh("Crew_ReformBone" + kind);
             Object.DontDestroyOnLoad(mesh);
@@ -375,7 +374,7 @@ namespace Crew.Players.Avatar
             {
                 filter.sharedMesh = mesh;
                 MeshRenderer r = piece.Skin.GetComponent<MeshRenderer>();
-                var set = new Material[mesh != null ? Mathf.Max(1, mesh.subMeshCount) : 1];
+                Material[] set = new Material[mesh != null ? Mathf.Max(1, mesh.subMeshCount) : 1];
                 for (int i = 0; i < set.Length; i++)
                 {
                     set[i] = skinMaterial;
