@@ -34,6 +34,7 @@ namespace Crew.World
             ("Abyss_To_Nest_01_Prison", "Infested Labs Generator"),
             ("S3_BodyCavity_", null),
             ("M5_Nest_I4_Skip_To_", null),
+            ("M3_Habitation_Lab_", "Ladder Branch Generator"),
         };
 
         internal static void Clear()
