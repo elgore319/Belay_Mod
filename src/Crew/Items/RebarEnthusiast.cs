@@ -574,13 +574,33 @@ namespace Crew.Items
             }
 
             // Perk terminals and save loading both read the perk list: make sure ours is in it first.
+            // The game can swap its perk list after the menu, so lookups fall back to ours by id
             [HarmonyPatch(typeof(CL_AssetManager), nameof(CL_AssetManager.GetPerkAsset))]
-            [HarmonyPrefix]
-            private static void BeforePerkLookup()
+            [HarmonyPostfix]
+            private static void PerkLookup(string id, ref Perk __result)
+            {
+                if (__result != null || string.IsNullOrEmpty(id))
+                {
+                    return;
+                }
+                TryRegister();
+                if (perk != null && PerkId.ToLowerInvariant().Contains(id.ToLowerInvariant()))
+                {
+                    __result = perk;
+                }
+            }
+
+            [HarmonyPatch(typeof(CL_AssetManager), nameof(CL_AssetManager.GetFullCombinedAssetDatabase))]
+            [HarmonyPostfix]
+            private static void CombinedList(WKAssetDatabase __result)
             {
                 if (perk == null)
                 {
                     TryRegister();
+                }
+                if (perk != null && __result?.perkAssets != null && !__result.perkAssets.Contains(perk))
+                {
+                    __result.perkAssets.Add(perk);
                 }
             }
 
