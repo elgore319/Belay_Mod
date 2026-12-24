@@ -87,6 +87,7 @@ namespace Crew.Net
         DeathwallState = 173,
         BindingHunters = 174,
         BindingHunterHit = 175,
+        RebarStuck = 176,
         LevelClaim = 177,
         LevelGrant = 178,
         LeverSnap = 181,
