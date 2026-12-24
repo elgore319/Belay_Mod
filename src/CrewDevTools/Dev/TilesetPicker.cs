@@ -185,33 +185,19 @@ namespace Crew.Dev
             TilesetPicker.Bypass = false;
         }
 
-        [HarmonyPatch(typeof(M_Region.SubregionGroup), nameof(M_Region.SubregionGroup.GetSubregion))]
-        [HarmonyPrefix]
-        private static bool GetSubregionPrefix(M_Region.SubregionGroup __instance, ref PcgRandom rng, bool allowForced, ref M_Subregion __result)
+        [HarmonyPatch(typeof(M_Region.SubregionGroup), nameof(M_Region.SubregionGroup.GetSubregions))]
+        [HarmonyPostfix]
+        private static void GetSubregionsPostfix(ref List<M_Subregion> __result)
         {
-            if (TilesetPicker.Bypass || TilesetPicker.Off.Count == 0 || __instance.subregions == null)
+            if (TilesetPicker.Bypass || TilesetPicker.Off.Count == 0 || __result == null)
             {
-                return true;
+                return;
             }
-            List<M_Subregion> list = new List<M_Subregion>();
-            foreach (M_Subregion sub in __instance.subregions)
+            __result.RemoveAll(sub => sub == null || !TilesetPicker.Allowed(sub));
+            if (__result.Count == 0)
             {
-                if (sub == null || !TilesetPicker.Allowed(sub))
-                {
-                    continue;
-                }
-                if (allowForced && sub.ForceSpawn())
-                {
-                    __result = sub;
-                    return false;
-                }
-                if (sub.CanSpawn() && sub.spawnSettings.RandomCheck(ref rng))
-                {
-                    list.Add(sub);
-                }
+                __result = null;
             }
-            __result = list.Count == 0 ? null : list[rng.NextRange(0, list.Count)];
-            return false;
         }
     }
 }
