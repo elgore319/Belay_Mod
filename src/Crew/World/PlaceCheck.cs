@@ -183,11 +183,11 @@ namespace Crew.World
             return false;
         }
 
-        internal static bool NearDoor(M_Level level, Vector3 point, float reach)
+        internal static bool NearDoor(M_Level level, Vector3 point, float reach, bool doorMeshes = true)
         {
             foreach ((Transform door, Vector3 middle) in DoorsIn(level))
             {
-                if (door == null)
+                if (door == null || (!doorMeshes && door.GetComponent<UT_Door>() == null))
                 {
                     continue;
                 }
