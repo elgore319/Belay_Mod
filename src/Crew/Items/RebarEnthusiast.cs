@@ -191,9 +191,43 @@ namespace Crew.Items
                     Physics.IgnoreCollision(player.cCon, c, true);
                 }
             }
+            // A rebar in your chest is a hold, not a pickup: its own colliders go and a grabbable one takes over
+            obj.SetCanPickup(false);
+            foreach (Collider c in obj.GetComponentsInChildren<Collider>(true))
+            {
+                c.enabled = false;
+            }
+            AddHold(obj.transform, player);
             obj.gameObject.AddComponent<UT_SoftParent>().Initialize(anchor);
             obj.gameObject.AddComponent<ChestRebar>().Set(item, fuel, fromTeammate);
             return true;
+        }
+
+        private static void AddHold(Transform rebar, ENT_Player player)
+        {
+            var go = new GameObject("ChestRebarHold");
+            go.transform.SetParent(rebar, false);
+            go.layer = Players.PlayerContact.BodyLayer;
+            var box = go.AddComponent<BoxCollider>();
+            // The shaft sticks out of the chest towards you
+            box.size = new Vector3(0.3f, 0.3f, 1.2f);
+            box.center = new Vector3(0f, 0f, -0.45f);
+            var rb = go.AddComponent<Rigidbody>();
+            rb.isKinematic = true;
+            rb.useGravity = false;
+            var tagger = go.AddComponent<ObjectTagger>();
+            tagger.tags = new List<string> { "Handhold" };
+            var hold = go.AddComponent<CL_Handhold>();
+            if (hold.activeEvent == null) hold.activeEvent = new UnityEngine.Events.UnityEvent();
+            if (hold.stopEvent == null) hold.stopEvent = new UnityEngine.Events.UnityEvent();
+            if (hold.hammerEvent == null) hold.hammerEvent = new UnityEngine.Events.UnityEvent();
+            hold.useSharedHandholdMaterial = false;
+            hold.canHammer = false;
+            hold.secure = true;
+            if (player.cCon != null)
+            {
+                Physics.IgnoreCollision(player.cCon, box, true);
+            }
         }
 
         // Where a rebar goes in the local player's chest, and what it moves with.
@@ -462,8 +496,11 @@ namespace Crew.Items
         // The rebar in your chest. Holding onto it flies you where you look and runs its hidden counter down; letting go stops the counter. At zero it crumbles. It also goes if you die.
         internal class ChestRebar : MonoBehaviour
         {
+            private const float TeammateIdleLimit = 30f;
+
             private Item item;
             private float fuel;
+            private float idle;
             internal bool FromTeammate;
             internal bool Gone;
 
@@ -504,8 +541,15 @@ namespace Crew.Items
                 }
                 if (!Riding(player) || CL_GameManager.gMan == null || CL_GameManager.gMan.isPaused)
                 {
+                    // A teammate's rebar works loose if you leave it alone for a while
+                    idle += Time.fixedDeltaTime;
+                    if (FromTeammate && idle > TeammateIdleLimit)
+                    {
+                        Crumble();
+                    }
                     return;
                 }
+                idle = 0f;
                 if (!FromTeammate)
                 {
                     fuel -= Time.fixedDeltaTime;
