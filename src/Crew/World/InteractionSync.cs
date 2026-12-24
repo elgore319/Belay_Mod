@@ -84,7 +84,6 @@ namespace Crew.World
 
         internal static bool ApplyingSnap;
 
-        // The local player pulled a lever into one of its snap points
         internal void SendLeverSnap(CL_HoldLever lever, int index)
         {
             string id = ButtonSync.ObjectId(lever);
@@ -125,7 +124,7 @@ namespace Crew.World
             {
                 return;
             }
-            foreach (var pair in new List<KeyValuePair<string, (int index, float until)>>(waitingSnaps))
+            foreach (KeyValuePair<string, (int index, float until)> pair in new List<KeyValuePair<string, (int index, float until)>>(waitingSnaps))
             {
                 waitingSnaps.Remove(pair.Key);
                 if (Time.unscaledTime < pair.Value.until)
@@ -293,7 +292,7 @@ namespace Crew.World
             ButtonSync.Applying = true;
             try
             {
-                var t = Traverse.Create(b);
+                Traverse t = Traverse.Create(b);
                 switch (kind)
                 {
                     case HoldKind.Start:

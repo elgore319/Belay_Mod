@@ -127,11 +127,11 @@ namespace Crew.World
 
         private void SendStates()
         {
-            var list = new List<AIGameEntity>(HostCreatures());
+            List<AIGameEntity> list = new List<AIGameEntity>(HostCreatures());
             if (list.Count > MaxPerPacket)
             {
                 int start = (sendRotation++ * MaxPerPacket) % list.Count;
-                var turn = new List<AIGameEntity>(MaxPerPacket);
+                List<AIGameEntity> turn = new List<AIGameEntity>(MaxPerPacket);
                 for (int i = 0; i < MaxPerPacket; i++)
                 {
                     turn.Add(list[(start + i) % list.Count]);
@@ -395,7 +395,6 @@ namespace Crew.World
             return false;
         }
 
-        // The host has one and this PC doesn't: make one
         private AIGameEntity SpawnHere(Copy c)
         {
             if (Time.unscaledTime < c.NextSpawnTry)
@@ -562,7 +561,7 @@ namespace Crew.World
             }
             bool hostQuiet = Time.unscaledTime - lastHostList > HostQuietAfter;
             List<int> done = null;
-            foreach (var pair in copies)
+            foreach (KeyValuePair<int, Copy> pair in copies)
             {
                 Copy c = pair.Value;
                 if (hostQuiet)

@@ -28,7 +28,6 @@ namespace Crew.Rope
         private static float nextTry;
         private static bool logged;
 
-        // The game's rope parts, or false until a rope has been found
         public static bool TryGet(out Part[] model, out Vector3 scale)
         {
             if (parts == null && Time.unscaledTime >= nextTry)
@@ -87,7 +86,7 @@ namespace Crew.Rope
                     return;
                 }
             }
-            var seen = new HashSet<int>();
+            HashSet<int> seen = new HashSet<int>();
             foreach (string name in SourceAssets)
             {
                 GameObject asset = null;
@@ -221,7 +220,7 @@ namespace Crew.Rope
                 return false;
             }
             Transform segment = rope.meshRoot.transform.GetChild(0);
-            var found = new List<Part>();
+            List<Part> found = new List<Part>();
             foreach (MeshRenderer renderer in segment.GetComponentsInChildren<MeshRenderer>(true))
             {
                 MeshFilter filter = renderer.GetComponent<MeshFilter>();
@@ -252,7 +251,7 @@ namespace Crew.Rope
             bool sane = s.x > 0.05f && s.y > 0.05f && s.z > 0.05f && s.x < 20f && s.y < 20f && s.z < 20f;
             rootScale = sane ? s : Vector3.one;
             parts = found.ToArray();
-            var names = new List<string>();
+            List<string> names = new List<string>();
             foreach (Part p in parts)
             {
                 names.Add(p.Mesh.name + "/" + (p.Materials[0] != null ? p.Materials[0].name : "?"));

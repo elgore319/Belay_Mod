@@ -26,7 +26,7 @@ namespace Crew.Players.Avatar
 
         public static Outfit Parse(string text)
         {
-            var o = new Outfit();
+            Outfit o = new Outfit();
             if (string.IsNullOrEmpty(text))
             {
                 return o;
@@ -63,7 +63,6 @@ namespace Crew.Players.Avatar
             public Color Color;
         }
 
-        // Index 0 is the standard look; the rest are muted to sit in the game's grimy palette
         public static readonly Swatch[] Colors =
         {
             new Swatch { Name = "Standard", Color = Color.clear },

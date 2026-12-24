@@ -170,7 +170,7 @@ namespace Crew.UI
                 }
 
                 // Copied under an inactive holder, so none of the copy's game scripts wake up before they're stripped
-                var holder = new GameObject("Crew Entry Holder");
+                GameObject holder = new GameObject("Crew Entry Holder");
                 holder.SetActive(false);
                 GameObject entry = Instantiate(template.gameObject, holder.transform, false);
                 entry.name = EntryName;
@@ -205,7 +205,7 @@ namespace Crew.UI
 
         private static List<Button> FindColumn(Transform root)
         {
-            var groups = root.GetComponentsInChildren<Button>(false)
+            List<IGrouping<Transform, Button>> groups = root.GetComponentsInChildren<Button>(false)
                 .Where(b => b.gameObject.activeInHierarchy && b.name != EntryName && !string.IsNullOrEmpty(Label(b)))
                 .GroupBy(b => b.transform.parent)
                 .Where(g => g.Key != null && g.Count() >= 2)
@@ -287,14 +287,14 @@ namespace Crew.UI
 
         private static void PlaceBelow(GameObject entry, Button lowest, List<Button> column)
         {
-            var rect = entry.GetComponent<RectTransform>();
-            var lowRect = lowest.GetComponent<RectTransform>();
+            RectTransform rect = entry.GetComponent<RectTransform>();
+            RectTransform lowRect = lowest.GetComponent<RectTransform>();
             if (rect == null || lowRect == null)
             {
                 return;
             }
             Vector2 step = new Vector2(0f, -lowRect.rect.height * 1.25f);
-            var ordered = column.OrderByDescending(b => ScreenY(b)).Select(b => b.GetComponent<RectTransform>()).Where(r => r != null).ToList();
+            List<RectTransform> ordered = column.OrderByDescending(b => ScreenY(b)).Select(b => b.GetComponent<RectTransform>()).Where(r => r != null).ToList();
             if (ordered.Count >= 2)
             {
                 Vector2 gap = ordered[ordered.Count - 1].anchoredPosition - ordered[ordered.Count - 2].anchoredPosition;
@@ -354,7 +354,7 @@ namespace Crew.UI
 
         private static void LogButtons(Transform root, string where)
         {
-            var labels = root.GetComponentsInChildren<Button>(false)
+            IEnumerable<string> labels = root.GetComponentsInChildren<Button>(false)
                 .Select(b => $"'{Label(b)}' under {(b.transform.parent != null ? b.transform.parent.name : "-")}");
             Plugin.Log.LogInfo($"No button column found in the {where}; using the corner button. Buttons: {string.Join(", ", labels)}");
         }

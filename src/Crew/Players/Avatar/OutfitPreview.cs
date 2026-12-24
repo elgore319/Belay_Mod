@@ -206,7 +206,7 @@ namespace Crew.Players.Avatar
             builtFor = color;
             stage = new GameObject("Crew_OutfitPreview");
             DontDestroyOnLoad(stage);
-            var model = new GameObject("Model");
+            GameObject model = new GameObject("Model");
             model.transform.SetParent(stage.transform, false);
             avatar = new ClimberAvatar(model.transform, color);
 
@@ -214,7 +214,7 @@ namespace Crew.Players.Avatar
             {
                 texture = new RenderTexture(512, 740, 24, RenderTextureFormat.ARGB32) { name = "Crew_OutfitPreview", antiAliasing = 4 };
             }
-            var camObject = new GameObject("Camera");
+            GameObject camObject = new GameObject("Camera");
             camObject.transform.SetParent(stage.transform, false);
             // Framed for the climber at the game's player scale
             float size = PlayerSize.Scale;
@@ -230,7 +230,7 @@ namespace Crew.Players.Avatar
             cam.targetTexture = texture;
             cam.depth = -100f;
 
-            var key = new GameObject("Key").AddComponent<Light>();
+            Light key = new GameObject("Key").AddComponent<Light>();
             key.transform.SetParent(stage.transform, false);
             key.transform.rotation = Quaternion.Euler(35f, 160f, 0f);
             key.type = LightType.Directional;

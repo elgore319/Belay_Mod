@@ -120,7 +120,6 @@ namespace Crew.UI
             }
         }
 
-        // Restarts the game through Steam so the downloaded update loads
         public static void RestartGame()
         {
             try
@@ -129,7 +128,7 @@ namespace Crew.UI
                 if (appId != 0)
                 {
                     // Steam ignores a launch while the game is still running, so wait for this copy to exit
-                    var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe",
+                    System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo("cmd.exe",
                         "/c timeout /t 5 /nobreak >nul & start \"\" \"steam://rungameid/" + appId + "\"")
                     {
                         UseShellExecute = false,
@@ -175,7 +174,7 @@ namespace Crew.UI
             if (before != UpdateState.Ready) Message = "Checking for updates...";
 
             string url = "https://api.github.com/repos/" + Plugin.UpdateRepo.Value.Trim() + "/releases?per_page=20&t=" + DateTime.UtcNow.Ticks;
-            using (var req = UnityWebRequest.Get(url))
+            using (UnityWebRequest req = UnityWebRequest.Get(url))
             {
                 req.SetRequestHeader("User-Agent", "Crew-Updater");
                 req.SetRequestHeader("Accept", "application/vnd.github+json");
@@ -201,7 +200,7 @@ namespace Crew.UI
                 {
                     seen++;
                     string assetUrl = m.Groups[1].Value.Replace("\\/", "/");
-                    if (!Versions.TryParse(Uri.UnescapeDataString(m.Groups[2].Value), out var v)) continue;
+                    if (!Versions.TryParse(Uri.UnescapeDataString(m.Groups[2].Value), out Version v)) continue;
                     if (bestVer == null || v > bestVer) { bestVer = v; bestUrl = assetUrl; }
                 }
                 Plugin.Log.LogInfo($"Update check: {seen} release DLLs listed, newest {(bestVer != null ? bestVer.ToString() : "none")}, you have {installed}");
@@ -212,7 +211,7 @@ namespace Crew.UI
                     yield break;
                 }
 
-                Versions.TryParse(installed, out var current);
+                Versions.TryParse(installed, out Version current);
                 if (bestVer == null || current == null || bestVer <= current)
                 {
                     if (before == UpdateState.Ready) { State = UpdateState.Ready; yield break; }
@@ -239,7 +238,7 @@ namespace Crew.UI
             State = UpdateState.Downloading;
             Message = "Downloading Crew " + LatestVersion + "...";
 
-            using (var req = UnityWebRequest.Get(downloadUrl))
+            using (UnityWebRequest req = UnityWebRequest.Get(downloadUrl))
             {
                 req.SetRequestHeader("User-Agent", "Crew-Updater");
                 req.timeout = 60;

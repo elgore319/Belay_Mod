@@ -129,7 +129,7 @@ namespace Crew.World
             {
                 return null;
             }
-            var holder = new GameObject("LadderNightmareHolder");
+            GameObject holder = new GameObject("LadderNightmareHolder");
             holder.SetActive(false);
             GameObject copy = Instantiate(local.gameObject, holder.transform);
             for (int pass = 0; pass < 3; pass++)

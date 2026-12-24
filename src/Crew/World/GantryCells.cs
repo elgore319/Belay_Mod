@@ -19,7 +19,6 @@ namespace Crew.World
             NetSession.Instance.On(PacketType.GantryCellTaken, HandleTaken);
         }
 
-        // The drone's lever pops its power cells by closing these; the lever pull itself is already shared
         internal static bool IsSlot(UT_Door door)
         {
             if (door == null)

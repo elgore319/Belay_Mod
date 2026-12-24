@@ -77,7 +77,7 @@ namespace Crew.Players.Avatar
 
         public static string SkinOf(SteamId id, int hand)
         {
-            var key = new KeyValuePair<ulong, int>(id.Value, hand);
+            KeyValuePair<ulong, int> key = new KeyValuePair<ulong, int>(id.Value, hand);
             if (cache.TryGetValue(key, out KeyValuePair<float, string> hit) && Time.unscaledTime < hit.Key)
             {
                 return hit.Value;
@@ -110,7 +110,7 @@ namespace Crew.Players.Avatar
             {
                 try
                 {
-                    var found = new Dictionary<string, Cosmetic_HandItem>();
+                    Dictionary<string, Cosmetic_HandItem> found = new Dictionary<string, Cosmetic_HandItem>();
                     foreach (Cosmetic_Base cosmetic in CL_CosmeticManager.GetAllLoadedCosmetics())
                     {
                         if (cosmetic is Cosmetic_HandItem hand && hand.cosmeticInfo != null && !found.ContainsKey(hand.cosmeticInfo.id))
@@ -196,7 +196,7 @@ namespace Crew.Players.Avatar
                 // Only skins with the game's color sliders carry a hue/saturation/value tweak
                 if (cosmetic.cosmeticInfo.flags != null && cosmetic.cosmeticInfo.flags.Contains("setting-hsv"))
                 {
-                    var tweak = new Vector3(Part(parts, 2, data.hsv.x), Part(parts, 3, data.hsv.y), Part(parts, 4, data.hsv.z));
+                    Vector3 tweak = new Vector3(Part(parts, 2, data.hsv.x), Part(parts, 3, data.hsv.y), Part(parts, 4, data.hsv.z));
                     if (tweak.y > 0.01f || tweak.z > 0.01f)
                     {
                         hsv = tweak;
@@ -219,7 +219,7 @@ namespace Crew.Players.Avatar
             bool flip = localHand.handSprite != null && localHand.handSprite.flipX;
             bool mirror = flip != (hand == 1);
             const int cellWidth = 64, cellHeight = 96;
-            var texture = new Texture2D(cellWidth * 3, cellHeight, TextureFormat.RGBA32, false)
+            Texture2D texture = new Texture2D(cellWidth * 3, cellHeight, TextureFormat.RGBA32, false)
             {
                 name = "Crew_HandSkin_" + parts[0],
                 filterMode = FilterMode.Point,
@@ -228,7 +228,7 @@ namespace Crew.Players.Avatar
             texture.SetPixels32(SkinBaker.Atlas(back.Value, palm, mirror, cellWidth, cellHeight));
             texture.Apply(false, true);
 
-            var material = new Material(shader) { name = "Crew_HandSkin", color = Color.white, mainTexture = texture };
+            Material material = new Material(shader) { name = "Crew_HandSkin", color = Color.white, mainTexture = texture };
             if (material.HasProperty("_EmissionColor"))
             {
                 SelfLit.Enable(material);
@@ -377,7 +377,7 @@ namespace Crew.Players.Avatar
             {
                 Graphics.Blit(texture, rt);
                 RenderTexture.active = rt;
-                var copy = new Texture2D(w, h, TextureFormat.RGBA32, false, mode == RenderTextureReadWrite.Linear);
+                Texture2D copy = new Texture2D(w, h, TextureFormat.RGBA32, false, mode == RenderTextureReadWrite.Linear);
                 copy.ReadPixels(new Rect(x, y, w, h), 0, 0, false);
                 copy.Apply(false);
                 Color32[] pixels = copy.GetPixels32();
@@ -419,7 +419,7 @@ namespace Crew.Players.Avatar
             {
                 return all;
             }
-            var result = new Color32[w * h];
+            Color32[] result = new Color32[w * h];
             for (int row = 0; row < h; row++)
             {
                 Array.Copy(all, (y + row) * stride + x, result, row * w, w);

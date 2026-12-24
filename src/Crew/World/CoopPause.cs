@@ -11,7 +11,6 @@ namespace Crew.World
         // Our pause menu is open but the game keeps running
         public static bool SoftPaused { get; private set; }
 
-        // The pause menu is up, whether or not the game is actually stopped
         public static bool InPauseMenu => CL_GameManager.gMan != null && (CL_GameManager.gMan.isPaused || SoftPaused);
 
         internal static bool InCoop => NetSession.Instance != null && NetSession.Instance.InLobby && CL_GameManager.IsInGame();
@@ -35,7 +34,6 @@ namespace Crew.World
             }
         }
 
-        // Right after the game opened its pause menu: keep the world running
         internal static void Soften(CL_GameManager gMan)
         {
             gMan.isPaused = false;

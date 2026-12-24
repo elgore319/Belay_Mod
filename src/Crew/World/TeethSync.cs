@@ -67,7 +67,7 @@ namespace Crew.World
 
         internal static Transform Nearest(Vector3 at, Transform current)
         {
-            var candidates = new List<Transform>();
+            List<Transform> candidates = new List<Transform>();
             ENT_Player me = ENT_Player.playerObject;
             if (me != null && !me.dead)
             {

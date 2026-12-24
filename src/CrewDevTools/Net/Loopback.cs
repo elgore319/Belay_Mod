@@ -92,7 +92,7 @@ namespace Crew.Net
             {
                 return;
             }
-            var data = new byte[packet.Length + 2];
+            byte[] data = new byte[packet.Length + 2];
             data[0] = KindGame;
             data[1] = (byte)channel;
             Buffer.BlockCopy(packet, 0, data, 2, packet.Length);
@@ -164,7 +164,7 @@ namespace Crew.Net
                     case KindGame:
                         if (data.Length >= 2 + 9)
                         {
-                            var packet = new byte[data.Length - 2];
+                            byte[] packet = new byte[data.Length - 2];
                             Buffer.BlockCopy(data, 2, packet, 0, packet.Length);
                             onGame(data[1], packet);
                         }
@@ -217,8 +217,8 @@ namespace Crew.Net
                 return;
             }
             snapshotTimer = 0.5f;
-            using (var ms = new MemoryStream())
-            using (var w = new BinaryWriter(ms))
+            using (MemoryStream ms = new MemoryStream())
+            using (BinaryWriter w = new BinaryWriter(ms))
             {
                 w.Write(KindSnapshot);
                 w.Write(hostId.Value);
@@ -228,7 +228,7 @@ namespace Crew.Net
                     w.Write(id.Value);
                     w.Write(nameOf(id) ?? "");
                 }
-                var pairs = lobbyData.ToList();
+                List<KeyValuePair<string, string>> pairs = lobbyData.ToList();
                 w.Write(pairs.Count);
                 foreach (KeyValuePair<string, string> pair in pairs)
                 {
@@ -242,20 +242,20 @@ namespace Crew.Net
 
         private bool ReadSnapshot(byte[] data)
         {
-            using (var r = new BinaryReader(new MemoryStream(data, 1, data.Length - 1)))
+            using (BinaryReader r = new BinaryReader(new MemoryStream(data, 1, data.Length - 1)))
             {
-                var hostId = new SteamId { Value = r.ReadUInt64() };
+                SteamId hostId = new SteamId { Value = r.ReadUInt64() };
                 int count = r.ReadInt32();
-                var members = new List<SteamId>(count);
-                var names = new Dictionary<SteamId, string>();
+                List<SteamId> members = new List<SteamId>(count);
+                Dictionary<SteamId, string> names = new Dictionary<SteamId, string>();
                 for (int i = 0; i < count; i++)
                 {
-                    var id = new SteamId { Value = r.ReadUInt64() };
+                    SteamId id = new SteamId { Value = r.ReadUInt64() };
                     members.Add(id);
                     names[id] = r.ReadString();
                 }
                 int pairs = r.ReadInt32();
-                var lobby = new Dictionary<string, string>();
+                Dictionary<string, string> lobby = new Dictionary<string, string>();
                 for (int i = 0; i < pairs; i++)
                 {
                     string key = r.ReadString();

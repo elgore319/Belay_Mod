@@ -18,7 +18,6 @@ namespace Crew.Players.Avatar
             public string[] Remove = new string[0];
             public bool KeepAnimator;
             public string Front, Back, Left, Right;
-            // Height to scale the model to, in meters; 0 keeps the game's own size
             public float Height;
             public string Hips;
             public string[] ArmL, ArmR, LegL, LegR;
@@ -85,7 +84,6 @@ namespace Crew.Players.Avatar
 
         private static readonly Dictionary<string, GameObject> sources = new Dictionary<string, GameObject>();
 
-        // Find model sources ahead of time so the outfit screen shows them at once
         public static void Warm()
         {
             foreach (KeyValuePair<string, Spec> pair in Specs)
@@ -94,7 +92,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        // The game object a model is copied from, found once and kept; null while it's still loading
         private static GameObject Source(string kind, Spec spec)
         {
             if (sources.TryGetValue(kind, out GameObject found) && found != null)
@@ -129,7 +126,6 @@ namespace Crew.Players.Avatar
 
         private static readonly HashSet<int> fullTextures = new HashSet<int>();
 
-        // Asks for every texture on the model at full detail
         private static void FullTextures(GameObject model)
         {
             try
@@ -158,7 +154,6 @@ namespace Crew.Players.Avatar
             }
         }
 
-        // Builds the model, or returns null while the game hasn't loaded it
         public static GameModelAvatar Create(string kind, Transform parent)
         {
             if (kind == null || !Specs.TryGetValue(kind, out Spec spec))
@@ -189,7 +184,7 @@ namespace Crew.Players.Avatar
             root.SetParent(parent, false);
 
             // Copy it under an inactive holder so none of the game's scripts wake up, then strip them
-            var holder = new GameObject("Crew_ModelHolder");
+            GameObject holder = new GameObject("Crew_ModelHolder");
             holder.SetActive(false);
             GameObject copy = UnityEngine.Object.Instantiate(source, holder.transform, false);
             copy.transform.localPosition = Vector3.zero;
@@ -395,7 +390,7 @@ namespace Crew.Players.Avatar
             {
                 return null;
             }
-            var chain = new Transform[3];
+            Transform[] chain = new Transform[3];
             for (int i = 0; i < 3; i++)
             {
                 chain[i] = Find(names[i]);
@@ -529,14 +524,13 @@ namespace Crew.Players.Avatar
 
         private static List<M_Level.LevelAssetHolder> bazaarLevels;
 
-        // Every level in the game's databases whose id names the Bazaar
         private static List<M_Level.LevelAssetHolder> BazaarLevels()
         {
             if (bazaarLevels != null && bazaarLevels.Count > 0)
             {
                 return bazaarLevels;
             }
-            var list = new List<M_Level.LevelAssetHolder>();
+            List<M_Level.LevelAssetHolder> list = new List<M_Level.LevelAssetHolder>();
             foreach (string id in new[] { "C_Roach_Bazaar_01", "C_Roach_Bazaar_Small_01" })
             {
                 M_Level.LevelAssetHolder holder = CL_AssetManager.GetLevelAsset(id);

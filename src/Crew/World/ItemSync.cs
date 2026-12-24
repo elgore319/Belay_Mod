@@ -33,7 +33,6 @@ namespace Crew.World
         // Items a personal machine made for the local player only: never shared
         internal readonly HashSet<Item_Object> Personal = new HashSet<Item_Object>();
 
-        // Shared items a teammate took while their level wasn't built here yet
         private readonly HashSet<string> takenAway = new HashSet<string>();
         private readonly List<(string kind, Vector3 shared)> takenAwayLoose = new List<(string, Vector3)>();
 
@@ -91,7 +90,7 @@ namespace Crew.World
         {
             for (int i = settling.Count - 1; i >= 0; i--)
             {
-                var (id, obj, time) = settling[i];
+                (string id, Item_Object obj, float time) = settling[i];
                 if (obj == null || !idOf.TryGetValue(obj, out string current) || current != id || !obj.gameObject.activeInHierarchy)
                 {
                     settling.RemoveAt(i);
@@ -128,7 +127,7 @@ namespace Crew.World
         {
             string id = r.ReadString();
             Vector3 pos = WorldSpace.ToLocal(r.ReadVector());
-            var rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            Quaternion rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             if (!WorldSpace.Ready || !byId.TryGetValue(id, out Item_Object obj) || obj == null)
             {
                 return;
@@ -216,7 +215,7 @@ namespace Crew.World
             {
                 return null;
             }
-            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
             string kind = string.Join(":", parts, 1, parts.Length - 4);
             if (!float.TryParse(parts[parts.Length - 3], System.Globalization.NumberStyles.Float, inv, out float x)
                 || !float.TryParse(parts[parts.Length - 2], System.Globalization.NumberStyles.Float, inv, out float y)
@@ -227,7 +226,7 @@ namespace Crew.World
             Vector3 target = new Vector3(x, y, z);
             Item_Object best = null;
             float bestDist = 1.5f;
-            foreach (var pair in byId)
+            foreach (KeyValuePair<string, Item_Object> pair in byId)
             {
                 if (pair.Value == null || !pair.Key.StartsWith("pos:", System.StringComparison.Ordinal) || Kind(pair.Value) != kind)
                 {
@@ -283,7 +282,6 @@ namespace Crew.World
             takenAwayLoose.Clear();
         }
 
-        // Called once an item has really appeared in the world
         internal void OnItemShown(Item_Object obj)
         {
             if (obj == null || RemoteCopies.Contains(obj) || levelKeyOf.ContainsKey(obj) || !idOf.ContainsKey(obj))
@@ -377,7 +375,7 @@ namespace Crew.World
             string kind = Kind(obj);
             Vector3 here = WorldSpace.ToShared(obj.transform.position);
             int near = 0;
-            foreach (var (k, p) in looseSpawns)
+            foreach ((string k, Vector3 p) in looseSpawns)
             {
                 if (k == kind && Vector3.Distance(p, here) < LooseSingleRadius)
                 {
@@ -587,7 +585,7 @@ namespace Crew.World
         private void RememberLooseTaken(string id)
         {
             string[] parts = id.Split(':');
-            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
             if (parts.Length >= 5
                 && float.TryParse(parts[parts.Length - 3], System.Globalization.NumberStyles.Float, inv, out float x)
                 && float.TryParse(parts[parts.Length - 2], System.Globalization.NumberStyles.Float, inv, out float y)
@@ -647,7 +645,7 @@ namespace Crew.World
             string prefabName = r.ReadString();
             string data = r.ReadString();
             Vector3 pos = WorldSpace.ToLocal(r.ReadVector());
-            var rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            Quaternion rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             Vector3 vel = r.ReadVector();
             if (!WorldSpace.Ready || byId.ContainsKey(id))
             {
@@ -772,7 +770,6 @@ namespace Crew.World
         [HarmonyFinalizer]
         private static void FloppyInsertEnd() => ItemSync.Inserting = false;
 
-        // What a personal machine hands out is the buyer's alone
         [HarmonyPatch(typeof(ENV_Vendor_Disk), nameof(ENV_Vendor_Disk.SpawnDisk))]
         [HarmonyPrefix]
         private static void DiskVendorBefore(ENV_Vendor_Disk __instance, out HashSet<Item_Object> __state) => __state = ItemsNear(__instance);
@@ -870,7 +867,7 @@ namespace Crew.World
 
         private static HashSet<Item_Object> ItemsNear(Component machine)
         {
-            var set = new HashSet<Item_Object>();
+            HashSet<Item_Object> set = new HashSet<Item_Object>();
             Transform parent = machine != null ? machine.transform.parent : null;
             if (parent != null && ItemSync.Instance != null && NetSession.InLobbyRun)
             {

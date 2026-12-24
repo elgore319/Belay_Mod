@@ -15,7 +15,7 @@ namespace Crew.Players.Avatar
         public static int[] Stages(int[] parent)
         {
             int n = parent.Length;
-            var depth = new int[n];
+            int[] depth = new int[n];
             int deepest = 1;
             for (int i = 0; i < n; i++)
             {
@@ -27,7 +27,7 @@ namespace Crew.Players.Avatar
                 depth[i] = d;
                 deepest = Mathf.Max(deepest, d);
             }
-            var stage = new int[n];
+            int[] stage = new int[n];
             for (int i = 0; i < n; i++)
             {
                 stage[i] = Mathf.Clamp(Mathf.RoundToInt(3f * depth[i] / deepest), 0, 3);
@@ -37,7 +37,7 @@ namespace Crew.Players.Avatar
 
         public static List<Segment> Segments(IList<Vector3> bones, int[] parent, IList<Vector3> vertices, IList<string> names = null)
         {
-            var segments = new List<Segment>();
+            List<Segment> segments = new List<Segment>();
             if (bones.Count == 0)
             {
                 return segments;
@@ -50,7 +50,7 @@ namespace Crew.Players.Avatar
             }
             float size = Mathf.Max(1e-4f, (max - min).magnitude);
             int[] stage = Stages(parent);
-            var candidates = new List<int>();
+            List<int> candidates = new List<int>();
             for (int i = 0; i < bones.Count; i++)
             {
                 if (parent[i] >= 0 && parent[parent[i]] >= 0 && !Helper(names, i) && !Helper(names, parent[i])
@@ -59,7 +59,7 @@ namespace Crew.Players.Avatar
                     candidates.Add(i);
                 }
             }
-            var distances = new Dictionary<int, List<float>>();
+            Dictionary<int, List<float>> distances = new Dictionary<int, List<float>>();
             foreach (int c in candidates)
             {
                 distances[c] = new List<float>();
@@ -138,7 +138,7 @@ namespace Crew.Players.Avatar
 
         public static Vector3[] Inset(IList<Vector3> vertices, IList<Vector3> normals, float amount)
         {
-            var result = new Vector3[vertices.Count];
+            Vector3[] result = new Vector3[vertices.Count];
             for (int i = 0; i < result.Length; i++)
             {
                 Vector3 n = normals != null && i < normals.Count ? normals[i] : Vector3.zero;
@@ -150,7 +150,7 @@ namespace Crew.Players.Avatar
         public static float[] SpreadKeys(IList<Vector3> vertices, IList<int> triangles, IList<Vector3> bones, int[] parent, int seed)
         {
             int[] stage = Stages(parent);
-            var seeds = new List<Vector3>();
+            List<Vector3> seeds = new List<Vector3>();
             for (int want = 0; want <= 3 && seeds.Count < 2; want++)
             {
                 for (int i = 0; i < bones.Count; i++)
@@ -171,8 +171,8 @@ namespace Crew.Players.Avatar
 
         public static void Split(IList<Vector3> vertices, IList<int> triangles, float maxEdge, out int[] corners, out Vector3[] weights, int maxDepth = 3)
         {
-            var c = new List<int>();
-            var w = new List<Vector3>();
+            List<int> c = new List<int>();
+            List<Vector3> w = new List<Vector3>();
             for (int t = 0; t + 2 < triangles.Count; t += 3)
             {
                 int a = triangles[t], b = triangles[t + 1], d = triangles[t + 2];
@@ -207,7 +207,7 @@ namespace Crew.Players.Avatar
 
         public static Vector3[] Blend(IList<Vector3> data, int[] corners, Vector3[] weights)
         {
-            var result = new Vector3[weights.Length];
+            Vector3[] result = new Vector3[weights.Length];
             for (int i = 0; i < result.Length; i++)
             {
                 Vector3 w = weights[i];
@@ -218,7 +218,7 @@ namespace Crew.Players.Avatar
 
         public static Vector2[] Blend(IList<Vector2> data, int[] corners, Vector3[] weights)
         {
-            var result = new Vector2[weights.Length];
+            Vector2[] result = new Vector2[weights.Length];
             for (int i = 0; i < result.Length; i++)
             {
                 Vector3 w = weights[i];

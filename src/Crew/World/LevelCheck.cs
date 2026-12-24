@@ -64,12 +64,12 @@ namespace Crew.World
             }
             nextScan = Time.unscaledTime + 1f;
 
-            var branch = WorldLoader.instance.GetCurrentBranch();
+            WorldLoader.BranchInfo branch = WorldLoader.instance.GetCurrentBranch();
             if (branch?.levelTracker == null)
             {
                 return;
             }
-            foreach (var info in branch.levelTracker)
+            foreach (WorldLoader.LevelInfo info in branch.levelTracker)
             {
                 M_Level level = info?.GetLevel();
                 if (level == null || done.Contains(level))
@@ -90,9 +90,9 @@ namespace Crew.World
                 if (net.IsHost)
                 {
                     own[levelId] = fp;
-                    if (waiting.TryGetValue(levelId, out var pending))
+                    if (waiting.TryGetValue(levelId, out List<KeyValuePair<SteamId, Fingerprint>> pending))
                     {
-                        foreach (var p in pending)
+                        foreach (KeyValuePair<SteamId, Fingerprint> p in pending)
                         {
                             Compare(levelId, p.Key, p.Value);
                         }
@@ -115,7 +115,7 @@ namespace Crew.World
         private static Fingerprint Compute(M_Level level, out int levelId)
         {
             levelId = LevelRandomPatches.LevelIdOf(level);
-            var sb = new StringBuilder();
+            StringBuilder sb = new StringBuilder();
             sb.Append(level.name.Replace("(Clone)", ""));
             sb.Append(" y=").Append(Mathf.RoundToInt(WorldSpace.ToShared(level.transform.position).y));
             sb.Append(level.transform.localScale.x < 0f ? " mirrored" : " normal");
@@ -156,14 +156,14 @@ namespace Crew.World
                 return;
             }
             int levelId = r.ReadInt32();
-            var fp = new Fingerprint { Hash = r.ReadInt32(), Summary = r.ReadString() };
+            Fingerprint fp = new Fingerprint { Hash = r.ReadInt32(), Summary = r.ReadString() };
             if (own.ContainsKey(levelId))
             {
                 Compare(levelId, origin, fp);
             }
             else
             {
-                if (!waiting.TryGetValue(levelId, out var list))
+                if (!waiting.TryGetValue(levelId, out List<KeyValuePair<SteamId, Fingerprint>> list))
                 {
                     waiting[levelId] = list = new List<KeyValuePair<SteamId, Fingerprint>>();
                 }

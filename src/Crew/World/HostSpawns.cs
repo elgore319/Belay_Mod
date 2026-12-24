@@ -136,10 +136,9 @@ namespace Crew.World
 
         private static T FindById<T>(string id) where T : Component => IdLookup.Find<T>(id, FindObjectsInactive.Include);
 
-        // One pass over every object of a type, by id
         private static Dictionary<string, T> AllById<T>() where T : Component
         {
-            var map = new Dictionary<string, T>();
+            Dictionary<string, T> map = new Dictionary<string, T>();
             foreach (T c in FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (c != null)
@@ -187,7 +186,7 @@ namespace Crew.World
                 {
                     List<(string kind, Vector3 shared)> list = waveSpawns[id];
                     waveSpawns.Remove(id);
-                    foreach (var (kind, shared) in list)
+                    foreach ((string kind, Vector3 shared) in list)
                     {
                         SpawnInZone(z, kind, WorldSpace.ToLocal(shared));
                     }
@@ -204,7 +203,6 @@ namespace Crew.World
             }
         }
 
-        // Replaces UT_TriggerSpawner.FixedUpdate in a lobby
         internal bool SpawnerTick(UT_TriggerSpawner s)
         {
             if (SpawnerStart(s) > Time.time || CL_GameManager.gMan == null || CL_GameManager.gMan.localPlayer == null)
@@ -386,7 +384,7 @@ namespace Crew.World
             ENV_DenizenWaveZone zone = FindById<ENV_DenizenWaveZone>(id);
             if (zone == null)
             {
-                if (!waveSpawns.TryGetValue(id, out var list))
+                if (!waveSpawns.TryGetValue(id, out List<(string kind, Vector3 shared)> list))
                 {
                     waveSpawns[id] = list = new List<(string, Vector3)>();
                 }

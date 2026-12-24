@@ -17,7 +17,7 @@ namespace Crew.Items
 
         public static PixelTextures.Recipe[] Recipes()
         {
-            var r = new PixelTextures.Recipe[SlotCount];
+            PixelTextures.Recipe[] r = new PixelTextures.Recipe[SlotCount];
             r[WoodSlot] = new PixelTextures.Recipe
             {
                 Base = new Color(0.33f, 0.2f, 0.13f),
@@ -131,10 +131,8 @@ namespace Crew.Items
             }
         }
 
-        // Size of the hand sprite in pixels, the same as the game's disk sprite
         public const int SpriteSize = 128;
 
-        // Pixels per meter of the hand sprite, the same as the game's disk sprite
         public const float SpritePixelsPerUnit = 100f;
 
         private static readonly Color32 Clear = new Color32(0, 0, 0, 0);
@@ -142,17 +140,16 @@ namespace Crew.Items
 
         private enum Mat : byte { None, Wood, WoodSide, WoodDark, WoodLight, Wire, WireDark, Bone, BoneDark, Glow, GlowCore }
 
-        // First-person hand sprite: 128 px pixel art in the game's style, tilted like the disk
         public static Color32[] DrawSprite()
         {
             const int n = SpriteSize;
-            var design = new Mat[n, n];
+            Mat[,] design = new Mat[n, n];
             Paint(design);
 
             float angle = -9f * Mathf.Deg2Rad;
             float cos = Mathf.Cos(angle), sin = Mathf.Sin(angle);
             const float cx = 64f, cy = 62f;
-            var mats = new Mat[n, n];
+            Mat[,] mats = new Mat[n, n];
             for (int y = 0; y < n; y++)
             {
                 for (int x = 0; x < n; x++)
@@ -164,7 +161,7 @@ namespace Crew.Items
                 }
             }
 
-            var pixels = new Color32[n * n];
+            Color32[] pixels = new Color32[n * n];
             for (int y = 0; y < n; y++)
             {
                 for (int x = 0; x < n; x++)
@@ -316,7 +313,6 @@ namespace Crew.Items
             }
         }
 
-        // Color of one pixel: the material's color with grainy, banded noise like the game's art
         private static Color32 Shade(Mat m, int x, int y)
         {
             Color c;

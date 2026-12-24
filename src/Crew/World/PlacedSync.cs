@@ -240,7 +240,7 @@ namespace Crew.World
             string sourceItem = r.ReadString();
             string prefabName = r.ReadString();
             Vector3 shared = r.ReadVector();
-            var rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            Quaternion rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             bool secure = r.ReadBoolean();
             float secureAmount = r.ReadSingle();
             if (byId.ContainsKey(id))
@@ -265,9 +265,9 @@ namespace Crew.World
             {
                 return;
             }
-            foreach (var pair in new List<KeyValuePair<string, (string source, string prefab, Vector3 shared, Quaternion rot, bool secure, float amount)>>(waiting))
+            foreach (KeyValuePair<string, (string source, string prefab, Vector3 shared, Quaternion rot, bool secure, float amount)> pair in new List<KeyValuePair<string, (string source, string prefab, Vector3 shared, Quaternion rot, bool secure, float amount)>>(waiting))
             {
-                var p = pair.Value;
+                (string source, string prefab, Vector3 shared, Quaternion rot, bool secure, float amount) p = pair.Value;
                 if (!byId.ContainsKey(pair.Key))
                 {
                     Place(pair.Key, p.source, p.prefab, p.shared, p.rot, p.secure, p.amount);
@@ -356,7 +356,7 @@ namespace Crew.World
 
         private void ApplyHammer(string id, float amount)
         {
-            if (waiting.TryGetValue(id, out var w))
+            if (waiting.TryGetValue(id, out (string source, string prefab, Vector3 shared, Quaternion rot, bool secure, float amount) w))
             {
                 bool securing = amount >= SecuringHit;
                 float total = w.amount + (securing ? amount - SecuringHit : amount);

@@ -25,7 +25,6 @@ namespace Crew.World
             }
         }
 
-        // Ids of things on a diver that left its level, built the same way as while it was in it, so a vote cast before the diver came and the shortcut it opens later name the same shortcut
         private static readonly Dictionary<Component, string> pinned = new Dictionary<Component, string>();
 
         internal static void Pin(Component c, string id)
@@ -52,12 +51,12 @@ namespace Crew.World
             {
                 return false;
             }
-            var chain = new List<Transform>();
+            List<Transform> chain = new List<Transform>();
             for (Transform t = c.transform; t != null && t != diver.transform; t = t.parent)
             {
                 chain.Add(t);
             }
-            var sb = new System.Text.StringBuilder(prefix);
+            System.Text.StringBuilder sb = new System.Text.StringBuilder(prefix);
             for (int i = chain.Count - 1; i >= 0; i--)
             {
                 sb.Append('/').Append(chain[i].GetSiblingIndex()).Append(chain[i].name);
@@ -107,8 +106,8 @@ namespace Crew.World
             {
                 yield break;
             }
-            var dead = new List<DEN_HadalDiver>();
-            foreach (var pair in homes)
+            List<DEN_HadalDiver> dead = new List<DEN_HadalDiver>();
+            foreach (KeyValuePair<DEN_HadalDiver, M_Level> pair in homes)
             {
                 if (pair.Key == null || pair.Value == null)
                 {

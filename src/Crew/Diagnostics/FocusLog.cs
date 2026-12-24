@@ -70,9 +70,9 @@ namespace Crew.Diagnostics
 
         private string Context()
         {
-            var keys = new StringBuilder();
+            StringBuilder keys = new StringBuilder();
             float now = Time.unscaledTime;
-            foreach (var k in recentKeys) keys.Append($"{k.Value}({now - k.Key:0.00}s) ");
+            foreach (KeyValuePair<float, KeyCode> k in recentKeys) keys.Append($"{k.Value}({now - k.Key:0.00}s) ");
             bool paused = CL_GameManager.gMan != null && CL_GameManager.gMan.isPaused;
             return $"keys in last 2s: [{keys.ToString().Trim()}] mouse={Input.mousePosition.x:0},{Input.mousePosition.y:0} lock={Cursor.lockState} inGame={CL_GameManager.IsInGame()} paused={paused} terminal={OS_Manager.inUse} mode={Screen.fullScreenMode}";
         }
@@ -82,7 +82,7 @@ namespace Crew.Diagnostics
             try
             {
                 IntPtr h = GetForegroundWindow();
-                var sb = new StringBuilder(256);
+                StringBuilder sb = new StringBuilder(256);
                 GetWindowText(h, sb, sb.Capacity);
                 GetWindowThreadProcessId(h, out uint pid);
                 string proc = "?";

@@ -48,7 +48,7 @@ namespace Crew.World
             }
             M_Level level = DiverLink.LevelOf(zone);
             string levelName = level != null ? level.name : "";
-            foreach (var (zoneName, levelPrefix) in TeamSequences)
+            foreach ((string zoneName, string levelPrefix) in TeamSequences)
             {
                 if (zone.name == zoneName && levelName.StartsWith(levelPrefix))
                 {
@@ -116,7 +116,7 @@ namespace Crew.World
             }
             scratch.Clear();
             scratch.AddRange(waiting);
-            foreach (var pair in scratch)
+            foreach (KeyValuePair<UT_TriggerZone, Transform> pair in scratch)
             {
                 UT_TriggerZone zone = pair.Key;
                 if (zone == null || !Shared(zone, out M_Level level) || ZoneHasRun(zone))
@@ -159,7 +159,7 @@ namespace Crew.World
 
         private static Dictionary<string, UT_TriggerZone> ZonesById()
         {
-            var map = new Dictionary<string, UT_TriggerZone>();
+            Dictionary<string, UT_TriggerZone> map = new Dictionary<string, UT_TriggerZone>();
             foreach (UT_TriggerZone zone in FindObjectsByType<UT_TriggerZone>(FindObjectsSortMode.None))
             {
                 if (zone != null)
@@ -260,7 +260,7 @@ namespace Crew.World
                 return;
             }
             Dictionary<string, UT_TriggerZone> zones = ZonesById();
-            foreach (var pair in new List<KeyValuePair<string, float>>(missed))
+            foreach (KeyValuePair<string, float> pair in new List<KeyValuePair<string, float>>(missed))
             {
                 if (Time.unscaledTime - pair.Value > 900f)
                 {

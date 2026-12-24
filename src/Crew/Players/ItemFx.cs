@@ -45,7 +45,7 @@ namespace Crew.Players
 
         internal static void Flash(Vector3 at)
         {
-            var go = new GameObject("Crew_MuzzleFlash");
+            GameObject go = new GameObject("Crew_MuzzleFlash");
             go.SetActive(false);
             go.transform.position = at;
             CL_Lamp lamp = go.AddComponent<CL_Lamp>();
@@ -180,7 +180,7 @@ namespace Crew.Players
             HeldLight held = pair[hand];
             if (held == null || held.Lamp == null)
             {
-                var go = new GameObject("Crew_HeldLight");
+                GameObject go = new GameObject("Crew_HeldLight");
                 go.SetActive(false);
                 CL_Lamp lamp = go.AddComponent<CL_Lamp>();
                 lamp.fearMultiplier = 0f;

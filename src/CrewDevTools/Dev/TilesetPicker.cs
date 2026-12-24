@@ -67,7 +67,7 @@ namespace Crew.Dev
 
         private static List<M_Region> Regions()
         {
-            var found = new List<M_Region>();
+            List<M_Region> found = new List<M_Region>();
             M_Gamemode mode = CL_GameManager.gamemode;
             if (mode != null && mode.regions != null)
             {
@@ -185,7 +185,6 @@ namespace Crew.Dev
             TilesetPicker.Bypass = false;
         }
 
-        // The game's own pick, with the unticked tilesets taken out first
         [HarmonyPatch(typeof(M_Region.SubregionGroup), nameof(M_Region.SubregionGroup.GetSubregion))]
         [HarmonyPrefix]
         private static bool GetSubregionPrefix(M_Region.SubregionGroup __instance, ref PcgRandom rng, bool allowForced, ref M_Subregion __result)
@@ -194,7 +193,7 @@ namespace Crew.Dev
             {
                 return true;
             }
-            var list = new List<M_Subregion>();
+            List<M_Subregion> list = new List<M_Subregion>();
             foreach (M_Subregion sub in __instance.subregions)
             {
                 if (sub == null || !TilesetPicker.Allowed(sub))

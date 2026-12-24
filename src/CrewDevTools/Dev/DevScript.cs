@@ -8,7 +8,6 @@ using UnityEngine;
 
 namespace Crew.Dev
 {
-    // Runs BepInEx/config/Crew.devscript line by line for unattended in-game checks, then renames it to .done
     internal class DevScript : MonoBehaviour
     {
         private string file;
@@ -19,7 +18,6 @@ namespace Crew.Dev
         private readonly HashSet<string> seen = new HashSet<string>();
         private readonly List<string> fresh = new List<string>();
 
-        // Each distinct error once, the first time it shows up
         private void FlushNew()
         {
             lock (seen)
@@ -117,10 +115,9 @@ namespace Crew.Dev
             running = false;
         }
 
-        // Runs nested steps by hand so one exception ends only that step, not the whole script
         private IEnumerator Drive(IEnumerator routine)
         {
-            var stack = new Stack<IEnumerator>();
+            Stack<IEnumerator> stack = new Stack<IEnumerator>();
             stack.Push(routine);
             while (stack.Count > 0)
             {
@@ -177,14 +174,14 @@ namespace Crew.Dev
                     Say("Bot: " + (Bot.TestBot.Instance?.Spawn() != null));
                     break;
                 case "botkill":
-                    var bot = Bot.TestBot.Instance?.Bots.FirstOrDefault();
+                    Bot.BotPlayer bot = Bot.TestBot.Instance?.Bots.FirstOrDefault();
                     if (bot != null)
                     {
                         Bot.TestBot.Instance.Kill(bot);
                     }
                     break;
                 case "bothere":
-                    var b2 = Bot.TestBot.Instance?.Bots.FirstOrDefault();
+                    Bot.BotPlayer b2 = Bot.TestBot.Instance?.Bots.FirstOrDefault();
                     if (b2 != null)
                     {
                         Bot.TestBot.Instance.TeleportToYou(b2);
@@ -227,7 +224,7 @@ namespace Crew.Dev
                     yield return Sweep(arg);
                     break;
                 case "levels":
-                    var db = CL_AssetManager.GetFullCombinedAssetDatabase();
+                    WKAssetDatabase db = CL_AssetManager.GetFullCombinedAssetDatabase();
                     Say("levels: " + string.Join(" ", db.levelAssets.Where(l => l != null).Select(l => l.id)));
                     Say("entities: " + string.Join(" ", db.entityPrefabs.Concat(db.denizenPrefabs).Where(g => g != null).Select(g => g.name)));
                     break;
@@ -269,7 +266,7 @@ namespace Crew.Dev
                     ENT_Player.playerObject.Kill(string.IsNullOrEmpty(arg) ? "test" : arg);
                     break;
                 case "whoami":
-                    var me = ENT_Player.playerObject;
+                    ENT_Player me = ENT_Player.playerObject;
                     Say($"me: dead={me?.dead} pos={me?.transform.position} members={NetSession.Instance.MemberOrder().Count} host={NetSession.Instance.IsHost} level={CL_GameManager.IsInGame()}");
                     break;
                 case "lobbyleave":
@@ -288,7 +285,7 @@ namespace Crew.Dev
         private IEnumerator Shot(string name)
         {
             yield return new WaitForEndOfFrame();
-            var tex = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            Texture2D tex = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
             tex.Apply();
             File.WriteAllBytes(Path.Combine(folder, name + ".png"), PlacementPhotos.Png(tex));
@@ -331,7 +328,7 @@ namespace Crew.Dev
                 Say("Can't load " + name);
                 return;
             }
-            var args = HarmonyLib.Traverse.Create(typeof(CL_GameManager)).Field("gamemodeArgs").GetValue<List<string>>();
+            List<string> args = HarmonyLib.Traverse.Create(typeof(CL_GameManager)).Field("gamemodeArgs").GetValue<List<string>>();
             args?.Clear();
             args?.Add(name);
             CL_GameManager.gamemode = tester;
@@ -339,7 +336,6 @@ namespace Crew.Dev
             UnityEngine.SceneManagement.SceneManager.LoadScene(string.IsNullOrEmpty(tester.gamemodeScene) ? "Game-Main" : tester.gamemodeScene);
         }
 
-        // "tpto Name" or "tpto Name 2 1" (offset forward, up)
         private static void TeleportTo(string arg)
         {
             string[] parts = arg.Split(' ');
@@ -371,7 +367,7 @@ namespace Crew.Dev
 
         private static void Find(string part)
         {
-            var hits = FindObjects(part).Take(30).ToList();
+            List<GameObject> hits = FindObjects(part).Take(30).ToList();
             Say($"find {part}: {hits.Count} " + string.Join(", ", hits.Select(h => h.name + "@" + h.transform.position.ToString("F0"))));
         }
 
@@ -379,7 +375,7 @@ namespace Crew.Dev
         {
             int dot = what.LastIndexOf('.');
             Type type = HarmonyLib.AccessTools.TypeByName(what.Substring(0, dot));
-            var method = type == null ? null : HarmonyLib.AccessTools.Method(type, what.Substring(dot + 1));
+            System.Reflection.MethodInfo method = type == null ? null : HarmonyLib.AccessTools.Method(type, what.Substring(dot + 1));
             if (method == null)
             {
                 Say("No method " + what);
@@ -389,12 +385,11 @@ namespace Crew.Dev
             Say("call " + what + " = " + result);
         }
 
-        // "invoke DEN_GantryTurret PopBatteries" runs the method on every active instance
         private static void Invoke(string arg)
         {
             string[] parts = arg.Split(' ');
             Type type = HarmonyLib.AccessTools.TypeByName(parts[0]);
-            var method = type == null ? null : HarmonyLib.AccessTools.Method(type, parts[1], Type.EmptyTypes);
+            System.Reflection.MethodInfo method = type == null ? null : HarmonyLib.AccessTools.Method(type, parts[1], Type.EmptyTypes);
             if (method == null)
             {
                 Say("No method " + arg);
@@ -409,10 +404,9 @@ namespace Crew.Dev
             Say($"invoke {arg} on {n}");
         }
 
-        // "sweep prefix" loads every level whose name starts with prefix (all if empty) and logs errors per level
         private IEnumerator Sweep(string prefix)
         {
-            var names = CL_AssetManager.GetFullCombinedAssetDatabase().levelAssets.Where(l => l != null && l.id.StartsWith(prefix)).Select(l => l.id).Distinct().ToList();
+            List<string> names = CL_AssetManager.GetFullCombinedAssetDatabase().levelAssets.Where(l => l != null && l.id.StartsWith(prefix)).Select(l => l.id).Distinct().ToList();
             Say($"sweep {names.Count} levels");
             foreach (string name in names)
             {
@@ -449,7 +443,7 @@ namespace Crew.Dev
         {
             foreach (GameObject prefab in CL_AssetManager.GetFullCombinedAssetDatabase().itemPrefabs.ToList())
             {
-                var obj = prefab.GetComponent<Item_Object>();
+                Item_Object obj = prefab.GetComponent<Item_Object>();
                 if (obj == null || (only.Length > 0 && prefab.name.IndexOf(only, StringComparison.OrdinalIgnoreCase) < 0))
                 {
                     continue;

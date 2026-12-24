@@ -75,7 +75,6 @@ namespace Crew.World
             return Mathf.Max(keepFrom, end - MaxExtraLevels, start);
         }
 
-        // This spot is past gate: in a later level of the same branch, or above everything built on this PC
         internal static bool GoneOn(M_Level gate, RemotePlayer remote, System.Func<Vector3, bool> inGateRoom)
         {
             if (gate == null || remote == null || MapSync.InChamber(remote.SteamId))

@@ -15,7 +15,6 @@ namespace Crew.Players.Avatar
 
         public class Effect
         {
-            // Flip every color
             public bool Invert;
             public Color32[] Multiply;
             public int MultiplyWidth, MultiplyHeight;
@@ -25,7 +24,7 @@ namespace Crew.Players.Avatar
             public static Effect For(string materialName, string secondaryName, Color32[] secondary, int secondaryWidth, int secondaryHeight)
             {
                 materialName = materialName ?? "";
-                var e = new Effect { Invert = materialName.IndexOf("Invert", System.StringComparison.OrdinalIgnoreCase) >= 0 };
+                Effect e = new Effect { Invert = materialName.IndexOf("Invert", System.StringComparison.OrdinalIgnoreCase) >= 0 };
                 if (secondary != null && secondaryWidth > 0 && secondaryHeight > 0)
                 {
                     if (secondaryName == "_OverlayMult")
@@ -42,7 +41,7 @@ namespace Crew.Players.Avatar
 
             public Effect WithMultiply(Color32[] pixels, int width, int height)
             {
-                var e = (Effect)MemberwiseClone();
+                Effect e = (Effect)MemberwiseClone();
                 e.Multiply = pixels; e.MultiplyWidth = width; e.MultiplyHeight = height;
                 return e;
             }
@@ -94,7 +93,7 @@ namespace Crew.Players.Avatar
 
         public static Result Bake(Color32[] pixels, int width, int height, Color32[] palette, Vector3? hsv, Effect effect = null)
         {
-            var output = new Color32[pixels.Length];
+            Color32[] output = new Color32[pixels.Length];
             bool indexed = palette != null && palette.Length > 0 && LooksIndexed(pixels, palette.Length);
             int minX = width, minY = height, maxX = 0, maxY = 0;
             for (int y = 0; y < height; y++)
@@ -137,7 +136,7 @@ namespace Crew.Players.Avatar
             }
             // The art has a one pixel outline around the hand
             Erode(output, width, height);
-            var result = new Result { Pixels = output, Width = width, Height = height, MinX = minX, MinY = minY, MaxX = maxX, MaxY = maxY };
+            Result result = new Result { Pixels = output, Width = width, Height = height, MinX = minX, MinY = minY, MaxX = maxX, MaxY = maxY };
             FindAxis(output, width, height, ref result);
             result.FingerColors = FingerColors(output, width, height, result);
             Bleed(output, width, height);
@@ -188,7 +187,7 @@ namespace Crew.Players.Avatar
 
         private static void Erode(Color32[] px, int w, int h)
         {
-            var clear = new System.Collections.Generic.List<int>();
+            System.Collections.Generic.List<int> clear = new System.Collections.Generic.List<int>();
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
@@ -223,7 +222,7 @@ namespace Crew.Players.Avatar
 
         private static Color32[] FingerColors(Color32[] px, int w, int h, Result r)
         {
-            var picked = new System.Collections.Generic.List<Color32>();
+            System.Collections.Generic.List<Color32> picked = new System.Collections.Generic.List<Color32>();
             float from = Mathf.Lerp(r.MinAlong, r.MaxAlong, 0.62f);
             for (int y = 0; y < h; y++)
             {
@@ -287,7 +286,7 @@ namespace Crew.Players.Avatar
 
         private static void Bleed(Color32[] px, int w, int h)
         {
-            var next = (Color32[])px.Clone();
+            Color32[] next = (Color32[])px.Clone();
             for (int pass = 0; pass < 24; pass++)
             {
                 bool changed = false;
@@ -342,7 +341,7 @@ namespace Crew.Players.Avatar
         public static Color32[] Atlas(Result back, Result palm, bool mirror, int cellWidth, int cellHeight)
         {
             int stride = cellWidth * 3;
-            var atlas = new Color32[stride * cellHeight];
+            Color32[] atlas = new Color32[stride * cellHeight];
             Fill(atlas, stride, 0, back, mirror, cellWidth, cellHeight);
             Fill(atlas, stride, cellWidth, palm, mirror, cellWidth, cellHeight);
             Color32[] fingers = back.FingerColors != null && back.FingerColors.Length > 0 ? back.FingerColors

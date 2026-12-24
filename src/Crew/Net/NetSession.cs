@@ -45,10 +45,8 @@ namespace Crew.Net
         public bool IsHost => CurrentLobby.HasValue && CurrentLobby.Value.Owner.Id == SteamClient.SteamId;
         public SteamId HostId => Loopback.IsClient ? Loopback.HostId : CurrentLobby.HasValue ? CurrentLobby.Value.Owner.Id : default;
 
-        // This game's id in the session
         public static SteamId LocalId => Instance != null && Instance.Loopback.IsClient ? TestLink.ClientId : SteamClient.SteamId;
 
-        // Second copy of the game on this PC, for solo testing
         public TestLink Loopback { get; private set; } = TestLink.None;
         public bool IsTestClient => Loopback.IsClient;
         public string Status { get; private set; } = "Not connected";
@@ -139,7 +137,6 @@ namespace Crew.Net
             }
         }
 
-        // Host: accept a second copy of the game on this PC as a client
         public bool AllowTestClient()
         {
             return !Loopback.IsClient && Loopback.StartListening();
@@ -390,7 +387,7 @@ namespace Crew.Net
 
         public RunInfo StartRun(string gamemode, List<string> settings)
         {
-            var run = new RunInfo
+            RunInfo run = new RunInfo
             {
                 RunId = Math.Max(1, CurrentRun.RunId + 1),
                 Seed = UnityEngine.Random.Range(1, 10000000),
@@ -529,7 +526,7 @@ namespace Crew.Net
 
         private static bool[] Flags(params PacketType[] types)
         {
-            var flags = new bool[256];
+            bool[] flags = new bool[256];
             foreach (PacketType t in types) flags[(byte)t] = true;
             return flags;
         }
@@ -639,9 +636,9 @@ namespace Crew.Net
 
         private void Handle(SteamId sender, byte[] data, int channel)
         {
-            using (var reader = new BinaryReader(new MemoryStream(data)))
+            using (BinaryReader reader = new BinaryReader(new MemoryStream(data)))
             {
-                var type = (PacketType)reader.ReadByte();
+                PacketType type = (PacketType)reader.ReadByte();
                 SteamId origin = reader.ReadUInt64();
 
                 if (IsHost)

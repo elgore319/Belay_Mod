@@ -9,7 +9,6 @@ namespace Crew.Players.Avatar
         public readonly List<Vector3> Normals = new List<Vector3>();
         public readonly List<int>[] Submeshes;
 
-        // Where headlamp parts go: a separate kit, since the lamp is only worn by players carrying the game's lamp
         public MeshKit LampKit;
 
         private int current;
@@ -44,7 +43,6 @@ namespace Crew.Players.Avatar
             Tri(a, b, c, inside, null);
         }
 
-        // Adds a triangle
         public void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 inside, System.Func<Vector3, Vector3> smooth)
         {
             Vector3 normal = Vector3.Cross(b - a, c - a);
@@ -103,7 +101,7 @@ namespace Crew.Players.Avatar
             float tx = topWidth * 0.5f, tz = topDepth * 0.5f;
             Vector3 b = bottomCenter;
             Vector3 t = bottomCenter + new Vector3(topShiftX, height, topShiftZ);
-            var c = new[]
+            Vector3[] c = new[]
             {
                 b + new Vector3(-bx, 0, -bz), b + new Vector3(bx, 0, -bz), b + new Vector3(bx, 0, bz), b + new Vector3(-bx, 0, bz),
                 t + new Vector3(-tx, 0, -tz), t + new Vector3(tx, 0, -tz), t + new Vector3(tx, 0, tz), t + new Vector3(-tx, 0, tz),
@@ -132,8 +130,8 @@ namespace Crew.Players.Avatar
             }
             axis /= length;
             Basis(axis, out Vector3 u, out Vector3 v);
-            var ringA = new Vector3[sides];
-            var ringB = new Vector3[sides];
+            Vector3[] ringA = new Vector3[sides];
+            Vector3[] ringB = new Vector3[sides];
             for (int i = 0; i < sides; i++)
             {
                 float angle = twist + i * Mathf.PI * 2f / sides;
@@ -168,7 +166,7 @@ namespace Crew.Players.Avatar
 
         public void Loft(Vector4[] rings, int sides = 12, bool capBottom = true, bool capTop = true)
         {
-            var points = new Vector3[rings.Length, sides];
+            Vector3[,] points = new Vector3[rings.Length, sides];
             for (int r = 0; r < rings.Length; r++)
             {
                 for (int i = 0; i < sides; i++)
@@ -185,7 +183,7 @@ namespace Crew.Players.Avatar
                 {
                     float t = Mathf.Approximately(hi.x, lo.x) ? 0f : Mathf.Clamp01((p.y - lo.x) / (hi.x - lo.x));
                     float rx = Mathf.Lerp(lo.y, hi.y, t), rz = Mathf.Lerp(lo.z, hi.z, t), shift = Mathf.Lerp(lo.w, hi.w, t);
-                    var n = new Vector3(p.x / (rx * rx), 0, (p.z - shift) / (rz * rz)).normalized;
+                    Vector3 n = new Vector3(p.x / (rx * rx), 0, (p.z - shift) / (rz * rz)).normalized;
                     float slope = (lo.y + lo.z - hi.y - hi.z) * 0.5f / Mathf.Max(hi.x - lo.x, 0.01f);
                     return (n + Vector3.up * Mathf.Clamp(slope, -2f, 2f)).normalized;
                 }
@@ -316,7 +314,7 @@ namespace Crew.Players.Avatar
 #if !AVATAR_PREVIEW
         public Mesh ToMesh(string name)
         {
-            var mesh = new Mesh { name = name };
+            Mesh mesh = new Mesh { name = name };
             mesh.SetVertices(Vertices);
             mesh.SetNormals(Normals);
             mesh.SetUVs(0, UVs);

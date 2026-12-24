@@ -61,8 +61,8 @@ namespace Crew.World
                 return;
             }
             nextSend = Time.unscaledTime + SendInterval;
-            var done = new List<VEH_Crane>();
-            foreach (var pair in new List<KeyValuePair<VEH_Crane, float>>(driving))
+            List<VEH_Crane> done = new List<VEH_Crane>();
+            foreach (KeyValuePair<VEH_Crane, float> pair in new List<KeyValuePair<VEH_Crane, float>>(driving))
             {
                 VEH_Crane crane = pair.Key;
                 if (crane == null)

@@ -13,7 +13,6 @@ namespace Crew.World
             public readonly List<UT_Door> Doors = new List<UT_Door>();
             public readonly List<Component> Movers = new List<Component>();
             public readonly List<CL_HoldLever> Levers = new List<CL_HoldLever>();
-            // What the shortcut's trigger shuts as it fires; undone while the shortcut stays shut
             public readonly List<UT_Door> Closes = new List<UT_Door>();
             public readonly List<GameObject> Blockers = new List<GameObject>();
             public GameObject Seal;
@@ -34,7 +33,6 @@ namespace Crew.World
         {
             ("Abyss_To_Nest_01_Prison", "Infested Labs Generator"),
             ("S3_BodyCavity_", null),
-            // The lever is the only way out of these rooms
             ("M5_Nest_I4_Skip_To_", null),
         };
 
@@ -62,7 +60,6 @@ namespace Crew.World
             if (blocker != null) mayShow.Add(blocker);
         }
 
-        // A refused trigger still runs the rest of its event: reopen what it shut, hide what it switched on
         private static void UndoRefused()
         {
             if (reopen.Count > 0 && Time.frameCount > reopenFrame)
@@ -80,7 +77,7 @@ namespace Crew.World
                 }
                 reopen.Clear();
             }
-            foreach (var pair in holds)
+            foreach (KeyValuePair<string, Hold> pair in holds)
             {
                 if (!Shut(pair.Key)) continue;
                 foreach (GameObject b in pair.Value.Blockers)
@@ -132,7 +129,7 @@ namespace Crew.World
             {
                 if (t.name == "Dev") return false; // the game's own test triggers
             }
-            foreach (var (lv, gen) in MainWay)
+            foreach ((string lv, string gen) in MainWay)
             {
                 if (levelName.IndexOf(lv, System.StringComparison.Ordinal) >= 0 && (gen == null || genName == gen))
                 {
@@ -152,7 +149,7 @@ namespace Crew.World
 
         private static List<Component> FiringOf(UT_BranchGenerator g, M_Level level)
         {
-            if (!firing.TryGetValue(g, out var list))
+            if (!firing.TryGetValue(g, out List<Component> list))
             {
                 list = level != null ? Wiring.FiringComponents(g, level) : new List<Component>();
                 firing[g] = list;
@@ -189,7 +186,7 @@ namespace Crew.World
 
         private static IEnumerable<UT_BranchGenerator> GensIn(M_Level level)
         {
-            if (!gensByLevel.TryGetValue(level, out var gens))
+            if (!gensByLevel.TryGetValue(level, out UT_BranchGenerator[] gens))
             {
                 gens = level.GetComponentsInChildren<UT_BranchGenerator>(true);
                 gensByLevel[level] = gens;
@@ -209,7 +206,7 @@ namespace Crew.World
 
         internal static List<UT_BranchGenerator> UndecidedIn(M_Level level)
         {
-            var list = new List<UT_BranchGenerator>();
+            List<UT_BranchGenerator> list = new List<UT_BranchGenerator>();
             if (level == null)
             {
                 return list;
@@ -238,8 +235,8 @@ namespace Crew.World
             nextTick = Time.unscaledTime + 1f;
             try
             {
-                var seen = new HashSet<string>();
-                var levels = new List<M_Level>();
+                HashSet<string> seen = new HashSet<string>();
+                List<M_Level> levels = new List<M_Level>();
                 foreach (WorldLoader.BranchInfo branch in WorldLoader.instance.branchTracker ?? new List<WorldLoader.BranchInfo>())
                 {
                     if (branch?.levelTracker == null) continue;
@@ -265,7 +262,7 @@ namespace Crew.World
                         }
                     }
                 }
-                foreach (var pair in holds.ToList())
+                foreach (KeyValuePair<string, Hold> pair in holds.ToList())
                 {
                     string id = pair.Key;
                     bool gone = pair.Value.Generator == null;
@@ -287,7 +284,6 @@ namespace Crew.World
             }
         }
 
-        // Doors that actually close a way
         private static bool RealDoor(UT_Door d)
         {
             return d != null && d.name.IndexOf("Apparition", System.StringComparison.OrdinalIgnoreCase) < 0
@@ -303,7 +299,7 @@ namespace Crew.World
                 return;
             }
             M_Level level = LevelOf(g);
-            var hold = new Hold { Generator = g };
+            Hold hold = new Hold { Generator = g };
             holds[id] = hold;
             try
             {
@@ -388,7 +384,6 @@ namespace Crew.World
             }
             // Re-armed once picked; re-arming now would refire its trigger every frame
             if (g != null) toRearm.Add(g);
-            // Generate comes first in these events, so the doors it's about to close are still open
             if (holds.TryGetValue(id, out Hold hold))
             {
                 foreach (UT_Door d in hold.Closes)
@@ -477,7 +472,7 @@ namespace Crew.World
             {
                 return;
             }
-            foreach (var pair in heldFissures.ToList())
+            foreach (KeyValuePair<ENV_WarpFissure, bool> pair in heldFissures.ToList())
             {
                 if (pair.Key == null)
                 {
@@ -497,7 +492,7 @@ namespace Crew.World
 
         private static List<UT_BranchGenerator> TargetsOf(ENV_WarpFissure f)
         {
-            if (!fissureTargets.TryGetValue(f, out var list))
+            if (!fissureTargets.TryGetValue(f, out List<UT_BranchGenerator> list))
             {
                 list = Wiring.GeneratorsReached(f);
                 fissureTargets[f] = list;

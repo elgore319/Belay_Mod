@@ -11,7 +11,7 @@ namespace Crew.Revive
         {
             Safe("the Face's dark screen", () =>
             {
-                var FaceSmooth = AccessTools.FieldRefAccess<DEN_Face, float>("screenEffectSmooth");
+                AccessTools.FieldRef<DEN_Face, float> FaceSmooth = AccessTools.FieldRefAccess<DEN_Face, float>("screenEffectSmooth");
                 DEN_Face.screenEffectAmount = 0f;
                 foreach (DEN_Face face in Object.FindObjectsByType<DEN_Face>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 {
@@ -23,9 +23,9 @@ namespace Crew.Revive
             });
             Safe("the vent creature's grab", () =>
             {
-                var VentGrabbed = AccessTools.FieldRefAccess<DEN_VentThing, bool>("hasGrabbedTarget");
-                var VentTarget = AccessTools.FieldRefAccess<DEN_VentThing, GameEntity>("targetEntity");
-                var VentHand = AccessTools.FieldRefAccess<DEN_VentThing, SpriteRenderer>("handSpriteRenderer");
+                AccessTools.FieldRef<DEN_VentThing, bool> VentGrabbed = AccessTools.FieldRefAccess<DEN_VentThing, bool>("hasGrabbedTarget");
+                AccessTools.FieldRef<DEN_VentThing, GameEntity> VentTarget = AccessTools.FieldRefAccess<DEN_VentThing, GameEntity>("targetEntity");
+                AccessTools.FieldRef<DEN_VentThing, SpriteRenderer> VentHand = AccessTools.FieldRefAccess<DEN_VentThing, SpriteRenderer>("handSpriteRenderer");
                 foreach (DEN_VentThing vent in Object.FindObjectsByType<DEN_VentThing>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 {
                     if (vent == null) continue;

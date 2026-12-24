@@ -14,7 +14,6 @@ namespace Crew.Net
         // The link used when the dev pack isn't installed: never connects
         public static readonly TestLink None = new TestLink();
 
-        // This game was started as a test client
         public static bool LaunchedAsClient =>
             Environment.GetCommandLineArgs().Any(a => string.Equals(a, CommandLineFlag, StringComparison.OrdinalIgnoreCase));
 
@@ -31,7 +30,6 @@ namespace Crew.Net
 
         public bool ClientConnected => IsClient && PeerAlive && HostId.Value != 0;
 
-        // Host: start accepting a local test client
         public virtual bool StartListening() => false;
 
         public virtual void Stop()

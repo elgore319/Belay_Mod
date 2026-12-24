@@ -49,7 +49,7 @@ namespace Crew.Patches
             harmony.Patch(AccessTools.Method(typeof(ENV_ArtifactDevice), "Start"),
                 prefix: new HarmonyMethod(typeof(LevelRandomPatches), nameof(PersonalPrefix)));
 
-            var componentPrefix = new HarmonyMethod(typeof(LevelRandomPatches), nameof(ComponentPrefix));
+            HarmonyMethod componentPrefix = new HarmonyMethod(typeof(LevelRandomPatches), nameof(ComponentPrefix));
             int patched = 0;
             foreach (MethodInfo method in FindRandomSetupMethods())
             {
@@ -159,8 +159,8 @@ namespace Crew.Patches
 
         private static string PathInLevel(Component component, M_Level level)
         {
-            var sb = new StringBuilder(LevelName(level));
-            var stack = new List<int>();
+            StringBuilder sb = new StringBuilder(LevelName(level));
+            List<int> stack = new List<int>();
             for (Transform t = component.transform; t != null && t != level.transform; t = t.parent)
             {
                 stack.Add(t.GetSiblingIndex());
@@ -209,7 +209,7 @@ namespace Crew.Patches
                 types = Array.FindAll(e.Types, t => t != null);
             }
 
-            var cache = new Dictionary<MethodBase, bool>();
+            Dictionary<MethodBase, bool> cache = new Dictionary<MethodBase, bool>();
             foreach (Type type in types)
             {
                 if (type.ContainsGenericParameters || !typeof(MonoBehaviour).IsAssignableFrom(type))

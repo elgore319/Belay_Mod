@@ -122,7 +122,7 @@ namespace Crew.World
 
         internal static IEnumerable<CodeInstruction> SwapKill(IEnumerable<CodeInstruction> instructions, string where)
         {
-            var list = new List<CodeInstruction>(instructions);
+            List<CodeInstruction> list = new List<CodeInstruction>(instructions);
             int swapped = 0;
             for (int i = 0; i < list.Count; i++)
             {
@@ -132,7 +132,7 @@ namespace Crew.World
                     && (m.GetParameters().Length == 1 || m.GetParameters()[1].ParameterType == typeof(Damageable.DamageInfo))
                     && LoadsPlayerBefore(list, i))
                 {
-                    var self = new CodeInstruction(OpCodes.Ldarg_0);
+                    CodeInstruction self = new CodeInstruction(OpCodes.Ldarg_0);
                     list[i].MoveLabelsTo(self);
                     list.Insert(i, self);
                     i++;
@@ -179,7 +179,7 @@ namespace Crew.World
             {
                 if (ins.opcode == OpCodes.Ldsfld && Equals(ins.operand, playerObject))
                 {
-                    var self = new CodeInstruction(OpCodes.Ldarg_0);
+                    CodeInstruction self = new CodeInstruction(OpCodes.Ldarg_0);
                     ins.MoveLabelsTo(self);
                     yield return self;
                     yield return new CodeInstruction(OpCodes.Call, trail);

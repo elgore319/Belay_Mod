@@ -12,28 +12,27 @@ namespace Crew.Rope
         public int Segment { get; private set; }
         public CapsuleCollider Collider { get; private set; }
 
-        // Climbing speed while swinging
         private const float SwingClimb = 0f;
 
         public static RopeHold Create(TeamRope rope, int segment, int layer)
         {
-            var go = new GameObject("Crew_RopeHold_" + segment);
+            GameObject go = new GameObject("Crew_RopeHold_" + segment);
             go.transform.SetParent(rope.transform, false);
             go.layer = layer;
 
-            var col = go.AddComponent<CapsuleCollider>();
+            CapsuleCollider col = go.AddComponent<CapsuleCollider>();
             col.radius = GripRadius;
             col.direction = 2;
             col.height = 0.5f;
 
-            var body = go.AddComponent<Rigidbody>();
+            Rigidbody body = go.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
 
-            var tagger = go.AddComponent<ObjectTagger>();
+            ObjectTagger tagger = go.AddComponent<ObjectTagger>();
             tagger.tags = new List<string> { "Handhold" };
 
-            var hold = go.AddComponent<RopeHold>();
+            RopeHold hold = go.AddComponent<RopeHold>();
             if (hold.activeEvent == null) hold.activeEvent = new UnityEvent();
             if (hold.stopEvent == null) hold.stopEvent = new UnityEvent();
             if (hold.hammerEvent == null) hold.hammerEvent = new UnityEvent();

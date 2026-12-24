@@ -37,11 +37,11 @@ namespace Crew
                 Logger.LogWarning($"Built for Crew {BuiltForCrew} but Crew {running} is running. Rebuild the dev pack from the same commit if anything breaks.");
             }
 
-            var harmony = new Harmony(Guid);
+            Harmony harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(DevPack).Assembly);
 
             GameObject host = Plugin.Instance.gameObject;
-            var link = new LoopbackLink();
+            LoopbackLink link = new LoopbackLink();
             if (TestLink.LaunchedAsClient)
             {
                 // Second copy of the game for solo testing: joins the host over the loopback link, never writes saves

@@ -24,7 +24,7 @@ namespace Crew.Players.Avatar
 
         public static Color32[] Generate(Recipe r, int seed)
         {
-            var pixels = new Color32[Size * Size];
+            Color32[] pixels = new Color32[Size * Size];
             for (int y = 0; y < Size; y++)
             {
                 for (int x = 0; x < Size; x++)
@@ -61,7 +61,6 @@ namespace Crew.Players.Avatar
             return pixels;
         }
 
-        // 2x2 ordered dither: gives the fine checker weave between shades that the game's suit texture has
         private static readonly float[] Bayer = { 0.125f, 0.625f, 0.875f, 0.375f };
         private static readonly float[] SuitShades = { 0.42f, 0.6f, 0.78f, 0.94f, 1.1f };
 

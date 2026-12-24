@@ -71,7 +71,6 @@ namespace Crew.UI
             Plugin.Log.LogInfo($"{name} died ({type})");
         }
 
-        // The game's own death-screen line for this kind of death, said about someone else
         private static string CauseText(string type)
         {
             if (type == Revive.ReviveSystem.LateJoinDeath)
