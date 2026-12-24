@@ -102,35 +102,36 @@ namespace Crew.Items
             p.perkWhitelist = new List<string>();
             p.unlockProgressionID = "";
             p.unlockXP = 0;
-            p.icon = RebarIcon();
+            p.icon = LoadArt("rebar_enthusiast_icon", 32, 32, template.icon);
+            p.perkCard = LoadArt("rebar_enthusiast_card", 64, 128, template.perkCard);
             PerkGuid(p) = System.Guid.Empty;
             return p;
         }
 
-        private static Sprite RebarIcon()
+        private static Sprite LoadArt(string name, int w, int h, Sprite like)
         {
-            const int n = 32;
-            Texture2D tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
-            Color32 clear = new Color32(0, 0, 0, 0);
-            Color32 rust = new Color32(150, 74, 36, 255);
-            Color32 dark = new Color32(84, 40, 22, 255);
-            Color32 light = new Color32(201, 116, 58, 255);
-            Color32[] px = new Color32[n * n];
-            for (int i = 0; i < px.Length; i++) px[i] = clear;
-            for (int i = 4; i < n - 4; i++)
+            using (System.IO.Stream st = typeof(RebarEnthusiast).Assembly.GetManifestResourceStream("Crew." + name + ".rgba"))
             {
-                Set(px, n, i, i, (i % 4 == 0) ? light : rust);
-                Set(px, n, i + 1, i, dark);
-                Set(px, n, i, i + 1, light);
+                if (st == null)
+                {
+                    return like;
+                }
+                byte[] raw = new byte[w * h * 4];
+                int read = 0;
+                while (read < raw.Length)
+                {
+                    int got = st.Read(raw, read, raw.Length - read);
+                    if (got <= 0) return like;
+                    read += got;
+                }
+                Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                tex.LoadRawTextureData(raw);
+                tex.Apply();
+                // Match the game's sprite scale and pivot so it sits in the frame like the others
+                float ppu = like != null ? like.pixelsPerUnit : 100f;
+                Vector2 pivot = like != null ? new Vector2(like.pivot.x / like.rect.width, like.pivot.y / like.rect.height) : new Vector2(0.5f, 0.5f);
+                return Sprite.Create(tex, new Rect(0, 0, w, h), pivot, ppu);
             }
-            tex.SetPixels32(px);
-            tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n);
-        }
-
-        private static void Set(Color32[] px, int n, int x, int y, Color32 c)
-        {
-            if (x >= 0 && y >= 0 && x < n && y < n) px[y * n + x] = c;
         }
 
         internal void Stab(Item held)

@@ -73,6 +73,8 @@
   <!-- The launch updater (BepInEx preloader patcher) is built first and carried inside Crew.dll. -->
   <ItemGroup Condition="'$(ModSite)' != 'true'">
     <ProjectReference Include="..\CrewUpdater\CrewUpdater.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <EmbeddedResource Include="Resources\rebar_enthusiast_card.rgba" LogicalName="Crew.rebar_enthusiast_card.rgba" />
+    <EmbeddedResource Include="Resources\rebar_enthusiast_icon.rgba" LogicalName="Crew.rebar_enthusiast_icon.rgba" />
     <EmbeddedResource Include="..\CrewUpdater\bin\$(Configuration)\CrewUpdater.dll" LogicalName="Crew.CrewUpdater.dll" />
   </ItemGroup>
 
