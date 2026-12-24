@@ -45,8 +45,12 @@ namespace Crew.Items
 
         internal static bool IsRebar(HandItem_Shoot shoot)
         {
-            return shoot != null && shoot.useSelfItemAsProjectileHitEffect && shoot.item != null
-                && (shoot.item.prefabName ?? "").ToLowerInvariant().Contains("rebar");
+            if (shoot == null || shoot.item == null)
+            {
+                return false;
+            }
+            string n = ((shoot.item.prefabName ?? "") + " " + (shoot.item.itemName ?? "") + " " + shoot.name).ToLowerInvariant();
+            return n.Contains("rebar");
         }
 
         // ---------------------------------------------------------------- The perk itself
@@ -657,6 +661,31 @@ namespace Crew.Items
                 }
             }
 
+            // Any other way the game fires a rebar (an empty throw, a charged release): straight into the chest
+            [HarmonyPatch(typeof(HandItem_Shoot), "CreateProjectile")]
+            [HarmonyPrefix]
+            private static bool CreateProjectile(HandItem_Shoot __instance, ref Projectile __result)
+            {
+                if (Instance == null || !IsRebar(__instance) || !HasPerk()
+                    || __instance.hand == null || __instance.hand.GetPlayer() != ENT_Player.playerObject
+                    || __instance.GetComponent<StabAnimation>() != null)
+                {
+                    return true;
+                }
+                try
+                {
+                    CL_CameraControl.Shake(0.115f);
+                    Instance.Stab(__instance.item);
+                    __result = null;
+                    return false;
+                }
+                catch (System.Exception e)
+                {
+                    Plugin.Log.LogWarning("Couldn't stab the rebar in, throwing it instead: " + e.Message);
+                    return true;
+                }
+            }
+
             // Using a rebar with the perk: a stab into your own chest instead of the throw.
             [HarmonyPatch(typeof(HandItem_Shoot), nameof(HandItem_Shoot.StartShoot))]
             [HarmonyPrefix]
@@ -671,6 +700,7 @@ namespace Crew.Items
                 {
                     if (__instance.GetComponent<StabAnimation>() == null)
                     {
+                        Plugin.Log.LogInfo("Rebar Enthusiast: stabbing " + __instance.item.prefabName);
                         __instance.used = true;
                         __instance.gameObject.AddComponent<StabAnimation>().Begin(__instance);
                         Players.ActionSync.Send(__instance.hand.id, Crew.Players.Avatar.PlayerAction.Eat);
