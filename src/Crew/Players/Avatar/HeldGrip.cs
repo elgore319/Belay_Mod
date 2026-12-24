@@ -46,7 +46,7 @@ namespace Crew.Players.Avatar
 
         public static Tweak TweakFor(string prefabName, float length)
         {
-            var t = new Tweak { GripAt = -1f, Tilt = DefaultTilt };
+            Tweak t = new Tweak { GripAt = -1f, Tilt = DefaultTilt };
             string n = (prefabName ?? "").ToLowerInvariant();
             if (ItemModels.IsTotem(prefabName))
             {
@@ -250,7 +250,7 @@ namespace Crew.Players.Avatar
         private static Matrix4x4 Basis(Vector3 axis, Vector3 across, Vector3 grip)
         {
             Vector3 y = Vector3.Cross(across, axis);
-            var m = Matrix4x4.identity;
+            Matrix4x4 m = Matrix4x4.identity;
             m.SetRow(0, new Vector4(axis.x, axis.y, axis.z, -Vector3.Dot(axis, grip)));
             m.SetRow(1, new Vector4(y.x, y.y, y.z, -Vector3.Dot(y, grip)));
             m.SetRow(2, new Vector4(across.x, across.y, across.z, -Vector3.Dot(across, grip)));
@@ -263,7 +263,7 @@ namespace Crew.Players.Avatar
             if (tweak.Worn)
             {
                 float g = WornLength / Mathf.Max(0.01f, length);
-                var w = Matrix4x4.Scale(new Vector3(left ? -g : g, g, g));
+                Matrix4x4 w = Matrix4x4.Scale(new Vector3(left ? -g : g, g, g));
                 w.SetColumn(3, new Vector4(0f, -0.015f, -0.05f, 1f));
                 return w;
             }
@@ -277,7 +277,7 @@ namespace Crew.Players.Avatar
             Vector3 z = z0 * Mathf.Cos(roll) + y0 * Mathf.Sin(roll);
             Vector3 y = Vector3.Cross(z, x);
             float s = SizeFor(prefabName, length) / Mathf.Max(0.01f, avatarScale);
-            var m = Matrix4x4.identity;
+            Matrix4x4 m = Matrix4x4.identity;
             m.SetColumn(0, new Vector4(x.x, x.y, x.z, 0f) * s);
             m.SetColumn(1, new Vector4(y.x, y.y, y.z, 0f) * s);
             m.SetColumn(2, new Vector4(z.x, z.y, z.z, 0f) * s);

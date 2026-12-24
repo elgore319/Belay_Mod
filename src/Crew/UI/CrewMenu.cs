@@ -53,7 +53,6 @@ namespace Crew.UI
             instance = this;
         }
 
-        // Opens the window from the CREW entry in the game's main or pause menu
         internal static void OpenFromGameMenu()
         {
             if (instance != null)
@@ -149,7 +148,6 @@ namespace Crew.UI
             }
         }
 
-        // True when the game itself wants a locked, hidden cursor: playing, not in a menu
         private static bool ShouldBeLocked()
         {
             ENT_Player player = ENT_Player.playerObject;
@@ -239,7 +237,7 @@ namespace Crew.UI
             bool paused = World.CoopPause.InPauseMenu;
             if (!onMainMenu && !paused) return;
 
-            var box = new Rect(Screen.width / 2f - 230f, 40f, 460f, 112f);
+            Rect box = new Rect(Screen.width / 2f - 230f, 40f, 460f, 112f);
             GUI.Box(box, "");
             GUI.Label(new Rect(box.x + 16f, box.y + 12f, box.width - 32f, 50f), ready
                 ? "Crew " + up.LatestVersion + " is downloaded (you're on " + Plugin.Version + "). Restart the game to use it."
@@ -664,7 +662,7 @@ namespace Crew.UI
 #if !MOD_SITE
         private void DrawUpdates()
         {
-            var up = Updater.Instance;
+            Updater up = Updater.Instance;
             GUILayout.Label("Updates (you have Crew " + Plugin.Version + ")");
             Plugin.AutoUpdate.Value = GUILayout.Toggle(Plugin.AutoUpdate.Value, "Update automatically when the game starts");
             if (up == null) return;

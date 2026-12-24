@@ -46,7 +46,7 @@ namespace Crew.World
                     return false;
                 }
             }
-            foreach (var ev in events)
+            foreach (UnityEngine.Events.UnityEventBase ev in events)
             {
                 if (ev == null) continue;
                 for (int i = 0; i < ev.GetPersistentEventCount(); i++)
@@ -73,9 +73,9 @@ namespace Crew.World
 
         internal static void RunShared(System.Action press, params UnityEngine.Events.UnityEventBase[] events)
         {
-            var muted = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<UnityEngine.Events.UnityEventBase, int>>();
-            var states = new System.Collections.Generic.List<UnityEngine.Events.UnityEventCallState>();
-            foreach (var ev in events)
+            System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<UnityEngine.Events.UnityEventBase, int>> muted = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<UnityEngine.Events.UnityEventBase, int>>();
+            System.Collections.Generic.List<UnityEngine.Events.UnityEventCallState> states = new System.Collections.Generic.List<UnityEngine.Events.UnityEventCallState>();
+            foreach (UnityEngine.Events.UnityEventBase ev in events)
             {
                 if (ev == null) continue;
                 for (int i = 0; i < ev.GetPersistentEventCount(); i++)
@@ -151,7 +151,7 @@ namespace Crew.World
                 return;
             }
             System.Collections.Generic.Dictionary<string, CL_Button> buttons = IdLookup.All<CL_Button>();
-            foreach (var pair in new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, float>>(missed))
+            foreach (System.Collections.Generic.KeyValuePair<string, float> pair in new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, float>>(missed))
             {
                 if (Time.unscaledTime - pair.Value > MissedKeepSeconds)
                 {
@@ -191,7 +191,7 @@ namespace Crew.World
                 Applying = true;
                 try
                 {
-                    var presses = Traverse.Create(button).Field("presses");
+                    Traverse presses = Traverse.Create(button).Field("presses");
                     int before = presses.GetValue<int>();
                     RunShared(() => button.Interact(), button.activeEvent, (button as CL_ToggleButton)?.onEvent, (button as CL_ToggleButton)?.offEvent);
                     if (presses.GetValue<int>() == before)

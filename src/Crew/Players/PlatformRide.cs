@@ -118,7 +118,7 @@ namespace Crew.Players
             int.TryParse(at >= 0 ? head.Substring(at + 1) : "0", out int height);
             string[] parts = id.Substring(slash + 1).Split('/');
             // Same level name at the closest height first
-            var levels = new List<M_Level>();
+            List<M_Level> levels = new List<M_Level>();
             foreach (M_Level level in Object.FindObjectsByType<M_Level>(FindObjectsSortMode.None))
             {
                 if (level != null && level.name == levelName)

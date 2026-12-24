@@ -20,7 +20,6 @@ namespace Crew.UI
 
         private static string CachePath => Path.Combine(Path.Combine(Paths.CachePath, "Crew"), CacheFile);
 
-        // Call from Update
         public static void Tick()
         {
             if (font != null || failed)
@@ -80,7 +79,7 @@ namespace Crew.UI
         {
             try
             {
-                var loaded = new Font(path);
+                Font loaded = new Font(path);
                 loaded.name = "Crew Ticketing";
                 loaded.hideFlags = HideFlags.HideAndDontSave;
                 // File fonts don't always report dynamic: test that it can draw a letter
@@ -114,11 +113,11 @@ namespace Crew.UI
             int width = texture.width, height = texture.height;
             byte[] coverage = ReadCoverage(texture);
 
-            var glyphs = new List<TtfWriter.Glyph>();
+            List<TtfWriter.Glyph> glyphs = new List<TtfWriter.Glyph>();
             foreach (CharacterInfo ci in source.characterInfo)
             {
                 int w = ci.maxX - ci.minX, h = ci.maxY - ci.minY;
-                var pixels = new bool[Math.Max(0, w), Math.Max(0, h)];
+                bool[,] pixels = new bool[Math.Max(0, w), Math.Max(0, h)];
                 for (int gy = 0; gy < h; gy++)
                 {
                     float t = (h - gy - 0.5f) / h;
@@ -153,7 +152,7 @@ namespace Crew.UI
             int width = texture.width, height = texture.height;
             RenderTexture rt = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             RenderTexture previous = RenderTexture.active;
-            var copy = new Texture2D(width, height, TextureFormat.RGBA32, false, true);
+            Texture2D copy = new Texture2D(width, height, TextureFormat.RGBA32, false, true);
             try
             {
                 Graphics.Blit(texture, rt);
@@ -178,7 +177,7 @@ namespace Crew.UI
                 }
             }
             bool useRed = solid > texels.Length * 0.9f;
-            var coverage = new byte[texels.Length];
+            byte[] coverage = new byte[texels.Length];
             for (int i = 0; i < texels.Length; i++)
             {
                 coverage[i] = useRed ? texels[i].r : texels[i].a;
@@ -200,7 +199,7 @@ namespace Crew.UI
             foreach (TtfWriter.Glyph g in glyphs)
             {
                 int w = g.Pixels.GetLength(0), h = g.Pixels.GetLength(1);
-                var p = new bool[w, h];
+                bool[,] p = new bool[w, h];
                 for (int x = 0; x < w; x++)
                 {
                     for (int y = 0; y < h; y++)

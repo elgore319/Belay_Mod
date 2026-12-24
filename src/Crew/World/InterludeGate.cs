@@ -55,10 +55,9 @@ namespace Crew.World
             return Missing(p => Inside(level, p), level);
         }
 
-        // Living teammates who aren't where there says
         internal static List<string> Missing(System.Func<Vector3, bool> there, M_Level gate = null)
         {
-            var missing = new List<string>();
+            List<string> missing = new List<string>();
             foreach (RemotePlayer remote in PlayerSync.Instance.Remotes.Values)
             {
                 if (remote == null || remote.Latest.Dead || !remote.Present)
@@ -98,9 +97,9 @@ namespace Crew.World
             {
                 return kind;
             }
-            var words = new List<string>();
+            List<string> words = new List<string>();
             AddPath(words, control.transform, level, 4);
-            foreach (var ev in events)
+            foreach (UnityEngine.Events.UnityEventBase ev in events)
             {
                 if (ev == null) continue;
                 for (int i = 0; i < ev.GetPersistentEventCount(); i++)
@@ -193,7 +192,7 @@ namespace Crew.World
             if (control is CL_Button b) return new UnityEngine.Events.UnityEventBase[] { b.activeEvent };
             if (control is CL_HoldLever lever && lever.snapPoints != null)
             {
-                var list = new List<UnityEngine.Events.UnityEventBase> { lever.activeEvent, lever.stopEvent, lever.finishEvent, lever.failEvent };
+                List<UnityEngine.Events.UnityEventBase> list = new List<UnityEngine.Events.UnityEventBase> { lever.activeEvent, lever.stopEvent, lever.finishEvent, lever.failEvent };
                 foreach (CL_HoldLever.SnapPoint sp in lever.snapPoints)
                 {
                     if (sp != null) { list.Add(sp.onEntered); list.Add(sp.onExited); }

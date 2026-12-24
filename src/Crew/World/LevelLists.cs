@@ -80,7 +80,7 @@ namespace Crew.World
                 runId = net.CurrentRun.RunId;
                 // Keys carry the run's seed, so old picks can't be mistaken for new ones
                 float cutoff = Time.unscaledTime - 15f;
-                var old = new List<string>();
+                List<string> old = new List<string>();
                 foreach (KeyValuePair<string, float> pair in pickedAt)
                 {
                     if (pair.Value < cutoff) old.Add(pair.Key);
@@ -101,7 +101,6 @@ namespace Crew.World
             pickedAt[key] = Time.unscaledTime;
         }
 
-        // Host: someone joined mid-run with a fresh map
         private void CatchUp(SteamId peer)
         {
             if (picks.Count == 0 || !NetSession.Instance.IsHost)
@@ -146,7 +145,7 @@ namespace Crew.World
         {
             string key = r.ReadString();
             int n = r.ReadInt32();
-            var list = new List<Entry>(n);
+            List<Entry> list = new List<Entry>(n);
             for (int i = 0; i < n; i++)
             {
                 list.Add(new Entry { Level = r.ReadString(), Region = r.ReadString(), Subregion = r.ReadString(), Pausing = r.ReadBoolean() });
@@ -236,7 +235,6 @@ namespace Crew.World
         private static readonly AccessTools.FieldRef<WorldLoader, bool> LoadingField = AccessTools.FieldRefAccess<WorldLoader, bool>("loading");
         private static readonly AccessTools.FieldRef<WorldLoader, int> SeedField = AccessTools.FieldRefAccess<WorldLoader, int>("seed");
 
-        // Waits for the level claim, then runs the game's build with the team's list
         internal System.Collections.IEnumerator Run(System.Collections.IEnumerator inner, string key, WorldLoader loader)
         {
             int seed = SeedField(loader);
@@ -267,7 +265,7 @@ namespace Crew.World
             }
             granted.Remove(key);
             picks.TryGetValue(key, out List<Entry> team);
-            var ctx = new BuildContext { Key = key, Team = team };
+            BuildContext ctx = new BuildContext { Key = key, Team = team };
             bool more;
             Current = ctx;
             try
@@ -312,7 +310,7 @@ namespace Crew.World
                 list = built;
                 return;
             }
-            var mine = new List<Entry>(list.Count);
+            List<Entry> mine = new List<Entry>(list.Count);
             foreach (M_Level.LevelAssetHolder h in list)
             {
                 if (h == null) continue;
@@ -350,16 +348,15 @@ namespace Crew.World
 
         private static string Names(List<M_Level.LevelAssetHolder> list)
         {
-            var names = new List<string>();
+            List<string> names = new List<string>();
             foreach (M_Level.LevelAssetHolder h in list) names.Add(h?.id ?? "?");
             return string.Join(", ", names);
         }
 
-        // Maps the team's list to this PC's level holders
         private static List<M_Level.LevelAssetHolder> Build(List<Entry> team, List<M_Level.LevelAssetHolder> own)
         {
-            var spare = new List<M_Level.LevelAssetHolder>(own);
-            var result = new List<M_Level.LevelAssetHolder>(team.Count);
+            List<M_Level.LevelAssetHolder> spare = new List<M_Level.LevelAssetHolder>(own);
+            List<M_Level.LevelAssetHolder> result = new List<M_Level.LevelAssetHolder>(team.Count);
             foreach (Entry e in team)
             {
                 M_Region region = string.IsNullOrEmpty(e.Region) ? null : CL_AssetManager.GetRegionAsset(e.Region);
@@ -419,7 +416,6 @@ namespace Crew.World
     [HarmonyPatch]
     internal static class LevelListPatches
     {
-        // Every build in a lobby run goes through LevelLists.Run
         [HarmonyPatch(typeof(WorldLoader), "GenerateLevels")]
         [HarmonyPostfix]
         private static void Wrap(WorldLoader __instance, WorldLoader.BranchInfo branch, WorldLoader.GenerationParameters genParams, int ___seed, ref System.Collections.IEnumerator __result)
@@ -454,7 +450,7 @@ namespace Crew.World
 
         private static string SaveName(WorldLoader.GenerationParameters genParams)
         {
-            var names = new List<string>();
+            List<string> names = new List<string>();
             if (genParams.saveLevels != null)
             {
                 foreach (WorldLoader.BranchInfo.LevelId id in genParams.saveLevels) names.Add(id?.level ?? "?");

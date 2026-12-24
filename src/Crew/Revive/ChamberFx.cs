@@ -25,11 +25,11 @@ namespace Crew.Revive
         private void Build()
         {
             Materials();
-            var kit = new MeshKit(1);
+            MeshKit kit = new MeshKit(1);
             float height = BioChamberLook.GlassTop - BioChamberLook.FloorHeight - 0.12f;
             kit.Loft(new[] { new Vector4(0f, BioChamberLook.GlassRadius - 0.03f, BioChamberLook.GlassRadius - 0.03f, 0f),
                 new Vector4(height, BioChamberLook.GlassRadius - 0.03f, BioChamberLook.GlassRadius - 0.03f, 0f) }, 16);
-            var go = new GameObject("Fluid");
+            GameObject go = new GameObject("Fluid");
             go.transform.SetParent(transform, false);
             go.transform.localPosition = Vector3.up * BioChamberLook.FloorHeight;
             go.AddComponent<MeshFilter>().sharedMesh = kit.ToMesh("Crew_BioChamberFluid");
@@ -48,11 +48,11 @@ namespace Crew.Revive
         private ParticleSystem Particles(string name, Vector3 position, Quaternion rotation, Color color, float minSize, float maxSize,
             float minSpeed, float maxSpeed, float life, float gravity, ParticleSystemShapeType shape, float radius, float angle = 0f)
         {
-            var go = new GameObject(name);
+            GameObject go = new GameObject(name);
             go.transform.SetParent(transform, false);
             go.transform.localPosition = position;
             go.transform.localRotation = rotation;
-            var ps = go.AddComponent<ParticleSystem>();
+            ParticleSystem ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             ParticleSystem.MainModule main = ps.main;
             main.playOnAwake = false;
@@ -72,7 +72,7 @@ namespace Crew.Revive
             s.angle = angle;
             ParticleSystem.ColorOverLifetimeModule fade = ps.colorOverLifetime;
             fade.enabled = true;
-            var gradient = new Gradient();
+            Gradient gradient = new Gradient();
             gradient.colorKeys = new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) };
             gradient.alphaKeys = new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.8f, 0.4f), new GradientAlphaKey(0f, 1f) };
             fade.color = gradient;
@@ -119,8 +119,8 @@ namespace Crew.Revive
             }
             Shader sprite = Shader.Find("Sprites/Default");
             const int n = 32;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
-            var px = new Color32[n * n];
+            Texture2D tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
+            Color32[] px = new Color32[n * n];
             for (int y = 0; y < n; y++)
             {
                 for (int x = 0; x < n; x++)

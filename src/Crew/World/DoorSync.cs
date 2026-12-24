@@ -125,13 +125,12 @@ namespace Crew.World
             lastHeldFor.Clear();
         }
 
-        // Host: true once every living player has walked through this door's trigger or is well above it
         private bool EveryonePassed(string id)
         {
             passed.TryGetValue(id, out HashSet<SteamId> through);
             Component door = IsZone(id) ? (Component)FindZone(id, allowScan: false) : Find(id, allowScan: false);
             float pastY = door != null ? door.transform.position.y + PastHeight : float.MaxValue;
-            var waiting = new List<string>();
+            List<string> waiting = new List<string>();
             ENT_Player me = ENT_Player.playerObject;
             if (me != null && !me.dead && (through == null || !through.Contains(NetSession.LocalId)) && me.transform.position.y < pastY)
             {
@@ -174,7 +173,6 @@ namespace Crew.World
             string id = DoorId(door);
             if (ByPlayerControl(door))
             {
-                // A lever, button or crank shut this door
                 Forget(id);
                 return true;
             }
@@ -306,7 +304,6 @@ namespace Crew.World
             return Part.Other;
         }
 
-        // Runs only the close zone listeners that fit this phase
         private static void RunPart(UT_TriggerZone zone, Transform who, bool entering, bool restDone = false, bool whole = false)
         {
             UnityEngine.Events.UnityEventBase ev = zone.onEnter;
@@ -314,8 +311,8 @@ namespace Crew.World
             {
                 return;
             }
-            var muted = new List<int>();
-            var states = new List<UnityEngine.Events.UnityEventCallState>();
+            List<int> muted = new List<int>();
+            List<UnityEngine.Events.UnityEventCallState> states = new List<UnityEngine.Events.UnityEventCallState>();
             int kept = 0;
             for (int i = 0; i < ev.GetPersistentEventCount(); i++)
             {
@@ -523,7 +520,7 @@ namespace Crew.World
             {
                 return;
             }
-            var hasRun = Traverse.Create(zone).Field("hasRun");
+            Traverse hasRun = Traverse.Create(zone).Field("hasRun");
             if (zone.runOnce && hasRun.GetValue<bool>())
             {
                 return;
@@ -616,7 +613,7 @@ namespace Crew.World
                     }
                 }
             }
-            var listeners = new StringBuilder();
+            StringBuilder listeners = new StringBuilder();
             if (zone.onEnter != null)
             {
                 for (int i = 0; i < zone.onEnter.GetPersistentEventCount(); i++)
@@ -670,7 +667,7 @@ namespace Crew.World
             Transform t = ((Component)door).transform;
             M_Level level = t.GetComponentInParent<M_Level>();
             Transform root = level != null ? ((Component)level).transform : null;
-            var path = new StringBuilder();
+            StringBuilder path = new StringBuilder();
             Transform cursor = t;
             while (cursor != null && cursor != root)
             {

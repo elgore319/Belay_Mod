@@ -92,7 +92,7 @@ namespace Crew.World
             {
                 return;
             }
-            if (!votes.TryGetValue(id, out var room))
+            if (!votes.TryGetValue(id, out Dictionary<ulong, bool> room))
             {
                 votes[id] = room = new Dictionary<ulong, bool>();
             }
@@ -123,8 +123,8 @@ namespace Crew.World
                 return;
             }
             List<SteamId> voters = Voters();
-            var done = new List<string>();
-            foreach (var pair in votes)
+            List<string> done = new List<string>();
+            foreach (KeyValuePair<string, Dictionary<ulong, bool>> pair in votes)
             {
                 int yes = voters.Count(v => pair.Value.TryGetValue(v.Value, out bool y) && y);
                 if (yes * 2 > voters.Count)
@@ -147,7 +147,7 @@ namespace Crew.World
 
         private void SendPassed()
         {
-            var all = passed.ToList();
+            List<string> all = passed.ToList();
             NetSession.Instance.Send(PacketType.MoveOnPassed, w =>
             {
                 w.Write(all.Count);
@@ -190,7 +190,7 @@ namespace Crew.World
             }
             if (lastHost.Value != 0 && lastHost != net.HostId)
             {
-                foreach (var pair in mine)
+                foreach (KeyValuePair<string, bool> pair in mine)
                 {
                     if (!passed.Contains(pair.Key)) Send(pair.Key, pair.Value);
                 }

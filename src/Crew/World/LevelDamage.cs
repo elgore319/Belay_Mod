@@ -84,7 +84,6 @@ namespace Crew.World
             Plugin.Log.LogInfo($"Sent {known.Count} damaged object(s) to {NetSession.NameOf(peer)}");
         }
 
-        // The game put this object back to full health: forget its damage
         internal void OnLocalReset(Component c, byte kind)
         {
             string key = Key(ButtonSync.ObjectId(c), kind);
@@ -208,7 +207,7 @@ namespace Crew.World
                 pending.Add(key);
                 return;
             }
-            var info = new Damageable.DamageInfo
+            Damageable.DamageInfo info = new Damageable.DamageInfo
             {
                 amount = amount,
                 type = type,
@@ -220,7 +219,7 @@ namespace Crew.World
 
         private void CatchUp()
         {
-            var done = new List<string>();
+            List<string> done = new List<string>();
             foreach (string key in pending)
             {
                 if (!known.TryGetValue(key, out State s))

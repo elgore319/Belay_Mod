@@ -69,7 +69,7 @@ namespace Crew.World
             {
                 bool atTerminal = r.ReadBoolean();
                 int count = r.ReadInt32();
-                var ids = new List<string>();
+                List<string> ids = new List<string>();
                 for (int i = 0; i < count && i < 64; i++) ids.Add(r.ReadString());
                 HostRequest(origin, ids, atTerminal);
             });
@@ -84,7 +84,7 @@ namespace Crew.World
             {
                 if (origin != NetSession.Instance.HostId) return;
                 string id = r.ReadString();
-                var outcome = (Outcome)r.ReadByte();
+                Outcome outcome = (Outcome)r.ReadByte();
                 string starter = r.ReadString();
                 Finish(id, outcome, starter);
             });
@@ -166,7 +166,7 @@ namespace Crew.World
 
         internal static List<string> ShortcutsAfter(M_Level level, bool includeDecided)
         {
-            var ids = new List<string>();
+            List<string> ids = new List<string>();
             WorldLoader loader = WorldLoader.instance;
             if (loader == null || level == null)
             {
@@ -193,7 +193,7 @@ namespace Crew.World
                 {
                     break;
                 }
-                var gens = new List<UT_BranchGenerator>(l.GetComponentsInChildren<UT_BranchGenerator>(true));
+                List<UT_BranchGenerator> gens = new List<UT_BranchGenerator>(l.GetComponentsInChildren<UT_BranchGenerator>(true));
                 foreach (DEN_HadalDiver diver in DiverLink.DiversFrom(l))
                 {
                     gens.AddRange(diver.GetComponentsInChildren<UT_BranchGenerator>(true));
@@ -214,7 +214,6 @@ namespace Crew.World
             return ids;
         }
 
-        // Who a vote waits for: living teammates
         private List<SteamId> Voters()
         {
             List<SteamId> all = NetSession.Instance.MemberIds();
@@ -241,7 +240,7 @@ namespace Crew.World
             {
                 return;
             }
-            var fresh = new List<string>();
+            List<string> fresh = new List<string>();
             foreach (string id in ids)
             {
                 if (Opened.Contains(id))
@@ -348,9 +347,9 @@ namespace Crew.World
             {
                 yes.Add(p.Starter.Value);
             }
-            if (earlyVotes.TryGetValue(p.Id, out var early))
+            if (earlyVotes.TryGetValue(p.Id, out Dictionary<ulong, bool> early))
             {
-                foreach (var v in early) (v.Value ? yes : no).Add(v.Key);
+                foreach (KeyValuePair<ulong, bool> v in early) (v.Value ? yes : no).Add(v.Key);
                 earlyVotes.Remove(p.Id);
             }
             voteEnds = Time.unscaledTime + (p.AtVoteTerminal ? VoteTerminalSeconds : VoteSeconds);
@@ -377,7 +376,7 @@ namespace Crew.World
 
         private void CatchUp(SteamId peer)
         {
-            foreach (var (id, outcome, starter) in decided)
+            foreach ((string id, Outcome outcome, string starter) in decided)
             {
                 NetSession.Instance.SendTo(peer, PacketType.ShortcutResult, w =>
                 {
@@ -411,7 +410,7 @@ namespace Crew.World
             }
             if (voteId != id)
             {
-                if (!earlyVotes.TryGetValue(id, out var early))
+                if (!earlyVotes.TryGetValue(id, out Dictionary<ulong, bool> early))
                 {
                     earlyVotes[id] = early = new Dictionary<ulong, bool>();
                 }
@@ -452,8 +451,8 @@ namespace Crew.World
                     bool sendAtTerminal = voteInfo.AtTerminal;
                     bool atVoteTerminal = voteInfo.AtVoteTerminal;
                     ulong starterId = voteStarter.Value;
-                    var yesIds = new List<ulong>(yes);
-                    var noIds = new List<ulong>(no);
+                    List<ulong> yesIds = new List<ulong>(yes);
+                    List<ulong> noIds = new List<ulong>(no);
                     NetSession.Instance.Send(PacketType.ShortcutVoteState, w =>
                     {
                         w.Write(id);
@@ -580,7 +579,7 @@ namespace Crew.World
                 if (g.startTransform != null && !g.startTransform.IsChildOf(g.transform))
                 {
                     // Where the branch is built from goes with the diver otherwise: keep a copy of the spot
-                    var spot = new GameObject("Crew_DiverBranchStart").transform;
+                    Transform spot = new GameObject("Crew_DiverBranchStart").transform;
                     spot.SetPositionAndRotation(g.startTransform.position, g.startTransform.rotation);
                     spot.SetParent(g.transform, true);
                     g.startTransform = spot;
@@ -631,7 +630,7 @@ namespace Crew.World
 
         internal static List<CL_HoldLever> DiverLevers(M_Level level)
         {
-            var found = new List<CL_HoldLever>();
+            List<CL_HoldLever> found = new List<CL_HoldLever>();
             if (level == null)
             {
                 return found;
@@ -664,7 +663,7 @@ namespace Crew.World
             {
                 return;
             }
-            foreach (var pair in new List<KeyValuePair<string, bool>>(lockLater))
+            foreach (KeyValuePair<string, bool> pair in new List<KeyValuePair<string, bool>>(lockLater))
             {
                 generatorCache.Remove(pair.Key);
                 UT_BranchGenerator g = FindGenerator(pair.Key);
@@ -761,7 +760,7 @@ namespace Crew.World
             {
                 if (look != null)
                 {
-                    var m = new Material(look);
+                    Material m = new Material(look);
                     if (m.HasProperty("_MainTex")) m.mainTextureScale = new Vector2(3f, 3f);
                     r.sharedMaterial = m;
                 }
@@ -812,7 +811,6 @@ namespace Crew.World
 
         internal static int? BuildSeed;
 
-        // Whether to build a branch here now
         private static bool ReadyHere(UT_BranchGenerator g)
         {
             ENT_Player player = ENT_Player.playerObject;
@@ -952,7 +950,7 @@ namespace Crew.World
         {
             if (g == null) return false;
             if (g.GetComponentInParent<DEN_HadalDiver>(true) != null) return true;
-            foreach (var pair in kept) if (pair.Value == g) return true;
+            foreach (KeyValuePair<string, UT_BranchGenerator> pair in kept) if (pair.Value == g) return true;
             return g.branch != null && g.branch.Exists(b => b != null && b.name.IndexOf("HadalDiver", System.StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
@@ -1094,7 +1092,7 @@ namespace Crew.World
             }
             nextNotLoadedTry = Time.unscaledTime + 1f;
             RetryLocks();
-            foreach (var pair in new List<KeyValuePair<string, string>>(deferred))
+            foreach (KeyValuePair<string, string> pair in new List<KeyValuePair<string, string>>(deferred))
             {
                 if (BuiltHere.Contains(pair.Key))
                 {
@@ -1108,7 +1106,7 @@ namespace Crew.World
                     Open(pair.Key, pair.Value, force: true);
                 }
             }
-            foreach (var pair in new List<KeyValuePair<string, string>>(notLoadedYet))
+            foreach (KeyValuePair<string, string> pair in new List<KeyValuePair<string, string>>(notLoadedYet))
             {
                 if (BuiltHere.Contains(pair.Key) || deferred.ContainsKey(pair.Key))
                 {
@@ -1225,7 +1223,7 @@ namespace Crew.World
             }
             if (n.EndsWith("_Alt")) n = n.Substring(0, n.Length - 4);
             if (n == "HadalDiverExit") n = "HadalDiver";
-            var sb = new System.Text.StringBuilder();
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
             for (int i = 0; i < n.Length; i++)
             {
                 char c = n[i];

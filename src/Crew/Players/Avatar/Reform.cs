@@ -53,14 +53,14 @@ namespace Crew.Players.Avatar
 
         public static Color32[] SkinFrom(Color32[] meat)
         {
-            var pale = new Color(0.86f, 0.72f, 0.64f);
+            Color pale = new Color(0.86f, 0.72f, 0.64f);
             float average = 0f;
             foreach (Color32 c in meat)
             {
                 average += (c.r + c.g + c.b) / 765f;
             }
             average = Mathf.Max(0.05f, average / Mathf.Max(1, meat.Length));
-            var skin = new Color32[meat.Length];
+            Color32[] skin = new Color32[meat.Length];
             for (int i = 0; i < meat.Length; i++)
             {
                 Color c = meat[i];
@@ -75,15 +75,15 @@ namespace Crew.Players.Avatar
         // Roach flesh: the meat grain as waxy yellow-brown bug meat with greenish streaks
         public static Color32[] RoachMeatFrom(Color32[] meat)
         {
-            var light = new Color(0.86f, 0.74f, 0.42f);
-            var ichor = new Color(0.36f, 0.42f, 0.16f);
+            Color light = new Color(0.86f, 0.74f, 0.42f);
+            Color ichor = new Color(0.36f, 0.42f, 0.16f);
             return Remap(meat, (c, shade) => Color.Lerp(ichor, light, Mathf.InverseLerp(0.55f, 1.25f, shade)) * Mathf.Lerp(0.85f, 1.1f, shade - 0.5f));
         }
 
         public static Color32[] RoachShellFrom(Color32[] meat)
         {
-            var wax = new Color(0.6f, 0.55f, 0.4f);
-            var milk = new Color(0.93f, 0.9f, 0.78f);
+            Color wax = new Color(0.6f, 0.55f, 0.4f);
+            Color milk = new Color(0.93f, 0.9f, 0.78f);
             return Remap(meat, (c, shade) => Color.Lerp(wax, milk, Mathf.InverseLerp(0.7f, 1.1f, shade)));
         }
 
@@ -95,7 +95,7 @@ namespace Crew.Players.Avatar
                 average += (c.r + c.g + c.b) / 765f;
             }
             average = Mathf.Max(0.05f, average / Mathf.Max(1, meat.Length));
-            var result = new Color32[meat.Length];
+            Color32[] result = new Color32[meat.Length];
             for (int i = 0; i < meat.Length; i++)
             {
                 Color c = meat[i];
@@ -159,7 +159,7 @@ namespace Crew.Players.Avatar
 
         public static float[] SpreadKeys(System.Collections.Generic.IList<Vector3> vertices, System.Collections.Generic.IList<int> triangles, Part part, int seed)
         {
-            var seeds = new System.Collections.Generic.List<Vector3>();
+            System.Collections.Generic.List<Vector3> seeds = new System.Collections.Generic.List<Vector3>();
             switch (part)
             {
                 case Part.UpperLimb:
@@ -184,7 +184,7 @@ namespace Crew.Players.Avatar
             System.Collections.Generic.IList<Vector3> mainSeeds, Vector3 metric, int seed, float patchDelay = -1f)
         {
             int count = triangles.Count / 3;
-            var keys = new float[count];
+            float[] keys = new float[count];
             if (count == 0)
             {
                 return keys;
@@ -196,7 +196,7 @@ namespace Crew.Players.Avatar
                 max = Vector3.Max(max, vertices[i]);
             }
             Vector3 size = max - min;
-            var seeds = new System.Collections.Generic.List<Vector3>(mainSeeds);
+            System.Collections.Generic.List<Vector3> seeds = new System.Collections.Generic.List<Vector3>(mainSeeds);
             for (int s = 0; s < 3; s++)
             {
                 seeds.Add(min + Vector3.Scale(size, new Vector3(Hash(s, 1, seed), Hash(s, 2, seed), Hash(s, 3, seed))));
@@ -205,7 +205,7 @@ namespace Crew.Players.Avatar
             {
                 patchDelay = 0.05f * Mathf.Max(size.x, Mathf.Max(size.y, size.z));
             }
-            var distance = new float[count];
+            float[] distance = new float[count];
             float far = 1e-4f;
             for (int t = 0; t < count; t++)
             {
@@ -255,7 +255,7 @@ namespace Crew.Players.Avatar
                 return;
             }
             k.Use(0);
-            var strands = Strands(part);
+            System.Collections.Generic.List<Strand> strands = Strands(part);
             for (int i = 0; i < strands.Count; i++)
             {
                 Strand s = strands[i];
@@ -293,11 +293,11 @@ namespace Crew.Players.Avatar
 
         private static System.Collections.Generic.List<Strand> Strands(Part part)
         {
-            if (strandCache.TryGetValue(part, out var cached))
+            if (strandCache.TryGetValue(part, out System.Collections.Generic.List<Strand> cached))
             {
                 return cached;
             }
-            var list = new System.Collections.Generic.List<Strand>();
+            System.Collections.Generic.List<Strand> list = new System.Collections.Generic.List<Strand>();
             void Add(Vector3 a, Vector3 c, Vector3 b, float thick) => list.Add(new Strand { A = a, C = c, B = b, Thickness = thick });
             switch (part)
             {
@@ -357,7 +357,6 @@ namespace Crew.Players.Avatar
             return list;
         }
 
-        // The meat area of the game's meat texture, as fractions
         public static readonly Vector4 MeatRegion = new Vector4(6f / 64f, 27f / 64f, 0.5f, 0.5f);
 
         public const string MeatItem = "Item_Food_Meat";

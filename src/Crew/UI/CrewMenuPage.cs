@@ -16,7 +16,6 @@ namespace Crew.UI
         private static readonly Tab[] PageTabs = { Tab.Lobby, Tab.Players, Tab.Rules, Tab.Mods, Tab.Settings };
 
         private bool pageMode;
-        // The page opened from the game's Cosmetics screen: just the outfit and BACK
         private bool outfitPage;
         private bool pageInRun;
         private Vector2 pageScroll;
@@ -122,7 +121,7 @@ namespace Crew.UI
                 // Measure the real title width: the fallback font is wider than the game's
                 float titleWidth = pageTitle.CalcSize(new GUIContent("CREW")).x;
                 GUI.Label(new Rect(Margin + 26f + Mathf.Max(354f, titleWidth + 24f), Margin + 4f, 400f, 40f), outfitPage ? "CLIMBER" : "MULTIPLAYER", pageSubtitle);
-                var version = new GUIStyle(pageSubtitle) { alignment = TextAnchor.LowerRight, fontSize = 20 };
+                GUIStyle version = new GUIStyle(pageSubtitle) { alignment = TextAnchor.LowerRight, fontSize = 20 };
                 GUI.Label(new Rect(width - Margin - 300f, Margin + 4f, 300f, 40f), "v" + Plugin.Version, version);
                 Fill(new Rect(Margin, Margin + HeaderHeight - 60f, width - Margin * 2f, 2f), CrewTheme.Line);
 
@@ -152,10 +151,10 @@ namespace Crew.UI
                 }
 
                 float left = Margin + NavWidth + 40f;
-                var panel = new Rect(left, top, width - left - Margin, bottom - top);
+                Rect panel = new Rect(left, top, width - left - Margin, bottom - top);
                 GUI.Box(panel, GUIContent.none);
                 Fill(new Rect(panel.x, panel.y, panel.width, 2f), CrewTheme.Frame);
-                var inner = new Rect(panel.x + 30f, panel.y + 26f, panel.width - 60f, panel.height - 52f);
+                Rect inner = new Rect(panel.x + 30f, panel.y + 26f, panel.width - 60f, panel.height - 52f);
                 GUILayout.BeginArea(inner);
                 GUILayout.Label(TabLabels[(int)tab].ToUpperInvariant(), pageSubtitle);
                 GUILayout.Space(14);
@@ -196,7 +195,6 @@ namespace Crew.UI
             GUILayout.EndHorizontal();
         }
 
-        // Leaves the page for the game's campaign screen
         private void GoToCampaign()
         {
             M_Gamemode campaign = null;

@@ -141,8 +141,6 @@ namespace Crew.Revive
             float floorY = standHit.point.y;
             Vector3 origin = new Vector3(stand.x, floorY, stand.z);
 
-            // First choice: back against a wall near the terminal, its hoses running into the wall,
-            // tucked into a corner of the terminal's room rather than out in a walkway
             if (AgainstWall(level, origin, floorY, out Vector3 spot, out Quaternion facing, out float wallDist, out string why))
             {
                 BioChamberMarker onWall = Build(spot, facing, level.transform);
@@ -163,7 +161,7 @@ namespace Crew.Revive
                     int hits = Blockers(p, floorY, out Vector3 floor);
                     if (hits < 100 && InTheWay(level, floor, Quaternion.LookRotation(Flat(origin - floor), Vector3.up)))
                     {
-                        hits += 50; // in a doorway or on the vote terminal's seat
+                        hits += 50;
                     }
                     if (hits < bestHits || (hits == bestHits && dist < bestDist))
                     {
@@ -253,7 +251,6 @@ namespace Crew.Revive
                         continue;
                     }
                     Quaternion rot = Quaternion.LookRotation(n, Vector3.up);
-                    // Flush means the wall is flat right behind the whole chamber, slid back so its hoses meet it
                     bool flat = PlaceCheck.FlatWallBehind(floor, -n, rot * Vector3.right, 0.5f, BioChamberLook.WallBack + 0.6f, out float gap)
                         && Mathf.Abs(gap - BioChamberLook.WallBack) <= 0.3f;
                     if (flat)
@@ -264,7 +261,6 @@ namespace Crew.Revive
                     {
                         continue;
                     }
-                    // The chamber, its back edge kept just off the wall, and a space to step out in front
                     Vector3 body = floor + rot * new Vector3(0, 0.08f + bodyHalfY, 0.08f);
                     Vector3 step = floor + rot * new Vector3(0, 1.05f, 1.15f);
                     if (Overlaps(body, new Vector3(0.78f, bodyHalfY, 0.7f), rot) > 0
@@ -293,7 +289,7 @@ namespace Crew.Revive
             Vector3 right = rot * Vector3.right;
             Vector3 front = rot * Vector3.forward;
             float score = distance * 0.6f;
-            var notes = new List<string>();
+            List<string> notes = new List<string>();
             if (!flat)
             {
                 score += 1.5f;
@@ -347,28 +343,27 @@ namespace Crew.Revive
         private static BioChamberMarker Build(Vector3 position, Quaternion rotation, Transform parent)
         {
             Prepare();
-            var root = new GameObject("Crew_BioChamber");
+            GameObject root = new GameObject("Crew_BioChamber");
             root.transform.SetParent(parent, true);
             root.transform.SetPositionAndRotation(position, rotation);
-            var marker = root.AddComponent<BioChamberMarker>();
+            BioChamberMarker marker = root.AddComponent<BioChamberMarker>();
 
-            var body = new GameObject("Body");
+            GameObject body = new GameObject("Body");
             body.transform.SetParent(root.transform, false);
             body.AddComponent<MeshFilter>().sharedMesh = bodyMesh;
-            var bodyMaterials = (Material[])materials.Clone();
+            Material[] bodyMaterials = (Material[])materials.Clone();
             marker.Glow = new Material(materials[BioChamberLook.GlowSlot]);
             bodyMaterials[BioChamberLook.GlowSlot] = marker.Glow;
             bodyMaterials[BioChamberLook.GlassSlot] = glassMaterial;
             body.AddComponent<MeshRenderer>().sharedMaterials = bodyMaterials;
 
-            var door = new GameObject("Door");
+            GameObject door = new GameObject("Door");
             door.transform.SetParent(root.transform, false);
             door.AddComponent<MeshFilter>().sharedMesh = doorMesh;
-            var doorMaterials = (Material[])bodyMaterials.Clone();
+            Material[] doorMaterials = (Material[])bodyMaterials.Clone();
             door.AddComponent<MeshRenderer>().sharedMaterials = doorMaterials;
             marker.Door = door.transform;
 
-            // Solid parts: the plinth, the back of the glass, the cap
             AddBox(root, new Vector3(0, BioChamberLook.FloorHeight * 0.5f, 0), new Vector3(1.4f, BioChamberLook.FloorHeight, 1.4f));
             AddBox(root, new Vector3(0, (BioChamberLook.FloorHeight + BioChamberLook.GlassTop) * 0.5f, -0.6f),
                 new Vector3(1.2f, BioChamberLook.GlassTop - BioChamberLook.FloorHeight, 0.12f));
@@ -379,7 +374,7 @@ namespace Crew.Revive
             AddBox(root, new Vector3(0, BioChamberLook.GlassTop + 0.15f, 0), new Vector3(1.3f, 0.3f, 1.3f));
             AddBox(root, new Vector3(0.74f, 1.0f, 0.08f), new Vector3(0.16f, 0.55f, 0.3f));
 
-            var lampObject = new GameObject("Lamp");
+            GameObject lampObject = new GameObject("Lamp");
             lampObject.transform.SetParent(root.transform, false);
             lampObject.transform.localPosition = new Vector3(0, BioChamberLook.GlassTop - 0.2f, 0);
             marker.Lamp = lampObject.AddComponent<Light>();
@@ -393,7 +388,7 @@ namespace Crew.Revive
 
         private static void AddBox(GameObject root, Vector3 center, Vector3 size)
         {
-            var box = root.AddComponent<BoxCollider>();
+            BoxCollider box = root.AddComponent<BoxCollider>();
             box.center = center;
             box.size = size;
         }
@@ -404,7 +399,7 @@ namespace Crew.Revive
             {
                 return;
             }
-            var kit = new MeshKit(BioChamberLook.SlotCount);
+            MeshKit kit = new MeshKit(BioChamberLook.SlotCount);
             BioChamberLook.BuildBody(kit);
             bodyMesh = kit.ToMesh("Crew_BioChamber");
             kit = new MeshKit(BioChamberLook.SlotCount);
@@ -430,8 +425,6 @@ namespace Crew.Revive
             };
             DontDestroyOnLoad(glassMaterial);
         }
-
-        // ---------------------------------------------------------------- Reviving
 
         internal static bool SpotFor(OS_Manager os, out Vector3 spot, out float yaw)
         {
@@ -481,7 +474,6 @@ namespace Crew.Revive
 
         internal static void StandIn(BioChamberMarker m, out Vector3 position, out Quaternion facing)
         {
-            // The player's position is the middle of their body, so lift it off the chamber floor.
             position = m.Spot + Vector3.up * 0.8f;
             facing = Quaternion.Euler(0f, m.transform.eulerAngles.y, 0f);
         }
@@ -581,7 +573,6 @@ namespace Crew.Revive
             fx.Steam(10);
         }
 
-        // The glass pops out a few centimeters as the seal breaks, then settles back
         private static IEnumerator Jolt(BioChamberMarker m)
         {
             float start = Time.time;

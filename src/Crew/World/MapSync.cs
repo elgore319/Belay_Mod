@@ -80,7 +80,7 @@ namespace Crew.World
 
         private static void Handle(SteamId origin, System.IO.BinaryReader r)
         {
-            var where = new Where
+            Where where = new Where
             {
                 Loader = r.ReadString(),
                 Index = r.ReadInt32(),
@@ -141,7 +141,6 @@ namespace Crew.World
             return true;
         }
 
-        // Puts the local player in the same map as this teammate: into their chamber, or back out to the main map
         internal static bool Follow(SteamId id)
         {
             Where theirs = others.TryGetValue(id, out Where w) ? w : default;

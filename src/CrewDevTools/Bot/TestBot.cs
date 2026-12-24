@@ -81,7 +81,6 @@ namespace Crew.Bot
         private const float KeepDistance = 1.6f;
         private const float MinBotSpacing = 0.9f;
         private const float SpawnDistance = 1.6f;
-        // Same health pool as you, so hits hurt a bot like they'd hurt you
         public static float MaxHealth => ENT_Player.playerObject != null ? ENT_Player.playerObject.maxHealth : 10f;
 
         private const float FollowGap = 2.6f;
@@ -144,7 +143,7 @@ namespace Crew.Bot
                 return null;
             }
             int number = nextBotNumber++;
-            var bot = new BotPlayer
+            BotPlayer bot = new BotPlayer
             {
                 Id = new SteamId { Value = BotIdBase + (ulong)number },
                 Name = "Bot " + number,
@@ -187,7 +186,7 @@ namespace Crew.Bot
             NetSession net = NetSession.Instance;
             if (!net.InLobby)
             {
-                var gone = new List<BotPlayer>(Bots);
+                List<BotPlayer> gone = new List<BotPlayer>(Bots);
                 Bots.Clear();
                 foreach (BotPlayer bot in gone)
                 {
@@ -1220,7 +1219,7 @@ namespace Crew.Bot
             }
             if (bot.Hazards.Count > touching.Count)
             {
-                var left = new List<UT_DamageTrigger>();
+                List<UT_DamageTrigger> left = new List<UT_DamageTrigger>();
                 foreach (UT_DamageTrigger t in bot.Hazards.Keys)
                 {
                     if (!touching.Contains(t))
@@ -1287,7 +1286,6 @@ namespace Crew.Bot
             return s;
         }
 
-        // Start a second copy of the game that joins this lobby over the local link
         public void LaunchTestClient()
         {
             testClientError = null;
@@ -1300,14 +1298,14 @@ namespace Crew.Bot
             try
             {
                 string exe = BepInEx.Paths.ExecutablePath;
-                var start = new System.Diagnostics.ProcessStartInfo(exe,
+                System.Diagnostics.ProcessStartInfo start = new System.Diagnostics.ProcessStartInfo(exe,
                     LoopbackLink.CommandLineFlag + " -screen-fullscreen 0 -window-mode windowed -screen-width 960 -screen-height 540")
                 {
                     UseShellExecute = false,
                     WorkingDirectory = System.IO.Path.GetDirectoryName(exe),
                 };
                 // Clear inherited DOORSTOP_* variables or the copy starts without BepInEx
-                var inherited = new List<string>();
+                List<string> inherited = new List<string>();
                 foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())
                 {
                     string key = entry.Key as string;
@@ -1504,7 +1502,7 @@ namespace Crew.Bot
                 bot.Style = (BotStyle)GUILayout.Toolbar((int)bot.Style, StyleLabels);
                 GUILayout.EndHorizontal();
 
-                var people = new List<SteamId> { NetSession.LocalId };
+                List<SteamId> people = new List<SteamId> { NetSession.LocalId };
                 foreach (SteamId id in NetSession.Instance.MemberOrder())
                 {
                     if (id != NetSession.LocalId && !IsBot(id))
@@ -1514,7 +1512,7 @@ namespace Crew.Bot
                 }
                 if (people.Count > 1)
                 {
-                    var names = new string[people.Count];
+                    string[] names = new string[people.Count];
                     for (int i = 0; i < people.Count; i++)
                     {
                         names[i] = i == 0 ? "You" : NetSession.NameOf(people[i]);

@@ -110,7 +110,7 @@ namespace Crew.World
             {
                 return;
             }
-            var joints = new List<Vector3>();
+            List<Vector3> joints = new List<Vector3>();
             List<Transform> arms = Arms(vent);
             if (arms != null)
             {
@@ -149,10 +149,10 @@ namespace Crew.World
             Vector3 spawn = r.ReadVector();
             Vector3 now = r.ReadVector();
             Vector3 hand = r.ReadVector();
-            var rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            Quaternion rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
             byte flags = r.ReadByte();
             int count = r.ReadByte();
-            var joints = new List<Vector3>(count);
+            List<Vector3> joints = new List<Vector3>(count);
             for (int i = 0; i < count; i++) joints.Add(r.ReadVector());
             if (origin == NetSession.LocalId || !Live || !WorldSpace.Ready)
             {
@@ -206,7 +206,7 @@ namespace Crew.World
             }
             float k = 1f - Mathf.Exp(-15f * Mathf.Max(Time.deltaTime, 0.0001f));
             List<DEN_VentThing> stale = null;
-            foreach (var pair in remotes)
+            foreach (KeyValuePair<DEN_VentThing, Remote> pair in remotes)
             {
                 DEN_VentThing vent = pair.Key;
                 Remote r = pair.Value;
@@ -260,7 +260,6 @@ namespace Crew.World
             DrawArm(vent, r);
         }
 
-        // The arm from the vent through each bend to the hand, made of the game's own arm pieces
         private static void DrawArm(DEN_VentThing vent, Remote r)
         {
             List<Transform> arms = Arms(vent);
@@ -269,7 +268,7 @@ namespace Crew.World
             {
                 return;
             }
-            var points = new List<Vector3>(r.Joints.Count + 2) { vent.transform.position };
+            List<Vector3> points = new List<Vector3>(r.Joints.Count + 2) { vent.transform.position };
             foreach (Vector3 j in r.Joints) points.Add(WorldSpace.ToLocal(j));
             points.Add(vent.hand.position);
             int pieces = points.Count - 1;

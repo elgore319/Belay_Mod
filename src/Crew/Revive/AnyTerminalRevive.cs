@@ -47,7 +47,7 @@ namespace Crew.Revive
 
         private static void Show(OS_Manager os, string text, string main, System.Action onMain, string other)
         {
-            var packet = new Message_Manager.Message_Packet
+            Message_Manager.Message_Packet packet = new Message_Manager.Message_Packet
             {
                 type = "default",
                 message = text,

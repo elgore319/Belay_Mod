@@ -36,7 +36,7 @@ namespace Crew.World
 
         internal static List<(M_Level level, Vector3 seat)> AllPlaced()
         {
-            var list = new List<(M_Level, Vector3)>();
+            List<(M_Level, Vector3)> list = new List<(M_Level, Vector3)>();
             foreach (KeyValuePair<M_Level, VoteTerminalMarker> pair in placed)
             {
                 if (pair.Key == null || pair.Value == null)
@@ -52,12 +52,12 @@ namespace Crew.World
 
         internal static bool HasFor(M_Level level)
         {
-            return level != null && placed.TryGetValue(level, out var m) && m != null;
+            return level != null && placed.TryGetValue(level, out VoteTerminalMarker m) && m != null;
         }
 
         internal static bool HasAreaVoteFor(M_Level level)
         {
-            return level != null && placed.TryGetValue(level, out var m) && m != null && !m.ByShortcut;
+            return level != null && placed.TryGetValue(level, out VoteTerminalMarker m) && m != null && !m.ByShortcut;
         }
 
         internal static bool SeatIn(M_Level level, out Vector3 seat)
@@ -72,7 +72,6 @@ namespace Crew.World
             return true;
         }
 
-        // Every vote terminal copy placed this run (for the dev photos)
         internal static IEnumerable<VoteTerminalMarker> All()
         {
             foreach (VoteTerminalMarker m in placed.Values)
@@ -104,10 +103,9 @@ namespace Crew.World
             return false;
         }
 
-        // The level's own game terminal, or null
         internal static OS_Computer_Interface GameTerminalIn(M_Level level)
         {
-            if (terminalCache.TryGetValue(level, out var known))
+            if (terminalCache.TryGetValue(level, out (OS_Computer_Interface terminal, bool hadOne, float recheckAt) known))
             {
                 if (known.terminal != null && known.terminal.gameObject.activeSelf)
                 {
@@ -118,8 +116,7 @@ namespace Crew.World
                     return null;
                 }
             }
-            // Switched-off consoles (dev leftovers like the four in the first Core stress test) don't count, and
-            // a real terminal beats an item printer's console.
+            // Switched-off consoles don't count, and a real terminal beats an item printer's console
             OS_Computer_Interface found = null;
             foreach (OS_Computer_Interface t in level.GetComponentsInChildren<OS_Computer_Interface>(true))
             {
@@ -172,7 +169,6 @@ namespace Crew.World
         private static readonly Dictionary<M_Level, (OS_Computer_Interface terminal, bool hadOne, float recheckAt)> terminalCache =
             new Dictionary<M_Level, (OS_Computer_Interface, bool, float)>();
 
-        // Places this level's vote terminal copy now if it should have one
         internal static void EnsureFor(M_Level level)
         {
             if (Instance == null || level == null || HasFor(level) || !ShortcutSync.Live || !level.gameObject.activeInHierarchy)
@@ -272,7 +268,7 @@ namespace Crew.World
         private static Bounds BoundsOf(Transform root)
         {
             bool any = false;
-            var b = new Bounds(root.position, Vector3.zero);
+            Bounds b = new Bounds(root.position, Vector3.zero);
             foreach (Collider c in root.GetComponentsInChildren<Collider>())
             {
                 if (c.isTrigger || !c.enabled) continue;
@@ -353,7 +349,7 @@ namespace Crew.World
             {
                 return;
             }
-            var centers = new List<Vector3>();
+            List<Vector3> centers = new List<Vector3>();
             foreach (UT_BranchGenerator g in shortcuts)
             {
                 if (g != null && g.GetComponentInParent<M_Level>() == level) centers.Add(g.transform.position);
@@ -418,7 +414,7 @@ namespace Crew.World
             Vector3 mid = bestPos + bestRot * ((templateMin + templateMax) * 0.5f);
             Vector3 size = templateMax - templateMin;
             MakeStandOut(copy, new Bounds(mid, size), Vector3.zero);
-            var marker = copy.AddComponent<VoteTerminalMarker>();
+            VoteTerminalMarker marker = copy.AddComponent<VoteTerminalMarker>();
             marker.Level = level;
             marker.ByShortcut = true;
             foreach (OS_Computer_Interface t in copy.GetComponentsInChildren<OS_Computer_Interface>(true))
@@ -433,8 +429,8 @@ namespace Crew.World
 
         private static int StandaloneBlockers(Vector3 pos, Quaternion rot)
         {
-            var hit = new HashSet<Collider>();
-            var none = new HashSet<Collider>();
+            HashSet<Collider> hit = new HashSet<Collider>();
+            HashSet<Collider> none = new HashSet<Collider>();
             Vector3 mid = pos + rot * ((templateMin + templateMax) * 0.5f);
             Vector3 half = (templateMax - templateMin) * 0.5f;
             half = new Vector3(half.x * 0.8f, Mathf.Max(0.1f, half.y - 0.25f), half.z * 0.8f);
@@ -467,7 +463,6 @@ namespace Crew.World
             Transform root = PropRoot(anchor, level);
             Bounds bounds = BoundsOf(root);
             PlaceCheck.Scope = level;
-            // "Right" as seen by someone standing at the terminal and looking at it.
             Vector3 right = Vector3.ProjectOnPlane(root.right, Vector3.up).normalized;
             Transform stand = anchor.playerPosition;
             if (stand != null)
@@ -487,21 +482,19 @@ namespace Crew.World
                 right = Vector3.Dot(side, right) >= 0f ? side : -side;
             }
             float width = Mathf.Clamp(Mathf.Abs(bounds.size.x * right.x) + Mathf.Abs(bounds.size.z * right.z), 0.8f, 3f);
-            // Toward the wall: from where you sit to the prop. The copy should be as far off that wall as the original.
             Vector3 back = Vector3.Cross(right, Vector3.up).normalized;
             if (stand != null && Vector3.Dot(back, bounds.center - stand.position) < 0f) back = -back;
             Vector3 baseFoot = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
             bool hadWall = PlaceCheck.FlatWallBehind(baseFoot, back, right, width * 0.35f, 2.5f, out float wallGap)
                 || WallGap(baseFoot, back, out wallGap);
             float baseFloor = FloorY(baseFoot, out _) ?? bounds.min.y;
-            var own = new HashSet<Collider>(root.GetComponentsInChildren<Collider>());
+            HashSet<Collider> own = new HashSet<Collider>(root.GetComponentsInChildren<Collider>());
             Vector3? seatOff = stand != null ? stand.position - bounds.center : (Vector3?)null;
             Spot best = default;
             int bestScore = int.MaxValue;
             string bestWhy = "";
             foreach (float k in new[] { 1f, -1f, 1.15f, -1.15f, 1.35f, -1.35f, 1.6f, -1.6f, 2f, -2f, 2.5f, -2.5f })
             {
-                // Out from the wall a little too, for walls that stick out further than the terminal's nook
                 foreach (float push in new[] { 0f, 0.25f, 0.5f, 0.75f })
                 {
                     Vector3 shift = right * (width + 0.25f) * k - back * push;
@@ -526,7 +519,6 @@ namespace Crew.World
             }
             if (bestScore > 1)
             {
-                // Beside the terminal is cramped: try the wall across the room, facing back at it
                 Quaternion turn = Quaternion.AngleAxis(180f, Vector3.up);
                 Vector3? farSeat = seatOff != null ? turn * seatOff.Value : (Vector3?)null;
                 int walls = 0;
@@ -560,7 +552,7 @@ namespace Crew.World
             GameObject copy = Instantiate(root.gameObject, best.Position, best.Rotation, root.parent);
             copy.name = "Crew_VoteTerminal";
             MakeStandOut(copy, bounds, best.Shift);
-            var marker = copy.AddComponent<VoteTerminalMarker>();
+            VoteTerminalMarker marker = copy.AddComponent<VoteTerminalMarker>();
             marker.Level = level;
             marker.Note = bestScore <= 1 ? "clear" : bestWhy;
             foreach (OS_Computer_Interface t in copy.GetComponentsInChildren<OS_Computer_Interface>(true))
@@ -573,10 +565,9 @@ namespace Crew.World
             Plugin.Log.LogInfo($"Placed a vote terminal {best.What} {root.name} in {level.name} at {best.Position}" + (bestScore > 1 ? $" (no fully clear spot: {bestWhy})" : ""));
         }
 
-        // Counts solid things blocking the seat or the view of the screen
         private static int ViewBlockers(Bounds bounds, Vector3 seat, Vector3 shift, HashSet<Collider> own)
         {
-            var hit = new HashSet<Collider>();
+            HashSet<Collider> hit = new HashSet<Collider>();
             foreach (Collider c in Physics.OverlapCapsule(seat + Vector3.up * 0.4f, seat + Vector3.up * 1.4f, 0.3f, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (Counts(c, own)) hit.Add(c);
@@ -608,7 +599,7 @@ namespace Crew.World
             Vector3 right, float width, bool hadWall, float wallGap, float baseFloor, out float lift, out string why)
         {
             int score = 0;
-            var reasons = new List<string>();
+            List<string> reasons = new List<string>();
             lift = 0f;
             Vector3 foot = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z) + shift;
             float? floor = FloorY(foot, out bool level0);
@@ -679,7 +670,6 @@ namespace Crew.World
             return score;
         }
 
-        // The first wall along dir, skipping small things standing in the room
         private static bool FarWall(Vector3 from, Vector3 dir, Vector3 facing, out Vector3 point)
         {
             point = Vector3.zero;
@@ -768,7 +758,7 @@ namespace Crew.World
                 return;
             }
             List<string> all = ShortcutSync.ShortcutsAfter(room, true);
-            var open = all.FindAll(id => !ShortcutSync.IsDecided(id, out _));
+            List<string> open = all.FindAll(id => !ShortcutSync.IsDecided(id, out _));
             if (open.Count == 0)
             {
                 string text = all.Count == 0
@@ -786,7 +776,7 @@ namespace Crew.World
 
         private static string Decisions(List<string> ids)
         {
-            var sb = new System.Text.StringBuilder();
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
             for (int i = 0; i < ids.Count; i++)
             {
                 ShortcutSync.IsDecided(ids[i], out bool shortcut);
@@ -803,7 +793,7 @@ namespace Crew.World
             }
             if (index >= ids.Count)
             {
-                var sb = new System.Text.StringBuilder("SHORTCUT VOTE\n\nVote sent. Your votes:\n");
+                System.Text.StringBuilder sb = new System.Text.StringBuilder("SHORTCUT VOTE\n\nVote sent. Your votes:\n");
                 foreach (string voted in ids)
                 {
                     if (ShortcutSync.IsDecided(voted, out bool taken))
@@ -833,7 +823,7 @@ namespace Crew.World
         {
             try
             {
-                var packet = new Message_Manager.Message_Packet
+                Message_Manager.Message_Packet packet = new Message_Manager.Message_Packet
                 {
                     type = "default",
                     message = text,
@@ -856,7 +846,6 @@ namespace Crew.World
 
         private static readonly Color Amber = new Color(1f, 0.62f, 0.2f);
 
-        // Amber-tinted body and a warm glow, so the vote terminal reads as different from the game's
         private static void MakeStandOut(GameObject copy, Bounds bounds, Vector3 shift)
         {
             try
@@ -875,7 +864,7 @@ namespace Crew.World
                         }
                     }
                 }
-                var glow = new GameObject("Crew_VoteGlow");
+                GameObject glow = new GameObject("Crew_VoteGlow");
                 glow.transform.SetParent(copy.transform, false);
                 glow.transform.position = bounds.center + shift + Vector3.up * (bounds.extents.y + 0.3f);
                 Light light = glow.AddComponent<Light>();

@@ -53,7 +53,7 @@ namespace Crew.Revive
             }
             if (runner == null)
             {
-                var go = new GameObject("Crew_ReviveSounds");
+                GameObject go = new GameObject("Crew_ReviveSounds");
                 Object.DontDestroyOnLoad(go);
                 runner = go.AddComponent<ReviveSoundRunner>();
             }
@@ -78,8 +78,8 @@ namespace Crew.Revive
         private static AudioClip Make(string name, float seconds, Wave wave, int seed)
         {
             int n = Mathf.CeilToInt(seconds * Rate);
-            var data = new float[n];
-            var rng = new System.Random(seed);
+            float[] data = new float[n];
+            System.Random rng = new System.Random(seed);
             float state = 0f;
             float peak = 1e-4f;
             for (int i = 0; i < n; i++)

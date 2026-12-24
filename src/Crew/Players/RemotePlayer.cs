@@ -40,9 +40,9 @@ namespace Crew.Players
 
         public static RemotePlayer Create(Steamworks.SteamId id, string displayName, Color color)
         {
-            var root = new GameObject("Crew_Remote_" + displayName);
+            GameObject root = new GameObject("Crew_Remote_" + displayName);
             DontDestroyOnLoad(root);
-            var remote = root.AddComponent<RemotePlayer>();
+            RemotePlayer remote = root.AddComponent<RemotePlayer>();
             remote.SteamId = id;
             remote.DisplayName = displayName;
             remote.Build(color);
@@ -60,9 +60,9 @@ namespace Crew.Players
 
         private TextMesh MakeTag(string name, Color tagColor)
         {
-            var tag = new GameObject(name);
+            GameObject tag = new GameObject(name);
             tag.transform.SetParent(transform, false);
-            var text = tag.AddComponent<TextMesh>();
+            TextMesh text = tag.AddComponent<TextMesh>();
             text.text = DisplayName;
             text.characterSize = 0.04f;
             text.fontSize = 64;

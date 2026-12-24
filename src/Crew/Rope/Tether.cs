@@ -139,7 +139,7 @@ namespace Crew.Rope
 
         public List<RemotePlayer> RopePartners()
         {
-            var partners = new List<RemotePlayer>(2);
+            List<RemotePlayer> partners = new List<RemotePlayer>(2);
             List<SteamId> order = NetSession.Instance.MemberOrder();
             int me = order.IndexOf(NetSession.LocalId);
             if (me < 0)

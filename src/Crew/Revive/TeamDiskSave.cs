@@ -35,7 +35,6 @@ namespace Crew.Revive
             NetSession.Instance.OnPeerHello += CatchUp;
         }
 
-        // Host: a teammate joined
         private static void CatchUp(SteamId peer)
         {
             if (!NetSession.Instance.IsHost || ReviveSystem.Instance == null)
@@ -88,7 +87,7 @@ namespace Crew.Revive
             {
                 return;
             }
-            var present = new HashSet<string>();
+            HashSet<string> present = new HashSet<string>();
             foreach (CL_SaveManager.SaveState save in CL_SaveManager.saveStates.ToArray())
             {
                 if (save == null || save.type != Disk || string.IsNullOrEmpty(save.id))
@@ -142,7 +141,7 @@ namespace Crew.Revive
             {
                 return null;
             }
-            var wire = new Wire
+            Wire wire = new Wire
             {
                 id = save.id,
                 flag = save.flag,
@@ -157,7 +156,7 @@ namespace Crew.Revive
             };
             foreach (M_Level.SaveData level in save.levelData ?? new List<M_Level.SaveData>())
             {
-                var copy = JsonUtility.FromJson<M_Level.SaveData>(JsonUtility.ToJson(level));
+                M_Level.SaveData copy = JsonUtility.FromJson<M_Level.SaveData>(JsonUtility.ToJson(level));
                 copy.baseEntitySaves = new List<GameEntity.BaseEntitySaveData>();
                 wire.levelData.Add(copy);
             }
@@ -263,7 +262,6 @@ namespace Crew.Revive
             return id != null;
         }
 
-        // Makes the save with this id the one the disk revive uses
         internal static bool Prepare(string id)
         {
             CL_SaveManager.SaveState save = Find(id);

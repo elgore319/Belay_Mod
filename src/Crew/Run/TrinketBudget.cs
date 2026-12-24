@@ -24,7 +24,7 @@ namespace Crew.Run
                 {
                     return;
                 }
-                var trinkets = new List<(string name, Trinket asset)>();
+                List<(string name, Trinket asset)> trinkets = new List<(string name, Trinket asset)>();
                 int used = 0;
                 int budget = 1;
                 foreach (string name in picked)
@@ -39,10 +39,10 @@ namespace Crew.Run
                 {
                     return;
                 }
-                var kept = new List<string>();
-                var dropped = new List<string>();
+                List<string> kept = new List<string>();
+                List<string> dropped = new List<string>();
                 int spent = 0;
-                foreach (var (name, t) in trinkets)
+                foreach ((string name, Trinket t) in trinkets)
                 {
                     if (t.isBinding)
                     {

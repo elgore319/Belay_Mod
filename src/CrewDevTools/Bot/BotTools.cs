@@ -110,7 +110,7 @@ namespace Crew.Bot
 
         private static bool PlacePiton(BotPlayer bot, Item item, RaycastHit hit)
         {
-            var piton = (HandItem_Piton)HandAsset(item);
+            HandItem_Piton piton = (HandItem_Piton)HandAsset(item);
             if (!TagsAllow(hit.collider, piton.placementTags, piton.blockTags))
             {
                 return false;
@@ -162,7 +162,7 @@ namespace Crew.Bot
 
         private static bool ThrowRebar(BotPlayer bot, Item item, Vector3 shoulder, RaycastHit hit)
         {
-            var shoot = (HandItem_Shoot)HandAsset(item);
+            HandItem_Shoot shoot = (HandItem_Shoot)HandAsset(item);
             try
             {
                 Vector3 dir = (hit.point - shoulder).normalized;

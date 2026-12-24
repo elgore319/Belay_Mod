@@ -914,7 +914,7 @@ namespace Crew.Bot
             }
             if (probe == null)
             {
-                var go = new GameObject("Crew_BotProbe");
+                GameObject go = new GameObject("Crew_BotProbe");
                 UnityEngine.Object.DontDestroyOnLoad(go);
                 go.transform.position = new Vector3(0f, -100000f, 0f);
                 probe = go.AddComponent<CapsuleCollider>();

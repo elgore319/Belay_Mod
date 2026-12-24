@@ -30,7 +30,7 @@ namespace Crew.Revive
 
         public static PixelTextures.Recipe[] Recipes()
         {
-            var r = new PixelTextures.Recipe[SlotCount];
+            PixelTextures.Recipe[] r = new PixelTextures.Recipe[SlotCount];
             r[SteelSlot] = new PixelTextures.Recipe
             {
                 Base = new Color(0.36f, 0.38f, 0.37f),

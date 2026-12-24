@@ -154,7 +154,6 @@ namespace Crew.World
             return t.parent == levelRoot ? t : g.transform;
         }
 
-        // Doors, lifts and animated parts the game moves
         private static bool IsMover(Component c) => c is UT_PathMover || c is UT_Platform || c is UT_SimpleAnimatorController;
 
         internal sealed class Sides
@@ -175,7 +174,7 @@ namespace Crew.World
 
         internal static Sides Analyze(UT_BranchGenerator g, M_Level level)
         {
-            var sides = new Sides();
+            Sides sides = new Sides();
             if (g == null || level == null)
             {
                 return sides;
@@ -197,9 +196,9 @@ namespace Crew.World
             }
             sides.ShortcutMovers.AddRange(chain.Where(IsMover));
 
-            var onShortcut = new HashSet<Component>(sides.ShortcutDoors);
+            HashSet<Component> onShortcut = new HashSet<Component>(sides.ShortcutDoors);
             onShortcut.UnionWith(sides.ShortcutMovers);
-            var rest = all.Where(d => !onShortcut.Contains(d)).ToList();
+            List<UT_Door> rest = all.Where(d => !onShortcut.Contains(d)).ToList();
             sides.MainDoors.AddRange(rest.Where(d => NameHas(d.transform, levelRoot, "elevator", "lift")
                 && (exit == null || Vector3.Distance(DoorPoint(d.transform), exit.position) < ExitRadius * 2f)));
             if (sides.MainDoors.Count == 0 && exit != null)
@@ -229,7 +228,7 @@ namespace Crew.World
         internal static Vector3 DoorPoint(Transform t)
         {
             bool any = false;
-            var b = new Bounds(t.position, Vector3.zero);
+            Bounds b = new Bounds(t.position, Vector3.zero);
             foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
             {
                 if (r == null || r.bounds.size.sqrMagnitude < 0.0001f) continue;
@@ -239,7 +238,6 @@ namespace Crew.World
             return any ? b.center : t.position;
         }
 
-        // Main-path doors animated by a scripted sequence, named by their path in the level
         private static readonly Dictionary<string, string[]> HeldShut = new Dictionary<string, string[]>
         {
             ["Campaign_Interlude_Silo_To_Pipeworks_01"] = new[]
@@ -247,7 +245,6 @@ namespace Crew.World
                 "Scripting/Elevator/Elevator_Fakeout/Door_Elevator_01.01",
                 "Scripting/Elevator/Elevator_Fakeout/Door_Grate_01",
             },
-            // The big rollup door into the shaft; the Rotten Duct is through the prison door beside the terminal
             ["M3_Habitation_Shaft_Intro"] = new[]
             {
                 "M3_Shaft_Intro/Level_Hull/Rollup_Door_Big",
@@ -273,7 +270,6 @@ namespace Crew.World
                 UT_Door door = t.GetComponent<UT_Door>();
                 if (door != null)
                 {
-                    // A real door just stops opening and shuts itself once the doorway is clear
                     locked.Add(door);
                     sideLocked.Add(door);
                 }
@@ -289,11 +285,10 @@ namespace Crew.World
 
         private static readonly HashSet<GameObject> toShow = new HashSet<GameObject>();
 
-        // The level's own blockers the shortcut's trigger switches on (the Habitation labs' vent blockers)
         private static bool ShowGameBlockers(UT_BranchGenerator g, M_Level level)
         {
-            var closes = new List<UT_Door>();
-            var blockers = new List<GameObject>();
+            List<UT_Door> closes = new List<UT_Door>();
+            List<GameObject> blockers = new List<GameObject>();
             Wiring.SideEffects(g, level, closes, blockers);
             foreach (GameObject b in blockers)
             {
@@ -386,10 +381,10 @@ namespace Crew.World
             {
                 return;
             }
-            var levels = new List<M_Level>();
+            List<M_Level> levels = new List<M_Level>();
             try
             {
-                var holders = Traverse.Create(typeof(CL_AssetManager)).Field("databases").GetValue<System.Collections.IList>();
+                System.Collections.IList holders = Traverse.Create(typeof(CL_AssetManager)).Field("databases").GetValue<System.Collections.IList>();
                 if (holders == null)
                 {
                     return; // the game hasn't loaded its asset lists yet
@@ -415,8 +410,8 @@ namespace Crew.World
                 return;
             }
             reportWritten = true;
-            var sb = new StringBuilder();
-            var noDoor = new StringBuilder();
+            StringBuilder sb = new StringBuilder();
+            StringBuilder noDoor = new StringBuilder();
             int count = 0;
             foreach (M_Level level in levels.OrderBy(l => l.name))
             {
@@ -465,7 +460,7 @@ namespace Crew.World
 
         private static string Path(Transform t, Transform stop)
         {
-            var parts = new List<string>();
+            List<string> parts = new List<string>();
             for (Transform c = t; c != null && c != stop; c = c.parent) parts.Insert(0, c.name);
             return string.Join("/", parts);
         }
@@ -491,7 +486,7 @@ namespace Crew.World
 
         private static List<FieldInfo> EventFields(System.Type t)
         {
-            if (!eventFields.TryGetValue(t, out var list))
+            if (!eventFields.TryGetValue(t, out List<FieldInfo> list))
             {
                 list = new List<FieldInfo>();
                 for (System.Type c = t; c != null && c != typeof(MonoBehaviour); c = c.BaseType)
@@ -508,7 +503,7 @@ namespace Crew.World
 
         private static List<FieldInfo> NestedFields(System.Type t)
         {
-            if (!nestedFields.TryGetValue(t, out var list))
+            if (!nestedFields.TryGetValue(t, out List<FieldInfo> list))
             {
                 list = new List<FieldInfo>();
                 for (System.Type c = t; c != null && c != typeof(MonoBehaviour); c = c.BaseType)
@@ -569,12 +564,11 @@ namespace Crew.World
             public bool Opening;
         }
 
-        // The persistent calls' arguments
         private static object ArgumentsOf(UnityEventBase ev, int i)
         {
             try
             {
-                var calls = Traverse.Create(ev).Field("m_PersistentCalls").Field("m_Calls").GetValue<System.Collections.IList>();
+                System.Collections.IList calls = Traverse.Create(ev).Field("m_PersistentCalls").Field("m_Calls").GetValue<System.Collections.IList>();
                 return calls != null && i < calls.Count ? Traverse.Create(calls[i]).Field("m_Arguments").GetValue() : null;
             }
             catch
@@ -627,7 +621,7 @@ namespace Crew.World
 
         private static bool FiresGenerator(UnityEventBase ev, UT_BranchGenerator g)
         {
-            foreach (var call in Calls(ev))
+            foreach (Call call in Calls(ev))
             {
                 if (call.Target == g && call.Method == nameof(UT_BranchGenerator.Generate)) return true;
             }
@@ -636,7 +630,7 @@ namespace Crew.World
 
         private static List<KeyValuePair<Component, UnityEventBase>> Firing(UT_BranchGenerator g, M_Level level)
         {
-            var found = new List<KeyValuePair<Component, UnityEventBase>>();
+            List<KeyValuePair<Component, UnityEventBase>> found = new List<KeyValuePair<Component, UnityEventBase>>();
             foreach (MonoBehaviour mb in level.GetComponentsInChildren<MonoBehaviour>(true))
             {
                 if (mb == null || mb == g) continue;
@@ -650,21 +644,21 @@ namespace Crew.World
 
         internal static HashSet<Component> ShortcutChain(UT_BranchGenerator g, M_Level level)
         {
-            var chain = new HashSet<Component>();
+            HashSet<Component> chain = new HashSet<Component>();
             if (g == null || level == null)
             {
                 return chain;
             }
             try
             {
-                var visited = new HashSet<Component> { g };
-                var frontier = new List<UnityEventBase>(Firing(g, level).Select(p => p.Value));
+                HashSet<Component> visited = new HashSet<Component> { g };
+                List<UnityEventBase> frontier = new List<UnityEventBase>(Firing(g, level).Select(p => p.Value));
                 for (int hop = 0; hop <= Hops && frontier.Count > 0; hop++)
                 {
-                    var next = new List<UnityEventBase>();
+                    List<UnityEventBase> next = new List<UnityEventBase>();
                     foreach (UnityEventBase ev in frontier)
                     {
-                        foreach (var call in Calls(ev))
+                        foreach (Call call in Calls(ev))
                         {
                             Component c = call.Target;
                             bool opening = call.Opening;
@@ -692,7 +686,6 @@ namespace Crew.World
             return chain;
         }
 
-        // What the shortcut's own trigger shuts as it fires: doors it closes and blockers it switches on
         internal static void SideEffects(UT_BranchGenerator g, M_Level level, List<UT_Door> closes, List<GameObject> blockers)
         {
             if (g == null || level == null)
@@ -701,7 +694,7 @@ namespace Crew.World
             }
             try
             {
-                foreach (var p in Firing(g, level))
+                foreach (KeyValuePair<Component, UnityEventBase> p in Firing(g, level))
                 {
                     UnityEventBase ev = p.Value;
                     int n = ev.GetPersistentEventCount();
@@ -729,10 +722,10 @@ namespace Crew.World
 
         internal static List<Component> FiringComponents(UT_BranchGenerator g, M_Level level)
         {
-            var list = new List<Component>();
+            List<Component> list = new List<Component>();
             try
             {
-                foreach (var p in Firing(g, level))
+                foreach (KeyValuePair<Component, UnityEventBase> p in Firing(g, level))
                 {
                     if (!list.Contains(p.Key)) list.Add(p.Key);
                 }
@@ -746,17 +739,17 @@ namespace Crew.World
 
         internal static List<UT_BranchGenerator> GeneratorsReached(Component from)
         {
-            var found = new List<UT_BranchGenerator>();
+            List<UT_BranchGenerator> found = new List<UT_BranchGenerator>();
             try
             {
-                var visited = new HashSet<Component> { from };
-                var frontier = new List<UnityEventBase>(EventsOf(from));
+                HashSet<Component> visited = new HashSet<Component> { from };
+                List<UnityEventBase> frontier = new List<UnityEventBase>(EventsOf(from));
                 for (int hop = 0; hop <= Hops && frontier.Count > 0; hop++)
                 {
-                    var next = new List<UnityEventBase>();
+                    List<UnityEventBase> next = new List<UnityEventBase>();
                     foreach (UnityEventBase ev in frontier)
                     {
-                        foreach (var call in Calls(ev))
+                        foreach (Call call in Calls(ev))
                         {
                             if (call.Target is UT_BranchGenerator g && call.Method == nameof(UT_BranchGenerator.Generate))
                             {
@@ -783,7 +776,7 @@ namespace Crew.World
             List<KeyValuePair<Component, UnityEventBase>> firing;
             try { firing = Firing(g, level); }
             catch { yield break; }
-            foreach (var p in firing)
+            foreach (KeyValuePair<Component, UnityEventBase> p in firing)
             {
                 yield return p.Key.GetType().Name + " " + p.Key.name;
             }
@@ -852,7 +845,7 @@ namespace Crew.World
             {
                 if (mf.GetComponent<Collider>() == null && mf.sharedMesh != null)
                 {
-                    var box = mf.gameObject.AddComponent<BoxCollider>();
+                    BoxCollider box = mf.gameObject.AddComponent<BoxCollider>();
                     box.center = mf.sharedMesh.bounds.center;
                     box.size = mf.sharedMesh.bounds.size;
                 }

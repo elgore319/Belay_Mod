@@ -9,7 +9,6 @@ namespace Crew.UI
         private static bool showing;
         private static int frame = -1;
 
-        // Bottom right of the screen, above the corner where the game keeps nothing
         internal static Rect ButtonRect => new Rect(Screen.width - 300f, Screen.height - 150f, 260f, 52f);
 
         internal static bool Showing

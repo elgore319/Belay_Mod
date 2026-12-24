@@ -115,7 +115,7 @@ namespace Crew.World
             {
                 return;
             }
-            var list = new List<DEN_Hunter>();
+            List<DEN_Hunter> list = new List<DEN_Hunter>();
             foreach (DEN_Hunter h in Mine)
             {
                 if (h != null && !h.dead && h.isActiveAndEnabled) list.Add(h);
@@ -159,7 +159,7 @@ namespace Crew.World
             {
                 return;
             }
-            foreach (var pair in netIds)
+            foreach (KeyValuePair<DEN_Hunter, int> pair in netIds)
             {
                 if (pair.Value != id || pair.Key == null || pair.Key.dead)
                 {
@@ -191,7 +191,7 @@ namespace Crew.World
                 return Damageable.DamageInfo.CreateDamageInfo(amount, packed ?? "");
             }
             string[] parts = packed.Split(new[] { TagSeparator }, System.StringSplitOptions.None);
-            var info = Damageable.DamageInfo.CreateDamageInfo(amount, parts[0]);
+            Damageable.DamageInfo info = Damageable.DamageInfo.CreateDamageInfo(amount, parts[0]);
             info.tags.Clear();
             for (int i = 1; i < parts.Length; i++)
             {
@@ -207,7 +207,7 @@ namespace Crew.World
                 return;
             }
             int count = r.ReadByte();
-            var heard = new List<Copy>(count);
+            List<Copy> heard = new List<Copy>(count);
             for (int i = 0; i < count; i++)
             {
                 int id = r.ReadInt32();
@@ -220,7 +220,7 @@ namespace Crew.World
                 {
                     continue;
                 }
-                var key = (origin.Value, id);
+                (ulong, int) key = (origin.Value, id);
                 if (!copies.TryGetValue(key, out Copy c))
                 {
                     c = new Copy { Owner = origin.Value, Id = id };
@@ -254,7 +254,6 @@ namespace Crew.World
         private static readonly List<UT_Hunter_Controller> controllers = new List<UT_Hunter_Controller>();
         private static float nextControllerScan;
 
-        // This PC's level keeps Hunters off the player here
         internal static bool SafeHere(Vector3 player, Vector3 hunter)
         {
             if (Time.unscaledTime >= nextControllerScan)
@@ -372,7 +371,7 @@ namespace Crew.World
                 return;
             }
             List<(ulong, int)> done = null;
-            foreach (var pair in copies)
+            foreach (KeyValuePair<(ulong, int), Copy> pair in copies)
             {
                 if (Time.unscaledTime - pair.Value.LastHeard > GoneAfter)
                 {
@@ -382,7 +381,7 @@ namespace Crew.World
             }
             if (done != null)
             {
-                foreach (var key in done) copies.Remove(key);
+                foreach ((ulong, int) key in done) copies.Remove(key);
             }
         }
 
@@ -491,7 +490,7 @@ namespace Crew.World
                 {
                     continue;
                 }
-                var parts = new List<string> { info.type ?? "" };
+                List<string> parts = new List<string> { info.type ?? "" };
                 if (info.tags != null) parts.AddRange(info.tags);
                 string tag = string.Join(TagSeparator, parts);
                 NetSession.Instance.Send(PacketType.BindingHunterHit, w =>

@@ -139,7 +139,7 @@ namespace Crew.Players
 
         private void PruneRemotes()
         {
-            var members = new HashSet<SteamId>(NetSession.Instance.MemberOrder());
+            HashSet<SteamId> members = new HashSet<SteamId>(NetSession.Instance.MemberOrder());
             foreach (SteamId id in new List<SteamId>(Remotes.Keys))
             {
                 if (!members.Contains(id))
