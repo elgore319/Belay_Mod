@@ -7,17 +7,14 @@ using UnityEngine;
 
 namespace Crew.Items
 {
-    // Rebar Enthusiast perk: with it, using a rebar stabs it into your own chest instead of throwing it. Grab it and you fly where you look. Each rebar has a hidden amount of flight that only runs down while you're flying on it; when it's used up the rebar crumbles away. Without the perk rebar works as normal.
     public class RebarEnthusiast : MonoBehaviour
     {
         public const string PerkId = "Perk_RebarEnthusiast";
 
-        // Seconds of flight in a fresh rebar.
         internal const float FlightPerRebar = 60f;
-        // Flying speed, metres per second.
         internal const float FlySpeed = 10f;
 
-        // The hidden counter rides in the item's own data, so it survives being pulled out and stabbed again.
+        // Kept in the item's data so it survives being pulled out and stabbed again
         private const string FuelKey = "crew_rebar_fuel=";
 
         private static Perk perk;
@@ -53,9 +50,6 @@ namespace Crew.Items
             return n.Contains("rebar");
         }
 
-        // ---------------------------------------------------------------- The perk itself
-
-        // Adds the perk to the game's list once its asset database is loaded, so perk terminals can offer it.
         internal static void TryRegister()
         {
             try
@@ -113,20 +107,18 @@ namespace Crew.Items
             return p;
         }
 
-        // A plain pixel rebar for the perk's icon.
         private static Sprite RebarIcon()
         {
             const int n = 32;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
-            var clear = new Color32(0, 0, 0, 0);
-            var rust = new Color32(150, 74, 36, 255);
-            var dark = new Color32(84, 40, 22, 255);
-            var light = new Color32(201, 116, 58, 255);
-            var px = new Color32[n * n];
+            Texture2D tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+            Color32 clear = new Color32(0, 0, 0, 0);
+            Color32 rust = new Color32(150, 74, 36, 255);
+            Color32 dark = new Color32(84, 40, 22, 255);
+            Color32 light = new Color32(201, 116, 58, 255);
+            Color32[] px = new Color32[n * n];
             for (int i = 0; i < px.Length; i++) px[i] = clear;
             for (int i = 4; i < n - 4; i++)
             {
-                // A diagonal bar, three pixels thick, with ridges every few pixels.
                 Set(px, n, i, i, (i % 4 == 0) ? light : rust);
                 Set(px, n, i + 1, i, dark);
                 Set(px, n, i, i + 1, light);
@@ -141,9 +133,6 @@ namespace Crew.Items
             if (x >= 0 && y >= 0 && x < n && y < n) px[y * n + x] = c;
         }
 
-        // ---------------------------------------------------------------- Stabbing
-
-        // Puts a copy of the held rebar into the local player's chest. The held one goes away, as a throw would.
         internal void Stab(Item held)
         {
             ENT_Player player = ENT_Player.playerObject;
@@ -169,16 +158,14 @@ namespace Crew.Items
             Plugin.Log.LogInfo($"Stabbed a {held.prefabName} into your chest ({fuel:F1} s of flight left)");
         }
 
-        // Sets a rebar into the local player's chest: it moves with them and can be grabbed to fly.
         private static bool Place(Item_Object obj, Item item, ENT_Player player, Transform anchor, Vector3 chest, Vector3 flat, float fuel, bool fromTeammate)
         {
             if (obj == null || item == null)
             {
                 return false;
             }
-            // Only ever ours: not a world item for the team to fight over.
+            // Personal so the team never fights over it
             World.ItemSync.Instance?.Personal.Add(obj);
-            // Pointing into the chest, the same way a thrown rebar points into the wall it hit.
             obj.transform.SetPositionAndRotation(chest, Quaternion.LookRotation(-flat));
             foreach (Rigidbody rb in obj.GetComponentsInChildren<Rigidbody>(true))
             {
@@ -205,19 +192,19 @@ namespace Crew.Items
 
         private static void AddHold(Transform rebar, ENT_Player player)
         {
-            var go = new GameObject("ChestRebarHold");
+            GameObject go = new GameObject("ChestRebarHold");
             go.transform.SetParent(rebar, false);
             go.layer = Players.PlayerContact.BodyLayer;
-            var box = go.AddComponent<BoxCollider>();
+            BoxCollider box = go.AddComponent<BoxCollider>();
             // The shaft sticks out of the chest towards you
             box.size = new Vector3(0.3f, 0.3f, 1.2f);
             box.center = new Vector3(0f, 0f, -0.45f);
-            var rb = go.AddComponent<Rigidbody>();
+            Rigidbody rb = go.AddComponent<Rigidbody>();
             rb.isKinematic = true;
             rb.useGravity = false;
-            var tagger = go.AddComponent<ObjectTagger>();
+            ObjectTagger tagger = go.AddComponent<ObjectTagger>();
             tagger.tags = new List<string> { "Handhold" };
-            var hold = go.AddComponent<CL_Handhold>();
+            CL_Handhold hold = go.AddComponent<CL_Handhold>();
             if (hold.activeEvent == null) hold.activeEvent = new UnityEngine.Events.UnityEvent();
             if (hold.stopEvent == null) hold.stopEvent = new UnityEngine.Events.UnityEvent();
             if (hold.hammerEvent == null) hold.hammerEvent = new UnityEngine.Events.UnityEvent();
@@ -230,7 +217,6 @@ namespace Crew.Items
             }
         }
 
-        // Where a rebar goes in the local player's chest, and what it moves with.
         private static bool ChestSpot(ENT_Player player, out Transform anchor, out Vector3 chest, out Vector3 flat)
         {
             anchor = null;
@@ -247,9 +233,6 @@ namespace Crew.Items
             return true;
         }
 
-        // ---------------------------------------------------------------- A teammate's rebar in you
-
-        // A teammate's rebar in you: one minute of flight like your own, but max encumbrance while it's in you
         private void OnTeammateRebar(SteamId origin, System.IO.BinaryReader r)
         {
             ulong victim = r.ReadUInt64();
@@ -290,7 +273,6 @@ namespace Crew.Items
             }
         }
 
-        // Our thrown rebar stuck in a teammate: tell them, so it's in their chest on their screen too.
         internal static void OnLocalHitTeammate(Item item, Players.RemoteBody body)
         {
             if (item == null || body == null || body.Owner == null || !NetSession.InLobbyRun
@@ -312,7 +294,6 @@ namespace Crew.Items
             Plugin.Log.LogInfo($"Your {prefabName} stuck in {NetSession.NameOf(body.Owner.SteamId)}");
         }
 
-        // Max encumbrance while a teammate's rebar is in you.
         internal static class Encumbered
         {
             internal static int Count;
@@ -337,7 +318,6 @@ namespace Crew.Items
             }
         }
 
-        // After the throw code is done with it, the held rebar is gone (it's in your chest now).
         private static IEnumerator UseUp(Item held)
         {
             yield return null;
@@ -374,7 +354,6 @@ namespace Crew.Items
             item.data.Add(FuelKey + fuel.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
         }
 
-        // The stab, like using the syringe: the rebar is drawn back and turned to point at your chest, then driven in with a jolt. Moves the held rebar in camera space after its own animation each frame.
         internal class StabAnimation : MonoBehaviour
         {
             private const float WindUp = 0.28f;
@@ -388,7 +367,6 @@ namespace Crew.Items
             private Vector3 fromPos;
             private Quaternion fromRot;
 
-            // Where the rebar is driven to, in camera space: low in the middle of the chest.
             private static readonly Vector3 Chest = new Vector3(0f, -0.45f, 0.25f);
             private static readonly Vector3 Raised = new Vector3(0.12f, 0.05f, 0.45f);
 
@@ -418,7 +396,6 @@ namespace Crew.Items
                     return;
                 }
                 t += Time.deltaTime;
-                // Point the tip from the raised spot at the chest.
                 Quaternion aim = Quaternion.LookRotation(Chest - Raised, Vector3.up);
                 Vector3 pos;
                 Quaternion rot;
@@ -436,7 +413,7 @@ namespace Crew.Items
                 else
                 {
                     float k = Mathf.Clamp01((t - WindUp - Pause) / Plunge);
-                    k *= k; // speeds up into the hit
+                    k *= k;
                     pos = Vector3.Lerp(Raised, Chest, k);
                     rot = aim;
                     if (k >= 1f)
@@ -457,7 +434,7 @@ namespace Crew.Items
             private void Hit()
             {
                 done = true;
-                // The same jolt the syringe gives when it goes in.
+                // Same jolt as the syringe
                 CL_CameraControl.Shake(0.115f);
                 ENT_Player.playerObject?.FOVShock(shoot != null ? Mathf.Max(shoot.shootPunchFOV, 6f) : 6f);
                 PlayHitSound();
@@ -493,7 +470,6 @@ namespace Crew.Items
             }
         }
 
-        // The rebar in your chest. Holding onto it flies you where you look and runs its hidden counter down; letting go stops the counter. At zero it crumbles. It also goes if you die.
         internal class ChestRebar : MonoBehaviour
         {
             private Item item;
@@ -521,12 +497,10 @@ namespace Crew.Items
             {
                 if (item != null && !item.hasBeenDestroyed && item.inventory != null && FromTeammate)
                 {
-                    // A teammate's rebar pulled out of you is just gone.
                     item.Destroy();
                 }
                 if (item == null || item.hasBeenDestroyed || item.inventory != null)
                 {
-                    // Pulled out (it's an item again, with its counter in its data) or gone.
                     Destroy(this);
                     return;
                 }
@@ -599,8 +573,6 @@ namespace Crew.Items
             }
         }
 
-        // ---------------------------------------------------------------- Patches
-
         [HarmonyPatch]
         internal static class Patches
         {
@@ -611,7 +583,6 @@ namespace Crew.Items
                 TryRegister();
             }
 
-            // Perk terminals and save loading both read the perk list: make sure ours is in it first.
             // The game can swap its perk list after the menu, so lookups fall back to ours by id
             [HarmonyPatch(typeof(CL_AssetManager), nameof(CL_AssetManager.GetPerkAsset))]
             [HarmonyPostfix]
@@ -666,7 +637,7 @@ namespace Crew.Items
             [HarmonyPrefix]
             private static void HitPrefix(Projectile __instance, out Item __state)
             {
-                // The game can run this twice for one hit; only the first counts.
+            // The game can run this twice for one hit
                 __state = reported.Add(__instance.GetInstanceID()) ? HitItem(__instance) : null;
                 if (reported.Count > 256)
                 {
@@ -676,7 +647,7 @@ namespace Crew.Items
 
             private static readonly HashSet<int> reported = new HashSet<int>();
 
-            // The game turns the thrown rebar back into its item where it lands: landing in a teammate counts.
+            // The rebar turns back into its item where it lands, so landing in a teammate counts here
             [HarmonyPatch(typeof(Projectile), "ParentHitItem")]
             [HarmonyPostfix]
             private static void HitPostfix(RaycastHit hit, Item __state)
@@ -695,7 +666,7 @@ namespace Crew.Items
                 }
             }
 
-            // A held (charged) throw also fires from the throw animation while our stab plays: block it, the stab finishes
+            // A charged throw fires from its animation while the stab plays: block it so the stab finishes
             [HarmonyPatch(typeof(HandItem_Shoot), nameof(HandItem_Shoot.Shoot))]
             [HarmonyPrefix]
             private static bool ShootDuringStab(HandItem_Shoot __instance)
@@ -710,7 +681,7 @@ namespace Crew.Items
                 return __instance == null || __instance.GetComponent<StabAnimation>() == null;
             }
 
-            // Any other way the game fires a rebar (an empty throw, a charged release): straight into the chest
+            // Fire paths that skip StartShoot stab straight away
             [HarmonyPatch(typeof(HandItem_Shoot), "CreateProjectile")]
             [HarmonyPrefix]
             private static bool CreateProjectile(HandItem_Shoot __instance, ref Projectile __result)
@@ -735,7 +706,6 @@ namespace Crew.Items
                 }
             }
 
-            // Using a rebar with the perk: a stab into your own chest instead of the throw.
             [HarmonyPatch(typeof(HandItem_Shoot), nameof(HandItem_Shoot.StartShoot))]
             [HarmonyPrefix]
             private static bool StartShoot(HandItem_Shoot __instance)
