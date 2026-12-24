@@ -705,6 +705,21 @@ namespace Crew.Items
                 }
             }
 
+            // A held (charged) throw also fires from the throw animation while our stab plays: block it, the stab finishes
+            [HarmonyPatch(typeof(HandItem_Shoot), nameof(HandItem_Shoot.Shoot))]
+            [HarmonyPrefix]
+            private static bool ShootDuringStab(HandItem_Shoot __instance)
+            {
+                return __instance == null || __instance.GetComponent<StabAnimation>() == null;
+            }
+
+            [HarmonyPatch(typeof(HandItem_Shoot), nameof(HandItem_Shoot.Throw))]
+            [HarmonyPrefix]
+            private static bool ThrowDuringStab(HandItem_Shoot __instance)
+            {
+                return __instance == null || __instance.GetComponent<StabAnimation>() == null;
+            }
+
             // Any other way the game fires a rebar (an empty throw, a charged release): straight into the chest
             [HarmonyPatch(typeof(HandItem_Shoot), "CreateProjectile")]
             [HarmonyPrefix]
