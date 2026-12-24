@@ -33,6 +33,11 @@ namespace Crew.Dev
         private void Awake()
         {
             file = Path.Combine(BepInEx.Paths.ConfigPath, TestLink.LaunchedAsClient ? "Crew.devscript.client" : "Crew.devscript");
+            if (File.Exists(file))
+            {
+                // Unattended runs start without focus, and the game pauses when it isn't in front
+                Application.runInBackground = true;
+            }
             Application.logMessageReceivedThreaded += (text, stack, type) =>
             {
                 if ((type == LogType.Error || type == LogType.Exception) && !text.Contains("rich presence") && !text.StartsWith("LOCALIZATION ERROR"))
