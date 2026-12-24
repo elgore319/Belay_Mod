@@ -112,6 +112,7 @@ namespace Crew
             gameObject.AddComponent<ReviveSystem>();
             gameObject.AddComponent<Items.CoopItems>();
             gameObject.AddComponent<Items.Harpoon>();
+            gameObject.AddComponent<Items.RebarEnthusiast>();
             gameObject.AddComponent<CoopPause>();
             gameObject.AddComponent<CarryStrain>();
             gameObject.AddComponent<CrewMenu>();

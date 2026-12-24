@@ -19,7 +19,7 @@ namespace Crew.Net
     public class NetSession : MonoBehaviour
     {
         public const int MaxPlayers = 8;
-        public const string ProtocolVersion = "crew-50";
+        public const string ProtocolVersion = "crew-51";
 
         public const string KeyTag = "crew";
         public const string KeyVersion = "crew_ver";
