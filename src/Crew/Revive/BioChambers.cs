@@ -141,14 +141,13 @@ namespace Crew.Revive
             float floorY = standHit.point.y;
             Vector3 origin = new Vector3(stand.x, floorY, stand.z);
 
-            // First choice: back against a wall near the terminal, its hoses running into the wall.
-            // A flat wall first, then any wall, before standing it out in the room
-            if (AgainstWall(level, origin, floorY, true, out Vector3 spot, out Quaternion facing, out float wallDist)
-                || AgainstWall(level, origin, floorY, false, out spot, out facing, out wallDist))
+            // First choice: back against a wall near the terminal, its hoses running into the wall,
+            // tucked into a corner of the terminal's room rather than out in a walkway
+            if (AgainstWall(level, origin, floorY, out Vector3 spot, out Quaternion facing, out float wallDist, out string why))
             {
                 BioChamberMarker onWall = Build(spot, facing, level.transform);
                 onWall.Level = level;
-                Plugin.Log.LogInfo($"Placed a biochamber against a wall in {level.name} at {spot} ({wallDist:0.0} m from the terminal)");
+                Plugin.Log.LogInfo($"Placed a biochamber against a wall in {level.name} at {spot} ({wallDist:0.0} m from the terminal{why})");
                 return onWall;
             }
 
@@ -208,12 +207,15 @@ namespace Crew.Revive
                 && (new Vector2(seat.x - floor.x, seat.z - floor.z).magnitude < 1.5f || new Vector2(seat.x - step.x, seat.z - step.z).magnitude < 0.9f);
         }
 
-        private static bool AgainstWall(M_Level level, Vector3 origin, float floorY, bool flat, out Vector3 spot, out Quaternion facing, out float distance)
+        private static bool AgainstWall(M_Level level, Vector3 origin, float floorY, out Vector3 spot, out Quaternion facing, out float distance, out string why)
         {
             spot = Vector3.zero;
             facing = Quaternion.identity;
             distance = float.MaxValue;
+            why = "";
+            float bestScore = float.MaxValue;
             float bodyHalfY = (BioChamberLook.GlassTop + 0.3f - 0.08f) * 0.5f;
+            Vector3 terminalEye = origin + Vector3.up * 1.3f;
             foreach (float ring in new[] { 1.2f, 2f, 2.8f, 3.6f, 4.4f, 5.2f, 6f, 7f })
             {
                 for (int i = 0; i < 16; i++)
@@ -242,7 +244,7 @@ namespace Crew.Revive
                     Vector3 n = Vector3.ProjectOnPlane(wall.normal, Vector3.up).normalized;
                     Vector3 c = new Vector3(wall.point.x, floorY, wall.point.z) + n * BioChamberLook.WallBack;
                     float d = Vector3.Distance(c, origin);
-                    if (d < 1.5f || d >= distance)
+                    if (d < 1.5f || d > 7.5f)
                     {
                         continue;
                     }
@@ -251,22 +253,18 @@ namespace Crew.Revive
                         continue;
                     }
                     Quaternion rot = Quaternion.LookRotation(n, Vector3.up);
-                    // Flush: the wall must be flat right behind the whole chamber (not a pipe, a corner or a
-                    // window), and the chamber is slid back so its hoses meet it exactly.
+                    // Flush means the wall is flat right behind the whole chamber, slid back so its hoses meet it
+                    bool flat = PlaceCheck.FlatWallBehind(floor, -n, rot * Vector3.right, 0.5f, BioChamberLook.WallBack + 0.6f, out float gap)
+                        && Mathf.Abs(gap - BioChamberLook.WallBack) <= 0.3f;
                     if (flat)
                     {
-                        if (!PlaceCheck.FlatWallBehind(floor, -n, rot * Vector3.right, 0.5f, BioChamberLook.WallBack + 0.6f, out float gap)
-                            || Mathf.Abs(gap - BioChamberLook.WallBack) > 0.3f)
-                        {
-                            continue;
-                        }
                         floor -= n * (gap - BioChamberLook.WallBack);
                     }
                     if (InTheWay(level, floor, rot))
                     {
                         continue;
                     }
-                    // The chamber, its back edge kept just off the wall, and a space to step out in front.
+                    // The chamber, its back edge kept just off the wall, and a space to step out in front
                     Vector3 body = floor + rot * new Vector3(0, 0.08f + bodyHalfY, 0.08f);
                     Vector3 step = floor + rot * new Vector3(0, 1.05f, 1.15f);
                     if (Overlaps(body, new Vector3(0.78f, bodyHalfY, 0.7f), rot) > 0
@@ -274,16 +272,57 @@ namespace Crew.Revive
                     {
                         continue;
                     }
-                    spot = floor;
-                    facing = rot;
-                    distance = d;
-                }
-                if (distance < float.MaxValue)
-                {
-                    return true;
+                    float score = Score(floor, rot, terminalEye, d, flat, out string note);
+                    if (score < bestScore)
+                    {
+                        bestScore = score;
+                        spot = floor;
+                        facing = rot;
+                        distance = d;
+                        why = note;
+                    }
                 }
             }
-            return false;
+            return bestScore < float.MaxValue;
+        }
+
+        // Lower is better: close to the terminal, in its room, tucked into a corner, out of corridors
+        private static float Score(Vector3 floor, Quaternion rot, Vector3 terminalEye, float distance, bool flat, out string note)
+        {
+            Vector3 eye = floor + Vector3.up * 1.3f;
+            Vector3 right = rot * Vector3.right;
+            Vector3 front = rot * Vector3.forward;
+            float score = distance * 0.6f;
+            var notes = new List<string>();
+            if (!flat)
+            {
+                score += 1.5f;
+                notes.Add("uneven wall");
+            }
+            Vector3 toEye = eye - terminalEye;
+            if (Physics.Raycast(terminalEye, toEye.normalized, toEye.magnitude - 0.9f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                score += 4f;
+                notes.Add("out of sight of the terminal");
+            }
+            float left = Clear(eye, -right, 4f), rightSide = Clear(eye, right, 4f), ahead = Clear(eye + front * 0.6f, front, 6f);
+            if (Mathf.Min(left, rightSide) < 1.3f)
+            {
+                score -= 2.5f;
+                notes.Add("in a corner");
+            }
+            else if (ahead < 3.2f && left > 2.5f && rightSide > 2.5f)
+            {
+                score += 4f;
+                notes.Add("in a corridor");
+            }
+            note = notes.Count > 0 ? ", " + string.Join(", ", notes) : "";
+            return score;
+        }
+
+        private static float Clear(Vector3 from, Vector3 dir, float reach)
+        {
+            return Physics.Raycast(from, dir, out RaycastHit hit, reach, ~0, QueryTriggerInteraction.Ignore) ? hit.distance : reach;
         }
 
         // How many solid things a chamber at p would overlap, or many if there's no level floor there
