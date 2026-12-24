@@ -54,6 +54,7 @@ namespace Crew
             host.AddComponent<Bot.TestBot>();
             host.AddComponent<Dev.PlacementPhotos>();
             host.AddComponent<Dev.DevScript>();
+            host.AddComponent<Dev.PlacementEditor>();
 
             DevHooks.MenuOpen = () => Dev.DevTools.Open;
             DevHooks.HurtBot = (id, amount, what, type) => Bot.TestBot.Instance != null && Bot.TestBot.Instance.Hurt(id, amount, what, type);

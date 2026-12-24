@@ -320,7 +320,7 @@ namespace Crew.Dev
     {
         internal static bool Open { get; private set; }
 
-        private static readonly string[] Pages = { "Teleport", "Tilesets", "Bots", "Photos" };
+        private static readonly string[] Pages = { "Teleport", "Tilesets", "Bots", "Photos", "Place" };
         private int page;
         private Rect window = new Rect(500, 40, 480, 560);
         private Vector2 botScroll;
@@ -430,6 +430,10 @@ namespace Crew.Dev
             else if (page == 3)
             {
                 PlacementPhotos.Instance?.Draw();
+            }
+            else if (page == 4)
+            {
+                PlacementEditor.Instance?.Draw();
             }
             else
             {
