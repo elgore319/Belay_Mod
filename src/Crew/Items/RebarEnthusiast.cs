@@ -13,7 +13,7 @@ namespace Crew.Items
         public const string PerkId = "Perk_RebarEnthusiast";
 
         // Seconds of flight in a fresh rebar.
-        internal const float FlightPerRebar = 4f;
+        internal const float FlightPerRebar = 60f;
         // Flying speed, metres per second.
         internal const float FlySpeed = 10f;
 
@@ -191,9 +191,43 @@ namespace Crew.Items
                     Physics.IgnoreCollision(player.cCon, c, true);
                 }
             }
+            // A rebar in your chest is a hold, not a pickup: its own colliders go and a grabbable one takes over
+            obj.SetCanPickup(false);
+            foreach (Collider c in obj.GetComponentsInChildren<Collider>(true))
+            {
+                c.enabled = false;
+            }
+            AddHold(obj.transform, player);
             obj.gameObject.AddComponent<UT_SoftParent>().Initialize(anchor);
             obj.gameObject.AddComponent<ChestRebar>().Set(item, fuel, fromTeammate);
             return true;
+        }
+
+        private static void AddHold(Transform rebar, ENT_Player player)
+        {
+            var go = new GameObject("ChestRebarHold");
+            go.transform.SetParent(rebar, false);
+            go.layer = Players.PlayerContact.BodyLayer;
+            var box = go.AddComponent<BoxCollider>();
+            // The shaft sticks out of the chest towards you
+            box.size = new Vector3(0.3f, 0.3f, 1.2f);
+            box.center = new Vector3(0f, 0f, -0.45f);
+            var rb = go.AddComponent<Rigidbody>();
+            rb.isKinematic = true;
+            rb.useGravity = false;
+            var tagger = go.AddComponent<ObjectTagger>();
+            tagger.tags = new List<string> { "Handhold" };
+            var hold = go.AddComponent<CL_Handhold>();
+            if (hold.activeEvent == null) hold.activeEvent = new UnityEngine.Events.UnityEvent();
+            if (hold.stopEvent == null) hold.stopEvent = new UnityEngine.Events.UnityEvent();
+            if (hold.hammerEvent == null) hold.hammerEvent = new UnityEngine.Events.UnityEvent();
+            hold.useSharedHandholdMaterial = false;
+            hold.canHammer = false;
+            hold.secure = true;
+            if (player.cCon != null)
+            {
+                Physics.IgnoreCollision(player.cCon, box, true);
+            }
         }
 
         // Where a rebar goes in the local player's chest, and what it moves with.
@@ -215,7 +249,7 @@ namespace Crew.Items
 
         // ---------------------------------------------------------------- A teammate's rebar in you
 
-        // Without any perk: a rebar a teammate throws into you stays in your chest. Its flight never runs out, but while it's in you you're as weighed down as a full bag makes you. Pull it out and it's gone.
+        // A teammate's rebar in you: one minute of flight like your own, but max encumbrance while it's in you
         private void OnTeammateRebar(SteamId origin, System.IO.BinaryReader r)
         {
             ulong victim = r.ReadUInt64();
@@ -244,7 +278,7 @@ namespace Crew.Items
                 }
                 Item_Object obj = Instantiate(prefab, chest, Quaternion.identity, WorldLoader.initialized ? WorldLoader.GetCurrentLevelParentRoot() : null);
                 obj.gameObject.SetActive(true);
-                if (Place(obj, obj.itemData, player, anchor, chest, flat, float.PositiveInfinity, true))
+                if (Place(obj, obj.itemData, player, anchor, chest, flat, FlightPerRebar, true))
                 {
                     Encumbered.Refresh();
                     Plugin.Log.LogInfo($"{NetSession.NameOf(origin)} stuck a {prefabName} in you");
@@ -506,9 +540,9 @@ namespace Crew.Items
                 {
                     return;
                 }
+                fuel -= Time.fixedDeltaTime;
                 if (!FromTeammate)
                 {
-                    fuel -= Time.fixedDeltaTime;
                     WriteFuel(item, fuel);
                 }
                 Camera cam = Camera.main;
@@ -659,6 +693,21 @@ namespace Crew.Items
                 {
                     Plugin.Log.LogWarning("Rebar hit on a teammate not shared: " + e.Message);
                 }
+            }
+
+            // A held (charged) throw also fires from the throw animation while our stab plays: block it, the stab finishes
+            [HarmonyPatch(typeof(HandItem_Shoot), nameof(HandItem_Shoot.Shoot))]
+            [HarmonyPrefix]
+            private static bool ShootDuringStab(HandItem_Shoot __instance)
+            {
+                return __instance == null || __instance.GetComponent<StabAnimation>() == null;
+            }
+
+            [HarmonyPatch(typeof(HandItem_Shoot), nameof(HandItem_Shoot.Throw))]
+            [HarmonyPrefix]
+            private static bool ThrowDuringStab(HandItem_Shoot __instance)
+            {
+                return __instance == null || __instance.GetComponent<StabAnimation>() == null;
             }
 
             // Any other way the game fires a rebar (an empty throw, a charged release): straight into the chest
