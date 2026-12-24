@@ -13,7 +13,7 @@ namespace Crew.Items
         public const string PerkId = "Perk_RebarEnthusiast";
 
         // Seconds of flight in a fresh rebar.
-        internal const float FlightPerRebar = 4f;
+        internal const float FlightPerRebar = 60f;
         // Flying speed, metres per second.
         internal const float FlySpeed = 10f;
 
@@ -249,7 +249,7 @@ namespace Crew.Items
 
         // ---------------------------------------------------------------- A teammate's rebar in you
 
-        // Without any perk: a rebar a teammate throws into you stays in your chest. Its flight never runs out, but while it's in you you're as weighed down as a full bag makes you. Pull it out and it's gone.
+        // A teammate's rebar in you: one minute of flight like your own, but max encumbrance while it's in you
         private void OnTeammateRebar(SteamId origin, System.IO.BinaryReader r)
         {
             ulong victim = r.ReadUInt64();
@@ -278,7 +278,7 @@ namespace Crew.Items
                 }
                 Item_Object obj = Instantiate(prefab, chest, Quaternion.identity, WorldLoader.initialized ? WorldLoader.GetCurrentLevelParentRoot() : null);
                 obj.gameObject.SetActive(true);
-                if (Place(obj, obj.itemData, player, anchor, chest, flat, float.PositiveInfinity, true))
+                if (Place(obj, obj.itemData, player, anchor, chest, flat, FlightPerRebar, true))
                 {
                     Encumbered.Refresh();
                     Plugin.Log.LogInfo($"{NetSession.NameOf(origin)} stuck a {prefabName} in you");
@@ -496,11 +496,8 @@ namespace Crew.Items
         // The rebar in your chest. Holding onto it flies you where you look and runs its hidden counter down; letting go stops the counter. At zero it crumbles. It also goes if you die.
         internal class ChestRebar : MonoBehaviour
         {
-            private const float TeammateIdleLimit = 30f;
-
             private Item item;
             private float fuel;
-            private float idle;
             internal bool FromTeammate;
             internal bool Gone;
 
@@ -541,18 +538,11 @@ namespace Crew.Items
                 }
                 if (!Riding(player) || CL_GameManager.gMan == null || CL_GameManager.gMan.isPaused)
                 {
-                    // A teammate's rebar works loose if you leave it alone for a while
-                    idle += Time.fixedDeltaTime;
-                    if (FromTeammate && idle > TeammateIdleLimit)
-                    {
-                        Crumble();
-                    }
                     return;
                 }
-                idle = 0f;
+                fuel -= Time.fixedDeltaTime;
                 if (!FromTeammate)
                 {
-                    fuel -= Time.fixedDeltaTime;
                     WriteFuel(item, fuel);
                 }
                 Camera cam = Camera.main;
