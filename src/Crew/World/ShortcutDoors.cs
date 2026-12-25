@@ -816,7 +816,21 @@ namespace Crew.World
         [HarmonyPatch(typeof(App_Unlocker), "CheckAuthorize")]
         [HarmonyPatch(typeof(App_Unlocker), "Unlock")]
         [HarmonyPrefix]
-        private static bool CodeTerminal(App_Unlocker __instance) => !ShortcutGate.UndecidedIn(__instance.GetComponentInParent<M_Level>()).Any(ShortcutGate.Offered);
+        private static bool CodeTerminal(App_Unlocker __instance)
+        {
+            // The terminal's screen isn't parented under its level, so go by where the player stands
+            M_Level level = __instance.GetComponentInParent<M_Level>();
+            if (level == null && ENT_Player.playerObject != null) level = WorldCatchUp.LevelAt(ENT_Player.playerObject.transform.position);
+            if (!ShortcutGate.UndecidedIn(level).Any(ShortcutGate.Offered)) return true;
+            if (!codeRefused)
+            {
+                codeRefused = true;
+                Plugin.Log.LogInfo("Code terminal waits for the shortcut vote in " + level.name);
+            }
+            return false;
+        }
+
+        private static bool codeRefused;
 
         [HarmonyPatch(typeof(UT_PathMover), nameof(UT_PathMover.StartMove))]
         [HarmonyPrefix]
