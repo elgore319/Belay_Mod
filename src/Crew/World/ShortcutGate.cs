@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -359,6 +360,46 @@ namespace Crew.World
         private static readonly HashSet<UT_SimpleAnimatorController> shutHatches = new HashSet<UT_SimpleAnimatorController>();
         private static readonly Dictionary<string, List<UT_SimpleAnimatorController>> mainHatches = new Dictionary<string, List<UT_SimpleAnimatorController>>();
 
+        private static readonly AccessTools.FieldRef<UT_SimpleAnimatorController, Animator> HatchAnimator = AccessTools.FieldRefAccess<UT_SimpleAnimatorController, Animator>("animator");
+        internal static readonly Dictionary<UT_SimpleAnimatorController, float> ReopenedHatches = new Dictionary<UT_SimpleAnimatorController, float>();
+
+        // These hatches never reopen in the game, so play the close backwards with its sound
+        private static void ReopenHatch(UT_SimpleAnimatorController a)
+        {
+            shutHatches.Remove(a);
+            Animator anim = HatchAnimator(a) ?? a.GetComponentInChildren<Animator>();
+            if (anim == null || !a.isActiveAndEnabled)
+            {
+                SetHatch(a, shut: false);
+                return;
+            }
+            a.StartCoroutine(PlayBackwards(a, anim));
+            AudioSource sound = a.GetComponentsInChildren<AudioSource>(true).FirstOrDefault(x => x.clip != null);
+            if (sound != null) sound.Play();
+            Plugin.Log.LogInfo("Reopened the main hatch: " + a.name);
+        }
+
+        private static IEnumerator PlayBackwards(UT_SimpleAnimatorController a, Animator anim)
+        {
+            AnimatorStateInfo state = anim.GetCurrentAnimatorStateInfo(0);
+            float length = Mathf.Max(0.5f, state.length);
+            ReopenedHatches[a] = anim.speed;
+            anim.SetBool("close", false);
+            anim.speed = 0f;
+            for (float t = 1f; t > 0f; t -= Time.deltaTime / length)
+            {
+                if (anim == null) yield break;
+                anim.Play(state.fullPathHash, 0, t);
+                anim.Update(0f);
+                yield return null;
+            }
+            if (anim != null)
+            {
+                anim.Play(state.fullPathHash, 0, 0f);
+                anim.Update(0f);
+            }
+        }
+
         private static void SetHatch(UT_SimpleAnimatorController a, bool shut)
         {
             bool held = HeldHatches.Remove(a);
@@ -393,7 +434,7 @@ namespace Crew.World
                 foreach (UT_SimpleAnimatorController a in hatches)
                 {
                     HeldHatches.Remove(a);
-                    if (a != null && shutHatches.Contains(a) && ShortcutSync.VotedDown.Contains(id)) SetHatch(a, shut: false);
+                    if (a != null && shutHatches.Contains(a) && ShortcutSync.VotedDown.Contains(id)) ReopenHatch(a);
                 }
             }
             ShortcutDoors.Unhold(h.doors, new Component[0]);
