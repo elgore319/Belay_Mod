@@ -1,0 +1,37 @@
+waitflag inshop
+wait 3
+waitgame 90
+wait 4
+whoami
+team
+findtype UT_ChamberLoader
+flag catdoor
+waitflag hostinside
+wait 4
+team
+shot f1-client-outside
+flag csaw
+waitflag hostout
+wait 4
+team
+flag cout
+waitflag cgo
+enter Bazaar_Entrance
+wait 8
+team
+shot f2-client-inside
+flag cinside
+waitflag hostsaw
+leave
+wait 6
+team
+flag cleft
+waitflag itemsdone
+waitflag itemsdone
+waitflag itemsdone
+waitflag itemsdone
+team
+flag cfinal
+waitflag quit
+waitflag quit
+quit

@@ -1,0 +1,41 @@
+clearflags
+log === RUN F: MapSync/ItemEffects/LadderNightmare back on
+host
+client
+level M2_Pipeworks_Break_01
+wait 10
+team
+flag inshop
+waitflag catdoor
+enter Bazaar_Entrance
+wait 8
+team
+shot f1-host-inside-shop
+flag hostinside
+waitflag csaw
+leave
+wait 6
+team
+flag hostout
+waitflag cout
+log --- client enters, host outside
+flag cgo
+waitflag cinside
+wait 4
+team
+shot f2-host-outside-client-in
+flag hostsaw
+waitflag cleft
+log --- items with teammate watching
+items Flashlight
+items Lantern
+items Flare
+items Rebar
+items Hammer
+items
+flag itemsdone
+waitflag cfinal
+team
+flag quit
+wait 20
+quit
