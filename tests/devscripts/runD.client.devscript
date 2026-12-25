@@ -1,0 +1,61 @@
+waitflag silo
+wait 3
+whoami
+flag csilo
+waitflag killme
+die
+wait 5
+whoami
+shot d1-client-dead
+flag cdead
+waitflag revived
+wait 4
+whoami
+team
+find BioChamber
+shot d1-client-revived
+flag crev
+waitflag inhadal
+waitgame 90
+wait 6
+whoami
+flag cinhadal
+vote Hadal yes
+waitflag diver
+wait 1
+invoke DEN_HadalDiver PullPlayerToTail
+wait 3
+whoami
+shot d2-client-on-tail
+tpto EnterDomain 0 0
+wait 6
+whoami
+team
+shot d3-client-riding
+wait 40
+whoami
+team
+world
+shot d4-client-ride
+waitflag rode
+waitflag rode
+wait 3
+whoami
+team
+world
+shot d5-client-after-ride
+flag crode
+waitflag inshop
+waitgame 90
+wait 6
+findtype UT_ChamberLoader
+flag catdoor
+waitflag hostinside
+wait 3
+team
+lookteam 3
+shot d6-client-outside-shop
+flag csaw
+waitflag quit
+waitflag quit
+quit

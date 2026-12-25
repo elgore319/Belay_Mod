@@ -1,0 +1,76 @@
+clearflags
+log === RUN D: terminal revive, Hadal ride with two players, shop visibility
+host
+client
+level M1_Silos_SafeArea_01
+wait 10
+flag silo
+waitflag csilo
+cmd setroaches 40
+flag killme
+waitflag cdead
+wait 4
+terminalrevive
+wait 10
+team
+lookteam 3
+find BioChamber
+shot d1-host-after-terminal-revive
+flag revived
+waitflag crev
+log --- Hadal diver, both players ride
+level Campaign_Interlude_Habitation_To_Abyss_01
+wait 5
+flag inhadal
+waitflag cinhadal
+vote Hadal yes
+wait 3
+tpto Prop_Lever_01_Flip
+lever Prop_Lever_01 1
+wait 4
+find HadalDiver
+find Pull
+find Domain
+flag diver
+invoke DEN_HadalDiver PullPlayerToTail
+wait 3
+whoami
+shot d2-host-on-tail
+find Domain
+tpto EnterDomain 0 0
+wait 6
+whoami
+team
+shot d3-host-riding
+wait 40
+whoami
+team
+world
+shot d4-host-ride
+wait 40
+whoami
+team
+world
+shot d5-host-after-ride
+flag rode
+waitflag crode
+log --- shop visibility
+level SHOPLEVEL
+wait 6
+findtype UT_ChamberLoader
+flag inshop
+waitflag catdoor
+enter SHOPPART
+wait 6
+team
+shot d6-host-inside-shop
+flag hostinside
+waitflag csaw
+leave
+wait 4
+team
+lookteam 3
+shot d7-host-back-out
+flag quit
+wait 20
+quit
