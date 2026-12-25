@@ -23,6 +23,8 @@ namespace Crew.Players
         private Vector3 rightHand;
         private Vector3 velocity;
         private TextMesh nameTag;
+        private MeshRenderer nameTagRenderer;
+        private MeshRenderer nameShadowRenderer;
         private TextMesh nameShadow;
         private Color color;
         private bool hasState;
@@ -56,6 +58,8 @@ namespace Crew.Players
 
             nameShadow = MakeTag("NameShadow", Color.black);
             nameTag = MakeTag("NameTag", Color.Lerp(color, Color.white, 0.25f));
+            nameShadowRenderer = nameShadow.GetComponent<MeshRenderer>();
+            nameTagRenderer = nameTag.GetComponent<MeshRenderer>();
         }
 
         private TextMesh MakeTag(string name, Color tagColor)
@@ -151,6 +155,10 @@ namespace Crew.Players
             Vector3 fromCam = anchor - cam.transform.position;
             float distance = fromCam.magnitude;
             float size = 0.04f * Mathf.Clamp(distance / 6f, 1f, 5f);
+            // Too close to read, e.g. a spectator camera pressed against them
+            bool readable = distance > 1.5f;
+            nameTagRenderer.enabled = readable;
+            nameShadowRenderer.enabled = readable;
             string label = distance > 15f ? DisplayName + "  " + Mathf.RoundToInt(distance) + "m" : DisplayName;
             Quaternion facing = Quaternion.LookRotation(fromCam);
             Vector3 lift = Vector3.up * (size * 1.5f);

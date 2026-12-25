@@ -331,7 +331,7 @@ namespace Crew.Dev
         // "findtype UT_ChamberLoader" lists every object with that component, loaded but inactive ones too
         private static void FindType(string typeName)
         {
-            var hits = OfType(typeName, true).Take(40).ToList();
+            List<Component> hits = OfType(typeName, true).Take(40).ToList();
             Say($"findtype {typeName}: {hits.Count} " + string.Join(", ", hits.Select(h => World.ButtonSync.ObjectId(h) + " " + Where(h))));
         }
 
@@ -400,8 +400,8 @@ namespace Crew.Dev
 
         private static void Team()
         {
-            var me = ENT_Player.playerObject;
-            var remotes = Players.PlayerSync.Instance?.Remotes.Values.Where(r => r != null).ToList() ?? new List<Players.RemotePlayer>();
+            ENT_Player me = ENT_Player.playerObject;
+            List<Players.RemotePlayer> remotes = Players.PlayerSync.Instance?.Remotes.Values.Where(r => r != null).ToList() ?? new List<Players.RemotePlayer>();
             Say($"team: me at {me?.transform.position.ToString("F1")} in room={World.MapSync.LocalInChamber}, {remotes.Count} teammate(s)");
             foreach (Players.RemotePlayer r in remotes)
             {
@@ -415,7 +415,7 @@ namespace Crew.Dev
         // "lookteam" turns to face the first teammate; "lookteam 3" also steps to 3 m from them
         private static void LookTeam(string arg)
         {
-            var me = ENT_Player.playerObject;
+            ENT_Player me = ENT_Player.playerObject;
             Players.RemotePlayer r = Players.PlayerSync.Instance?.Remotes.Values.FirstOrDefault(x => x != null);
             if (me == null || r == null)
             {
@@ -439,7 +439,7 @@ namespace Crew.Dev
         // Every level piece loaded here, in height order, so host and client logs can be compared
         private static void WorldReport()
         {
-            var levels = OfType("M_Level", false).OrderBy(l => l.transform.position.y).ToList();
+            List<Component> levels = OfType("M_Level", false).OrderBy(l => l.transform.position.y).ToList();
             Say($"world: {levels.Count} level(s): " + string.Join(", ", levels.Select(l => l.name.Replace("(Clone)", "") + "@" + Players.WorldSpace.ToShared(l.transform.position).ToString("F0"))));
         }
 
@@ -611,13 +611,31 @@ namespace Crew.Dev
                     continue;
                 }
                 int before = errors;
-                Inventory inv = Inventory.instance;
-                inv.DropItemFromHand(ENT_Player.playerObject.transform.position + Vector3.up, 1, false, true);
-                inv.AddItemToHand(obj.itemData.GetClone(), 1);
+                if (!Hold(obj))
+                {
+                    FlushNew();
+                    continue;
+                }
                 yield return new WaitForSecondsRealtime(1.5f);
                 yield return Shot("item-" + prefab.name);
                 Say($"item {prefab.name}: errors {errors - before}");
                 FlushNew();
+            }
+        }
+
+        private static bool Hold(Item_Object obj)
+        {
+            try
+            {
+                Inventory inv = Inventory.instance;
+                inv.DropItemFromHand(ENT_Player.playerObject.transform.position + Vector3.up, 1, false, true);
+                inv.AddItemToHand(obj.itemData.GetClone(), 1);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Say($"item {obj.name}: can't hold ({e.GetType().Name}: {e.Message})");
+                return false;
             }
         }
     }
