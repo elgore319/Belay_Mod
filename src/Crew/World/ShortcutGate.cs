@@ -45,6 +45,7 @@ namespace Crew.World
                 Release(id);
             }
             holds.Clear();
+            reported.Clear();
             foreach (string id in mainHolds.Keys.ToList())
             {
                 LetMainWayGo(id);
@@ -243,13 +244,16 @@ namespace Crew.World
             {
                 HashSet<string> seen = new HashSet<string>();
                 List<M_Level> levels = new List<M_Level>();
-                foreach (WorldLoader.BranchInfo branch in WorldLoader.instance.branchTracker ?? new List<WorldLoader.BranchInfo>())
+                List<WorldLoader.BranchInfo> branches = new List<WorldLoader.BranchInfo>(WorldLoader.instance.branchTracker ?? new List<WorldLoader.BranchInfo>());
+                WorldLoader.BranchInfo current = WorldLoader.instance.GetCurrentBranch();
+                if (current != null && !branches.Contains(current)) branches.Add(current);
+                foreach (WorldLoader.BranchInfo branch in branches)
                 {
                     if (branch?.levelTracker == null) continue;
                     foreach (WorldLoader.LevelInfo info in branch.levelTracker)
                     {
                         M_Level level = info?.GetLevel();
-                        if (level != null) levels.Add(level);
+                        if (level != null && !levels.Contains(level)) levels.Add(level);
                     }
                 }
                 foreach (M_Level level in levels)
@@ -261,6 +265,7 @@ namespace Crew.World
                         if (IsVotable(g))
                         {
                             if (Shut(id) && Offered(g)) Ensure(id, g, sealOnly: false);
+                            else if (reported.Add(id)) Plugin.Log.LogInfo($"Shortcut not held: {id} (shut {Shut(id)}, offered {Offered(g)})");
                             bool undecided = Shut(id) && !ShortcutSync.VotedDown.Contains(id) && Offered(g);
                             if (undecided && MainShutUntilVote.Contains(RoomName(level))) HoldMainWay(id, level);
                             else LetMainWayGo(id);
@@ -307,6 +312,8 @@ namespace Crew.World
         private static readonly HashSet<string> FirstDoorRooms = new HashSet<string> { "M1_Silos_Cold_Intro_01", "M1_Intro_01", "Campaign_Interlude_Silo_To_Pipeworks_01" };
 
         // Rooms where the main way stays shut until the team has voted
+        private static readonly HashSet<string> reported = new HashSet<string>();
+
         private static readonly HashSet<string> MainShutUntilVote = new HashSet<string> { "M1_Silos_Cold_Intro_01", "M1_Intro_01" };
 
         private static readonly Dictionary<string, (List<UT_Door> doors, GameObject seal)> mainHolds = new Dictionary<string, (List<UT_Door>, GameObject)>();
@@ -315,38 +322,13 @@ namespace Crew.World
 
         private static void HoldMainWay(string id, M_Level level)
         {
-            if (mainHolds.ContainsKey(id) || level == null)
+            if (mainHolds.ContainsKey(id) || level == null || level.GetLevelExit() == null)
             {
                 return;
             }
-            WorldLoader.BranchInfo branch = WorldLoader.instance.GetBranchOfLevel(level);
-            int at = branch?.levelTracker != null ? branch.levelTracker.FindIndex(l => l != null && l.GetLevel() == level) : -1;
-            M_Level next = at >= 0 && at + 1 < branch.levelTracker.Count ? branch.levelTracker[at + 1]?.GetLevel() : null;
-            List<UT_Door> doors = new List<UT_Door>();
-            Transform entrance = next != null ? next.GetLevelEntrance() : null;
-            if (entrance != null)
-            {
-                UT_Door first = next.GetComponentsInChildren<UT_Door>(true)
-                    .Where(d => RealDoor(d) && (ShortcutDoors.DoorPoint(d.transform) - entrance.position).sqrMagnitude < 25f * 25f)
-                    .OrderBy(d => (ShortcutDoors.DoorPoint(d.transform) - entrance.position).sqrMagnitude)
-                    .FirstOrDefault();
-                if (first != null) doors.Add(first);
-            }
-            GameObject seal = null;
-            if (doors.Count > 0)
-            {
-                ShortcutDoors.Hold(doors, new Component[0]);
-            }
-            else if (next == null)
-            {
-                return; // the way on isn't built yet
-            }
-            else
-            {
-                seal = ShortcutSync.PlaceBarrier(level.GetLevelExit(), level, "main");
-            }
-            mainHolds[id] = (doors, seal);
-            Plugin.Log.LogInfo($"Holding the main way in {level.name} shut until the team votes: " + (doors.Count > 0 ? doors[0].name + " in " + next.name : "seal at the exit"));
+            GameObject seal = ShortcutSync.PlaceBarrier(level.GetLevelExit(), level, "main");
+            mainHolds[id] = (new List<UT_Door>(), seal);
+            Plugin.Log.LogInfo($"Holding the main way in {level.name} shut until the team votes: {id}");
         }
 
         private static void LetMainWayGo(string id)

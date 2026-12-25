@@ -227,6 +227,7 @@ namespace Crew.World
             {
                 runId = net.CurrentRun.RunId;
                 placed.Clear();
+                skipped.Clear();
                 DropTemplate();
             }
             if (!ShortcutSync.Live || Time.unscaledTime < nextScan || WorldLoader.instance == null)
@@ -275,6 +276,7 @@ namespace Crew.World
                 }
                 if (!Wants(level))
                 {
+                    if (skipped.Add(level)) Plugin.Log.LogInfo($"No vote terminal in {level.name}: hand spot {HandPlaced.Has(level, HandPlaced.Vote)}, shortcuts ahead {ShortcutSync.ShortcutsAfter(level, true).Count}");
                     continue;
                 }
                 Place(level, anchor);
@@ -328,6 +330,7 @@ namespace Crew.World
         private static GameObject templateHolder;
         private static Vector3 templateMin, templateMax, templateSeat;
         private static readonly HashSet<M_Level> noSpot = new HashSet<M_Level>();
+        private static readonly HashSet<M_Level> skipped = new HashSet<M_Level>();
 
         private static void DropTemplate()
         {
@@ -555,6 +558,7 @@ namespace Crew.World
             {
                 Transform source = PropRoot(anchor, level);
                 Spawn(level, source.gameObject, handPos, handRot * Upright(source), false, "by hand");
+                Plugin.Log.LogInfo($"Placed a vote terminal in {level.name} at the hand-picked spot");
                 return;
             }
             bool keep = KeepFirstSpot.Contains(level.name);
