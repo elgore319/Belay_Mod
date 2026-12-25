@@ -320,8 +320,6 @@ namespace Crew.World
 
         private static readonly Dictionary<string, (List<UT_Door> doors, GameObject seal)> mainHolds = new Dictionary<string, (List<UT_Door>, GameObject)>();
 
-        internal static bool MainHeld => mainHolds.Count > 0;
-
         private static string RoomName(M_Level level) => level != null ? level.name.Replace("(Clone)", "").Trim() : "";
 
         // The round hatch over the exit is the next level's SiloDoor, so look for it again until it's loaded
