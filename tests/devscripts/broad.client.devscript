@@ -1,0 +1,95 @@
+waitflag silo
+wait 3
+whoami
+team
+lookteam 3
+world
+shot b1-client-silo
+flag csilo
+waitflag killme
+die
+wait 5
+whoami
+shot b2-client-spectating
+flag cdead
+waitflag revived
+wait 4
+whoami
+team
+find BioChamber
+shot b3-client-revived
+flag crev
+waitflag killme2
+die
+wait 5
+flag cdead2
+waitflag revived2
+wait 4
+whoami
+team
+shot b4-client-after-totem
+flag crev2
+waitflag held
+wait 2
+lookteam 3
+shot b-client-sees-host-rebar
+flag cheld
+waitflag lvl2
+waitgame 60
+wait 4
+whoami
+team
+world
+shot b6-client-pipeworks
+flag clvl2
+waitflag lvl3
+waitgame 60
+wait 4
+whoami
+team
+world
+flag clvl3
+waitflag lvl4
+waitgame 60
+wait 4
+whoami
+team
+world
+flag clvl4
+waitflag hostdead
+wait 3
+whoami
+team
+shot b5-client-host-dead
+flag cspec
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+waitflag quit
+quit

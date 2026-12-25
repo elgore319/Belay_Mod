@@ -1,0 +1,30 @@
+waitflag hostworld
+wait 5
+whoami
+team
+world
+shot p2-client-joined
+flag clientspec
+waitflag revived
+wait 4
+whoami
+team
+world
+shot p2-client-revived
+flag clientdone2
+waitflag inlevel3
+waitgame 90
+flag clientready3
+vote Hadal yes
+wait 2
+tpto Prop_Lever_01_Flip 4 1
+waitflag pulled
+wait 3
+find DEN_HadalDiver
+find HadalDiver_Root
+team
+world
+shot p3-client-diver
+flag clientsaw
+waitflag quit
+quit

@@ -1,0 +1,80 @@
+clearflags
+log === RUN B: two-player feature pass
+host
+client
+level M1_Silos_SafeArea_01
+wait 12
+whoami
+team
+lookteam 3
+world
+shot b1-host-silo
+flag silo
+waitflag csilo
+log --- client dies, host revives at terminal
+flag killme
+waitflag cdead
+wait 4
+team
+shot b2-host-client-dead
+terminalrevive
+wait 10
+team
+find BioChamber
+shot b3-host-after-revive
+flag revived
+waitflag crev
+log --- totem revive
+flag killme2
+waitflag cdead2
+wait 4
+call Crew.Revive.ReviveSystem.HeldTotemRevive
+wait 10
+team
+shot b4-host-after-totem
+flag revived2
+waitflag crev2
+log --- rebar perk and items with a teammate watching
+cmd addperk perk_rebarenthusiast
+perks RebarEnthusiast
+cmd addperk perk_rebarenthusiast
+items Rebar
+flag held
+waitflag cheld
+items
+log --- all perks
+perks
+log --- level loads with client following
+level M2_Pipeworks_Break_01
+wait 8
+team
+world
+flag lvl2
+waitflag clvl2
+level M3_Habitation_Lab_Lobby
+wait 8
+team
+world
+flag lvl3
+waitflag clvl3
+level Campaign_Interlude_Habitation_To_Abyss_01
+wait 8
+team
+world
+flag lvl4
+waitflag clvl4
+log --- host dies, client still alive
+die
+wait 8
+whoami
+team
+shot b5-host-spectating
+flag hostdead
+waitflag cspec
+log --- interlude sweep with client
+sweep Campaign_Interlude
+team
+world
+flag quit
+wait 20
+quit

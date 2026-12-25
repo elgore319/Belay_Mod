@@ -1,0 +1,70 @@
+clearflags
+host
+level M1_Silos_SafeArea_01
+findtype UT_ChamberLoader
+level M2_Pipeworks_Break_01
+findtype UT_ChamberLoader
+level M3_Habitation_Lab_Lobby
+findtype UT_ChamberLoader
+level M3_Habitation_Endless_Breakroom_01
+findtype UT_ChamberLoader
+log === PHASE 1: host alone takes the Hadal diver
+level Campaign_Interlude_Habitation_To_Abyss_01
+world
+findtype CL_HoldLever
+findtype UT_BranchGenerator
+vote Hadal yes
+wait 4
+tpto Prop_Lever_01_Flip
+lever Prop_Lever_01 1
+wait 5
+find DEN_HadalDiver
+shot p1-host-diver
+wait 15
+find EnterDomain
+tpto EnterDomain 0 0
+wait 5
+whoami
+shot p1-host-riding
+wait 30
+whoami
+shot p1-host-riding2
+wait 40
+whoami
+world
+shot p1-host-after-ride
+log === PHASE 2: late join after the shortcut
+client
+wait 25
+team
+world
+flag hostworld
+waitflag clientspec
+call Crew.Revive.ReviveSystem.HeldTotemRevive
+wait 12
+team
+lookteam 3
+shot p2-host-sees-client
+flag revived
+waitflag clientdone2
+log === PHASE 3: both players, Void lever
+level Campaign_Interlude_Habitation_To_Abyss_01
+flag inlevel3
+waitflag clientready3
+vote Hadal yes
+wait 4
+tpto Prop_Lever_01_Flip
+team
+world
+lever Prop_Lever_01 1
+wait 5
+find DEN_HadalDiver
+find HadalDiver_Root
+team
+shot p3-host-diver
+flag pulled
+waitflag clientsaw
+world
+flag quit
+wait 15
+quit
