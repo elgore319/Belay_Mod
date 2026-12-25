@@ -82,7 +82,7 @@ namespace Crew.World
 
         internal static bool CanOffer(M_Level level)
         {
-            if (level == null || HasFor(level) || (template != null && !noSpot.Contains(level)))
+            if (level == null || HasFor(level) || (template != null && !noSpot.Contains(level) && GameTerminalIn(level) == null))
             {
                 return true;
             }
@@ -95,7 +95,7 @@ namespace Crew.World
             for (int i = at; i >= 0 && i > at - ShortcutSync.TerminalLookAhead; i--)
             {
                 M_Level l = branch.levelTracker[i]?.GetLevel();
-                if (l != null && ((GameTerminalIn(l) != null && !NoVote(l)) || HasFor(l)))
+                if (l != null && (HasFor(l) || (GameTerminalIn(l) != null && !NoVote(l) && HandPlaced.Has(l, HandPlaced.Vote))))
                 {
                     return true;
                 }
@@ -208,7 +208,12 @@ namespace Crew.World
             {
                 return false;
             }
-            return DevHooks.Placing || ShortcutSync.ShortcutsAfter(level, true).Count > 0 || (InterludeGate.IsGatedRoom(level) && InterludeGate.HasWayOn(level));
+            if (DevHooks.Placing)
+            {
+                return true;
+            }
+            return HandPlaced.Has(level, HandPlaced.Vote)
+                && (ShortcutSync.ShortcutsAfter(level, true).Count > 0 || (InterludeGate.IsGatedRoom(level) && InterludeGate.HasWayOn(level)));
         }
 
         private void Update()
