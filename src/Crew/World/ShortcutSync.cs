@@ -771,14 +771,17 @@ namespace Crew.World
             {
                 return null;
             }
+            Quaternion facing;
+            Vector2 size;
+            FitOpening(at.position, out facing, out size);
             GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
             wall.name = "Crew_Seal_" + what;
             wall.transform.SetParent(level != null ? level.transform : at, true);
             wall.transform.position = at.position;
-            wall.transform.rotation = at.rotation;
+            wall.transform.rotation = facing;
             wall.transform.localScale = Vector3.one;
             Vector3 lossy = wall.transform.lossyScale;
-            wall.transform.localScale = new Vector3(6f / Mathf.Max(0.01f, Mathf.Abs(lossy.x)), 0.5f / Mathf.Max(0.01f, Mathf.Abs(lossy.y)), 6f / Mathf.Max(0.01f, Mathf.Abs(lossy.z)));
+            wall.transform.localScale = new Vector3(size.x / Mathf.Max(0.01f, Mathf.Abs(lossy.x)), size.y / Mathf.Max(0.01f, Mathf.Abs(lossy.y)), 0.5f / Mathf.Max(0.01f, Mathf.Abs(lossy.z)));
             Renderer r = wall.GetComponent<Renderer>();
             Material look = LevelMaterialNear(at.position, wall);
             if (r != null)
@@ -796,6 +799,45 @@ namespace Crew.World
             }
             Plugin.Log.LogInfo($"Sealed the {what} path at {at.name}" + (look != null ? $" ({look.name})" : " (no material found)"));
             return wall;
+        }
+
+        // The way through is the axis with the most open space; the seal spans the walls around it.
+        private static void FitOpening(Vector3 at, out Quaternion facing, out Vector2 size)
+        {
+            Vector3[] axes = { Vector3.up, Vector3.right, Vector3.forward };
+            Vector3 way = Vector3.up;
+            float most = -1f;
+            foreach (Vector3 a in axes)
+            {
+                float open = Clear(at, a, 20f) + Clear(at, -a, 20f);
+                if (open > most)
+                {
+                    most = open;
+                    way = a;
+                }
+            }
+            facing = Quaternion.LookRotation(way, way == Vector3.up ? Vector3.forward : Vector3.up);
+            Vector3 side = facing * Vector3.right;
+            Vector3 up = facing * Vector3.up;
+            size = new Vector2(Span(at, side), Span(at, up));
+        }
+
+        private static float Span(Vector3 at, Vector3 dir)
+        {
+            return Mathf.Clamp(Clear(at, dir, 5f) + Clear(at, -dir, 5f) + 1f, 2f, 10f);
+        }
+
+        private static float Clear(Vector3 at, Vector3 dir, float max)
+        {
+            float best = max;
+            foreach (RaycastHit hit in Physics.RaycastAll(at, dir, max, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider == null || hit.distance >= best) continue;
+                if (hit.collider.GetComponentInParent<ENT_Player>() != null || hit.collider.GetComponentInParent<Rigidbody>() != null) continue;
+                if (hit.collider.name.StartsWith("Crew_Seal_")) continue;
+                best = hit.distance;
+            }
+            return best;
         }
 
         private static Material LevelMaterialNear(Vector3 at, GameObject self)
