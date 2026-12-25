@@ -1,6 +1,6 @@
 Crew Dev Tools (team only, not part of Crew releases)
 
-Adds the dev menu (Teleport, Tilesets, Bots), test bots and the local test client to Crew.
+Adds the dev menu (Teleport, Tilesets, Bots, Photos, Place), test bots and the local test client to Crew.
 
 Install: close the game, then double-click "Install Crew Dev Tools.bat". It finds White Knuckle and copies
 CrewDevTools.dll to BepInEx\plugins\CrewDevTools. Crew must already be installed.

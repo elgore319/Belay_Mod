@@ -14,6 +14,10 @@ namespace Crew.Net
 
         public static Action<SteamId, Func<Vector3, bool>> BringBotAlong;
 
+        public static Func<bool> PlacingByHand;
+
         public static bool DevMenuOpen => MenuOpen != null && MenuOpen();
+
+        public static bool Placing => PlacingByHand != null && PlacingByHand();
     }
 }

@@ -64,7 +64,7 @@ namespace Crew.Revive
                 placed.Clear();
                 noRoom.Clear();
             }
-            if (Time.unscaledTime < nextScan || WorldLoader.instance == null || !ReviveSystem.TerminalsAreReviveStations)
+            if (Time.unscaledTime < nextScan || WorldLoader.instance == null || !(ReviveSystem.TerminalsAreReviveStations || DevHooks.Placing))
             {
                 return;
             }
@@ -131,8 +131,26 @@ namespace Crew.Revive
             return m;
         }
 
+        internal static BioChamberMarker Replace(M_Level level)
+        {
+            if (level != null && placed.TryGetValue(level, out BioChamberMarker m))
+            {
+                if (m != null) Destroy(m.gameObject);
+                placed.Remove(level);
+            }
+            noRoom.Remove(level);
+            return For(level);
+        }
+
         private static BioChamberMarker Place(M_Level level, OS_Computer_Interface terminal)
         {
+            if (HandPlaced.TryGet(level, HandPlaced.Pod, out Vector3 handPos, out Quaternion handRot))
+            {
+                BioChamberMarker byHand = Build(handPos, handRot, level.transform);
+                byHand.Level = level;
+                Plugin.Log.LogInfo($"Placed a biochamber in {level.name} at the hand-picked spot");
+                return byHand;
+            }
             Vector3 stand = terminal.playerPosition != null ? terminal.playerPosition.position : terminal.transform.position;
             if (!Physics.Raycast(stand + Vector3.up * 0.6f, Vector3.down, out RaycastHit standHit, 3f, ~0, QueryTriggerInteraction.Ignore))
             {

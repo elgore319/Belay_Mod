@@ -95,7 +95,7 @@ namespace Crew.World
             for (int i = at; i >= 0 && i > at - ShortcutSync.TerminalLookAhead; i--)
             {
                 M_Level l = branch.levelTracker[i]?.GetLevel();
-                if (l != null && (GameTerminalIn(l) != null || HasFor(l)))
+                if (l != null && ((GameTerminalIn(l) != null && !NoVote(l)) || HasFor(l)))
                 {
                     return true;
                 }
@@ -183,9 +183,32 @@ namespace Crew.World
             Instance.Place(level, anchor);
         }
 
+        internal static void Replace(M_Level level)
+        {
+            if (level != null && placed.TryGetValue(level, out VoteTerminalMarker m))
+            {
+                if (m != null) Destroy(m.gameObject);
+                placed.Remove(level);
+            }
+            noSpot.Remove(level);
+            EnsureFor(level);
+        }
+
+        // Rooms with a game terminal but no shortcut of their own; shortcuts past them get a terminal by the shortcut
+        private static readonly HashSet<string> NoVoteRoom = new HashSet<string> { "M1_Silos_SafeArea_01" };
+
+        private static bool NoVote(M_Level level)
+        {
+            return NoVoteRoom.Contains(level.name.Replace("(Clone)", "").Trim());
+        }
+
         private static bool Wants(M_Level level)
         {
-            return ShortcutSync.ShortcutsAfter(level, true).Count > 0 || (InterludeGate.IsGatedRoom(level) && InterludeGate.HasWayOn(level));
+            if (NoVote(level))
+            {
+                return false;
+            }
+            return DevHooks.Placing || ShortcutSync.ShortcutsAfter(level, true).Count > 0 || (InterludeGate.IsGatedRoom(level) && InterludeGate.HasWayOn(level));
         }
 
         private void Update()
@@ -349,6 +372,12 @@ namespace Crew.World
             {
                 return;
             }
+            if (HandPlaced.TryGet(level, HandPlaced.Vote, out Vector3 handPos, out Quaternion handRot))
+            {
+                Spawn(level, template, handPos, handRot * Upright(template.transform), true, "by hand");
+                Plugin.Log.LogInfo($"Placed a vote terminal in {level.name} at the hand-picked spot");
+                return;
+            }
             List<Vector3> centers = new List<Vector3>();
             foreach (UT_BranchGenerator g in shortcuts)
             {
@@ -408,22 +437,7 @@ namespace Crew.World
                 Plugin.Log.LogWarning($"No spot for a vote terminal in {level.name} ({(found ? bestHits + " things in the way" : "no floor")}); its shortcut can be voted on at an earlier terminal");
                 return;
             }
-            template.SetActive(false);
-            GameObject copy = Instantiate(template, bestPos, bestRot, level.transform);
-            copy.name = "Crew_VoteTerminal";
-            Vector3 mid = bestPos + bestRot * ((templateMin + templateMax) * 0.5f);
-            Vector3 size = templateMax - templateMin;
-            MakeStandOut(copy, new Bounds(mid, size), Vector3.zero);
-            VoteTerminalMarker marker = copy.AddComponent<VoteTerminalMarker>();
-            marker.Level = level;
-            marker.ByShortcut = true;
-            foreach (OS_Computer_Interface t in copy.GetComponentsInChildren<OS_Computer_Interface>(true))
-            {
-                t.computerID = "";
-                t.desktopData = EmptyDisk();
-            }
-            copy.SetActive(true);
-            placed[level] = marker;
+            Spawn(level, template, bestPos, bestRot, true, "");
             Plugin.Log.LogInfo($"Placed a vote terminal by the shortcut in {level.name} at {bestPos}" + (bestHits > 0 ? $" (touching {bestHits} things: no clear spot)" : ""));
         }
 
@@ -463,6 +477,12 @@ namespace Crew.World
 
         private void Place(M_Level level, OS_Computer_Interface anchor)
         {
+            if (HandPlaced.TryGet(level, HandPlaced.Vote, out Vector3 handPos, out Quaternion handRot))
+            {
+                Transform source = PropRoot(anchor, level);
+                Spawn(level, source.gameObject, handPos, handRot * Upright(source), false, "by hand");
+                return;
+            }
             bool keep = KeepFirstSpot.Contains(level.name);
             Transform root = PropRoot(anchor, level);
             Bounds bounds = BoundsOf(root);
@@ -553,20 +573,38 @@ namespace Crew.World
                 }
                 Plugin.Log.LogInfo($"Vote terminal in {level.name}: beside the terminal is cramped, tried {walls} spots on the wall across the room (best so far {best.What}, score {bestScore}: {bestWhy})");
             }
-            GameObject copy = Instantiate(root.gameObject, best.Position, best.Rotation, root.parent);
+            PlaceCheck.Scope = null;
+            Spawn(level, root.gameObject, best.Position, best.Rotation, false, bestScore <= 1 ? "clear" : bestWhy);
+            Plugin.Log.LogInfo($"Placed a vote terminal {best.What} {root.name} in {level.name} at {best.Position}" + (bestScore > 1 ? $" (no fully clear spot: {bestWhy})" : ""));
+        }
+
+        private static Quaternion Upright(Transform t)
+        {
+            Vector3 e = t.eulerAngles;
+            return Quaternion.Euler(e.x, 0f, e.z);
+        }
+
+        private static void Spawn(M_Level level, GameObject source, Vector3 position, Quaternion rotation, bool byShortcut, string note)
+        {
+            if (byShortcut)
+            {
+                source.SetActive(false);
+            }
+            GameObject copy = Instantiate(source, position, rotation, byShortcut ? level.transform : source.transform.parent);
             copy.name = "Crew_VoteTerminal";
-            MakeStandOut(copy, bounds, best.Shift);
             VoteTerminalMarker marker = copy.AddComponent<VoteTerminalMarker>();
             marker.Level = level;
-            marker.Note = bestScore <= 1 ? "clear" : bestWhy;
+            marker.ByShortcut = byShortcut;
+            marker.Note = note;
             foreach (OS_Computer_Interface t in copy.GetComponentsInChildren<OS_Computer_Interface>(true))
             {
                 t.computerID = "";
                 t.desktopData = EmptyDisk();
             }
+            copy.SetActive(true);
+            Physics.SyncTransforms();
+            MakeStandOut(copy, BoundsOf(copy.transform), Vector3.zero);
             placed[level] = marker;
-            PlaceCheck.Scope = null;
-            Plugin.Log.LogInfo($"Placed a vote terminal {best.What} {root.name} in {level.name} at {best.Position}" + (bestScore > 1 ? $" (no fully clear spot: {bestWhy})" : ""));
         }
 
         private static int ViewBlockers(Bounds bounds, Vector3 seat, Vector3 shift, HashSet<Collider> own)

@@ -481,13 +481,13 @@ namespace Crew.Dev
             Say("In game at " + ENT_Player.playerObject.transform.position);
         }
 
-        private static void LoadLevel(string name)
+        internal static bool LoadLevel(string name)
         {
             M_Gamemode tester = CL_AssetManager.GetGamemodeAsset("GM_Level_Tester");
             if (tester == null || CL_AssetManager.GetLevelAsset(name) == null)
             {
                 Say("Can't load " + name);
-                return;
+                return false;
             }
             List<string> args = HarmonyLib.Traverse.Create(typeof(CL_GameManager)).Field("gamemodeArgs").GetValue<List<string>>();
             args?.Clear();
@@ -495,6 +495,7 @@ namespace Crew.Dev
             CL_GameManager.gamemode = tester;
             Crew.Run.RunFlow.Instance?.HostStartingRun(tester);
             UnityEngine.SceneManagement.SceneManager.LoadScene(string.IsNullOrEmpty(tester.gamemodeScene) ? "Game-Main" : tester.gamemodeScene);
+            return true;
         }
 
         private static void TeleportTo(string arg)
