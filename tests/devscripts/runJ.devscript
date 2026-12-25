@@ -1,0 +1,9 @@
+clearflags
+log === RUN J: two-player sweep of M levels
+host
+client
+wait 5
+sweep M
+flag quit
+wait 20
+quit

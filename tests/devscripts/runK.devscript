@@ -1,0 +1,9 @@
+clearflags
+log === RUN K: two-player sweep of Campaign levels
+host
+client
+wait 5
+sweep Campaign_
+flag quit
+wait 20
+quit
