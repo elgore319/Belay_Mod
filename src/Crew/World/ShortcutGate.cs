@@ -267,8 +267,8 @@ namespace Crew.World
                         {
                             if (Shut(id) && Offered(g)) Ensure(id, g, sealOnly: false);
                             else if (reported.Add(id)) Plugin.Log.LogInfo($"Shortcut not held: {id} (shut {Shut(id)}, offered {Offered(g)})");
-                            bool undecided = Shut(id) && !ShortcutSync.VotedDown.Contains(id) && Offered(g);
-                            if (undecided && MainShutUntilVote.Contains(RoomName(level))) HoldMainWay(id, level);
+                            bool mainShut = !ShortcutSync.VotedDown.Contains(id) && ((Shut(id) && Offered(g)) || ShortcutSync.Approved.Contains(id));
+                            if (mainShut && MainShutUntilVote.Contains(RoomName(level))) HoldMainWay(id, level);
                             else LetMainWayGo(id);
                         }
                         else if (PartnerPicked(g) && !ShortcutSync.Opened.Contains(id))
@@ -312,12 +312,17 @@ namespace Crew.World
         // The coded door into the shortcut room, so nobody gets shut in there when the team picks the main way
         private static readonly HashSet<string> FirstDoorRooms = new HashSet<string> { "M1_Silos_Cold_Intro_01", "M1_Silos_Intro_01", "M1_Intro_01", "Campaign_Interlude_Silo_To_Pipeworks_01" };
 
-        // Rooms where the main way stays shut until the team has voted
         private static readonly HashSet<string> reported = new HashSet<string>();
 
+        // Rooms where the main way stays shut until the vote, and for good if the team takes the shortcut
         private static readonly HashSet<string> MainShutUntilVote = new HashSet<string> { "M1_Silos_Cold_Intro_01", "M1_Silos_Intro_01", "M1_Intro_01" };
 
         private static readonly Dictionary<string, (List<UT_Door> doors, GameObject seal)> mainHolds = new Dictionary<string, (List<UT_Door>, GameObject)>();
+
+        // The open seal door on the way to the main vent
+        private const string MainDoor = "Door_Vent_01_EmergencySeal";
+
+        internal static bool MainHeld => mainHolds.Count > 0;
 
         private static string RoomName(M_Level level) => level != null ? level.name.Replace("(Clone)", "").Trim() : "";
 
@@ -327,8 +332,11 @@ namespace Crew.World
             {
                 return;
             }
-            GameObject seal = ShortcutSync.PlaceBarrier(level.GetLevelExit(), level, "main");
-            mainHolds[id] = (new List<UT_Door>(), seal);
+            List<UT_Door> doors = level.GetComponentsInChildren<UT_Door>(true)
+                .Where(d => d.transform.parent != null && d.transform.parent.name == MainDoor).ToList();
+            ShortcutDoors.Hold(doors, new Component[0]);
+            GameObject seal = doors.Count == 0 ? ShortcutSync.PlaceBarrier(level.GetLevelExit(), level, "main") : null;
+            mainHolds[id] = (doors, seal);
             Plugin.Log.LogInfo($"Holding the main way in {level.name} shut until the team votes: {id}");
         }
 

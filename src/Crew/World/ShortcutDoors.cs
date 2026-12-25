@@ -810,6 +810,14 @@ namespace Crew.World
             try { return amount <= ShortcutDoors.DoorAmount(__instance); } catch { return false; }
         }
 
+        // Code terminals wait for the vote, or a code typed early is spent on a door that can't open
+        [HarmonyPatch(typeof(App_Unlocker), "InputKey")]
+        [HarmonyPatch(typeof(App_Unlocker), "CheckPassword")]
+        [HarmonyPatch(typeof(App_Unlocker), "CheckAuthorize")]
+        [HarmonyPatch(typeof(App_Unlocker), "Unlock")]
+        [HarmonyPrefix]
+        private static bool CodeTerminal(App_Unlocker __instance) => !ShortcutGate.UndecidedIn(__instance.GetComponentInParent<M_Level>()).Any(ShortcutGate.Offered);
+
         [HarmonyPatch(typeof(UT_PathMover), nameof(UT_PathMover.StartMove))]
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)]
