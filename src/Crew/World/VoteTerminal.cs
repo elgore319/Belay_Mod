@@ -345,7 +345,7 @@ namespace Crew.World
             try
             {
                 Bounds b = BoundsOf(root);
-                Quaternion inv = Quaternion.Inverse(root.rotation);
+                Quaternion inv = Quaternion.Inverse(Quaternion.Euler(0f, root.eulerAngles.y, 0f));
                 Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
                 for (int i = 0; i < 8; i++)
                 {
@@ -363,6 +363,7 @@ namespace Crew.World
                 DontDestroyOnLoad(templateHolder);
                 template = Instantiate(root.gameObject, templateHolder.transform);
                 template.name = root.name;
+                template.transform.localRotation = inv * root.rotation;
                 Plugin.Log.LogInfo($"Kept a copy of {root.name} to place vote terminals in levels without a terminal");
             }
             catch (System.Exception e)
@@ -404,7 +405,8 @@ namespace Crew.World
                         continue;
                     }
                     Transform root = PropRoot(t, prefab);
-                    Matrix4x4 toRoot = Matrix4x4.TRS(root.position, root.rotation, Vector3.one).inverse;
+                    Quaternion yaw = Quaternion.Euler(0f, root.eulerAngles.y, 0f);
+                    Matrix4x4 toRoot = Matrix4x4.TRS(root.position, yaw, Vector3.one).inverse;
                     Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
                     foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(true))
                     {
@@ -431,7 +433,7 @@ namespace Crew.World
                     template = Instantiate(root.gameObject, templateHolder.transform);
                     template.name = root.name;
                     template.transform.localPosition = Vector3.zero;
-                    template.transform.localRotation = root.rotation;
+                    template.transform.localRotation = Quaternion.Inverse(yaw) * root.rotation;
                     Plugin.Log.LogInfo($"Kept a copy of {root.name} from {room} to place vote terminals before the first terminal");
                     return;
                 }
@@ -509,7 +511,7 @@ namespace Crew.World
                 Plugin.Log.LogWarning($"No spot for a vote terminal in {level.name} ({(found ? bestHits + " things in the way" : "no floor")}); its shortcut can be voted on at an earlier terminal");
                 return;
             }
-            Spawn(level, template, bestPos, bestRot, true, "");
+            Spawn(level, template, bestPos, bestRot * template.transform.localRotation, true, "");
             Plugin.Log.LogInfo($"Placed a vote terminal by the shortcut in {level.name} at {bestPos}" + (bestHits > 0 ? $" (touching {bestHits} things: no clear spot)" : ""));
         }
 

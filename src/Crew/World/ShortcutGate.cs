@@ -35,6 +35,7 @@ namespace Crew.World
             ("S3_BodyCavity_", null),
             ("M5_Nest_I4_Skip_To_", null),
             ("M3_Habitation_Lab_", "Ladder Branch Generator"),
+            ("M4_Abyss_Endless_Start_", null),
         };
 
         internal static void Clear()
@@ -44,6 +45,10 @@ namespace Crew.World
                 Release(id);
             }
             holds.Clear();
+            foreach (string id in mainHolds.Keys.ToList())
+            {
+                LetMainWayGo(id);
+            }
             gensByLevel.Clear();
             votable.Clear();
             firing.Clear();
@@ -256,6 +261,9 @@ namespace Crew.World
                         if (IsVotable(g))
                         {
                             if (Shut(id) && Offered(g)) Ensure(id, g, sealOnly: false);
+                            bool undecided = Shut(id) && !ShortcutSync.VotedDown.Contains(id) && Offered(g);
+                            if (undecided && MainShutUntilVote.Contains(RoomName(level))) HoldMainWay(id, level);
+                            else LetMainWayGo(id);
                         }
                         else if (PartnerPicked(g) && !ShortcutSync.Opened.Contains(id))
                         {
@@ -274,6 +282,10 @@ namespace Crew.World
                         Release(id);
                     }
                 }
+                foreach (string id in mainHolds.Keys.Where(k => !seen.Contains(k)).ToList())
+                {
+                    LetMainWayGo(id);
+                }
                 ReopenFissures();
                 Rearm();
                 gensByLevel.Keys.Where(l => l == null).ToList().ForEach(l => gensByLevel.Remove(l));
@@ -289,6 +301,67 @@ namespace Crew.World
         {
             return d != null && d.name.IndexOf("Apparition", System.StringComparison.OrdinalIgnoreCase) < 0
                 && d.transform.parent != null && d.transform.parent.name.IndexOf("Apparition", System.StringComparison.OrdinalIgnoreCase) < 0;
+        }
+
+        // The coded door into the shortcut room, so nobody gets shut in there when the team picks the main way
+        private static readonly Dictionary<string, string> FirstDoor = new Dictionary<string, string>
+        {
+            ["M1_Intro_01"] = "Entities/Props/Door_Vent_01/Door_Habitation_Room_01",
+            ["Campaign_Interlude_Silo_To_Pipeworks_01"] = "ChuteEntrance/Door_Vent_01/Door_Habitation_Room_01",
+        };
+
+        // Rooms where the main way stays shut until the team has voted
+        private static readonly HashSet<string> MainShutUntilVote = new HashSet<string> { "M1_Intro_01" };
+
+        private static readonly Dictionary<string, (List<UT_Door> doors, GameObject seal)> mainHolds = new Dictionary<string, (List<UT_Door>, GameObject)>();
+
+        private static string RoomName(M_Level level) => level != null ? level.name.Replace("(Clone)", "").Trim() : "";
+
+        private static void HoldMainWay(string id, M_Level level)
+        {
+            if (mainHolds.ContainsKey(id) || level == null)
+            {
+                return;
+            }
+            WorldLoader.BranchInfo branch = WorldLoader.instance.GetBranchOfLevel(level);
+            int at = branch?.levelTracker != null ? branch.levelTracker.FindIndex(l => l != null && l.GetLevel() == level) : -1;
+            M_Level next = at >= 0 && at + 1 < branch.levelTracker.Count ? branch.levelTracker[at + 1]?.GetLevel() : null;
+            List<UT_Door> doors = new List<UT_Door>();
+            Transform entrance = next != null ? next.GetLevelEntrance() : null;
+            if (entrance != null)
+            {
+                UT_Door first = next.GetComponentsInChildren<UT_Door>(true)
+                    .Where(d => RealDoor(d) && (ShortcutDoors.DoorPoint(d.transform) - entrance.position).sqrMagnitude < 25f * 25f)
+                    .OrderBy(d => (ShortcutDoors.DoorPoint(d.transform) - entrance.position).sqrMagnitude)
+                    .FirstOrDefault();
+                if (first != null) doors.Add(first);
+            }
+            GameObject seal = null;
+            if (doors.Count > 0)
+            {
+                ShortcutDoors.Hold(doors, new Component[0]);
+            }
+            else if (next == null)
+            {
+                return; // the way on isn't built yet
+            }
+            else
+            {
+                seal = ShortcutSync.PlaceBarrier(level.GetLevelExit(), level, "main");
+            }
+            mainHolds[id] = (doors, seal);
+            Plugin.Log.LogInfo($"Holding the main way in {level.name} shut until the team votes: " + (doors.Count > 0 ? doors[0].name + " in " + next.name : "seal at the exit"));
+        }
+
+        private static void LetMainWayGo(string id)
+        {
+            if (!mainHolds.TryGetValue(id, out (List<UT_Door> doors, GameObject seal) h))
+            {
+                return;
+            }
+            mainHolds.Remove(id);
+            ShortcutDoors.Unhold(h.doors, new Component[0]);
+            if (h.seal != null) Object.Destroy(h.seal);
         }
 
         private static readonly HashSet<string> SharedContainers = new HashSet<string> { "Scripting", "Entities", "Props", "Dev" };
@@ -331,6 +404,11 @@ namespace Crew.World
                     HashSet<Component> chain = Wiring.ShortcutChain(g, level);
                     hold.Doors.AddRange(chain.OfType<UT_Door>().Where(RealDoor));
                     hold.Movers.AddRange(chain.Where(c => c is UT_PathMover || c is UT_Platform || c is UT_SimpleAnimatorController));
+                    if (FirstDoor.TryGetValue(RoomName(level), out string firstPath))
+                    {
+                        UT_Door first = level.transform.Find(firstPath)?.GetComponent<UT_Door>();
+                        if (first != null && !hold.Doors.Contains(first)) hold.Doors.Add(first);
+                    }
                     Transform root = ShortcutDoors.ShortcutRoot(g, level.transform);
                     if (root != g.transform && !SharedContainers.Contains(root.name))
                     {
