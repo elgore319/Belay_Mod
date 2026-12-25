@@ -1,1 +1,16 @@
 # room kind x y z yaw   (position and yaw relative to the room, kind is vote or pod)
+Campaign_Interlude_Abyss_To_Nest_01_Prison pod 7.28 -8 37.59 270
+Campaign_Interlude_Abyss_To_Nest_01_SafeArea pod -44.052 0 -32.72 180
+Campaign_Interlude_Chute_To_Habitation pod 7.124 -2.48 63.281 180
+Campaign_Interlude_Diver_To_Nest_SafeArea_01 pod -4.952 -0.014 -5.28 360
+Campaign_Interlude_Duct_To_Abyss_01 pod 5.921 0.002 -2.28 0
+Campaign_Interlude_Habitation_To_Abyss_01 pod -7.022 0.03 -36.885 90
+Campaign_Interlude_Nest_To_Core_01_SafeArea pod 30.369 1 -3.401 127.5
+Campaign_Interlude_Silo_To_Pipeworks_01 pod -3.499 52.759 25.915 0
+Campaign_Interlude_Sink_To_Pipeworks_01 pod 27.945 2 -4.345 330.3
+M1_Silos_SafeArea_01 pod 7.611 0.154 -4.421 300.9
+M2_Pipeworks_Break_01 pod -6.549 16.133 -11.939 180
+M3_Habitation_Lab_Lobby pod -25.28 2.3 74.975 90
+M3_Habitation_Shaft_Intro pod -8.28 -4.494 35.49 90
+MX_Chimney_Interlude_01 pod 2.362 44.999 -14.736 278.4
+MX_Chimney_LoopRoom_01 pod -5.113 6 6.82 0

@@ -362,7 +362,7 @@ namespace Crew.World
             }
             if (HandPlaced.TryGet(level, HandPlaced.Vote, out Vector3 handPos, out Quaternion handRot))
             {
-                Spawn(level, template, handPos, handRot, true, "by hand");
+                Spawn(level, template, handPos, handRot * Upright(template.transform), true, "by hand");
                 Plugin.Log.LogInfo($"Placed a vote terminal in {level.name} at the hand-picked spot");
                 return;
             }
@@ -467,7 +467,8 @@ namespace Crew.World
         {
             if (HandPlaced.TryGet(level, HandPlaced.Vote, out Vector3 handPos, out Quaternion handRot))
             {
-                Spawn(level, PropRoot(anchor, level).gameObject, handPos, handRot, false, "by hand");
+                Transform source = PropRoot(anchor, level);
+                Spawn(level, source.gameObject, handPos, handRot * Upright(source), false, "by hand");
                 return;
             }
             bool keep = KeepFirstSpot.Contains(level.name);
@@ -563,6 +564,12 @@ namespace Crew.World
             PlaceCheck.Scope = null;
             Spawn(level, root.gameObject, best.Position, best.Rotation, false, bestScore <= 1 ? "clear" : bestWhy);
             Plugin.Log.LogInfo($"Placed a vote terminal {best.What} {root.name} in {level.name} at {best.Position}" + (bestScore > 1 ? $" (no fully clear spot: {bestWhy})" : ""));
+        }
+
+        private static Quaternion Upright(Transform t)
+        {
+            Vector3 e = t.eulerAngles;
+            return Quaternion.Euler(e.x, 0f, e.z);
         }
 
         private static void Spawn(M_Level level, GameObject source, Vector3 position, Quaternion rotation, bool byShortcut, string note)

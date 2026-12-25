@@ -47,6 +47,7 @@ namespace Crew.Dev
         private float faceOffset;
         private float baseYaw;
         private float turn;
+        private Quaternion tilt;
         private Vector3 heldFrom;
         private Quaternion heldFromRotation;
 
@@ -341,6 +342,7 @@ namespace Crew.Dev
                 if (!(r is ParticleSystemRenderer) && !(r is LineRenderer)) lowest = Mathf.Min(lowest, r.bounds.min.y);
             }
             floorOffset = t.position.y - lowest;
+            tilt = Upright(t);
             faceOffset = 0f;
             if (kind == HandPlaced.Vote)
             {
@@ -397,7 +399,14 @@ namespace Crew.Dev
                 point = floor.point;
             }
             float yaw = baseYaw + turn + (heldKind == HandPlaced.Vote ? faceOffset : 0f);
-            held.SetPositionAndRotation(point + Vector3.up * floorOffset, Quaternion.Euler(0f, yaw, 0f));
+            held.SetPositionAndRotation(point + Vector3.up * floorOffset, Quaternion.Euler(0f, yaw, 0f) * tilt);
+        }
+
+        // Game props are often modelled lying down and stood up by their root's rotation, so keep that part
+        private static Quaternion Upright(Transform t)
+        {
+            Vector3 e = t.eulerAngles;
+            return Quaternion.Euler(e.x, 0f, e.z);
         }
 
         private float HalfDepth()
