@@ -319,26 +319,34 @@ namespace Crew.World
 
         private static readonly Dictionary<string, (List<UT_Door> doors, GameObject seal)> mainHolds = new Dictionary<string, (List<UT_Door>, GameObject)>();
 
-        // The open seal door on the way to the main vent
-        private const string MainDoor = "Door_Vent_01_EmergencySeal";
-
         internal static bool MainHeld => mainHolds.Count > 0;
 
         private static string RoomName(M_Level level) => level != null ? level.name.Replace("(Clone)", "").Trim() : "";
 
+        // The hatch over the level exit is a door in the next piece, so look for it again until it's loaded
         private static void HoldMainWay(string id, M_Level level)
         {
-            if (mainHolds.ContainsKey(id) || level == null || level.GetLevelExit() == null)
+            Transform exit = level != null ? level.GetLevelExit() : null;
+            if (exit == null)
             {
                 return;
             }
-            List<UT_Door> doors = level.GetComponentsInChildren<UT_Door>(true)
-                .Where(d => d.transform.parent != null && d.transform.parent.name == MainDoor).ToList();
-            ShortcutDoors.Hold(doors, new Component[0]);
-            GameObject seal = doors.Count == 0 ? ShortcutSync.PlaceBarrier(level.GetLevelExit(), level, "main") : null;
-            mainHolds[id] = (doors, seal);
-            Plugin.Log.LogInfo($"Holding the main way in {level.name} shut until the team votes: {id}");
+            if (!mainHolds.TryGetValue(id, out (List<UT_Door> doors, GameObject seal) h))
+            {
+                h = (new List<UT_Door>(), null);
+                mainHolds[id] = h;
+                Plugin.Log.LogInfo($"Holding the main way in {level.name} shut until the team votes: {id}");
+            }
+            foreach (UT_Door d in Object.FindObjectsByType<UT_Door>(FindObjectsSortMode.None))
+            {
+                if (d == null || h.doors.Contains(d) || !RealDoor(d) || (d.transform.position - exit.position).sqrMagnitude > MainHatchReach * MainHatchReach) continue;
+                h.doors.Add(d);
+                ShortcutDoors.Hold(new[] { d }, new Component[0]);
+                Plugin.Log.LogInfo($"Holding the main hatch shut: {d.transform.parent?.name}/{d.name}");
+            }
         }
+
+        private const float MainHatchReach = 6f;
 
         private static void LetMainWayGo(string id)
         {
@@ -349,6 +357,22 @@ namespace Crew.World
             mainHolds.Remove(id);
             ShortcutDoors.Unhold(h.doors, new Component[0]);
             if (h.seal != null) Object.Destroy(h.seal);
+            DoorSync.Applying = true;
+            try
+            {
+                foreach (UT_Door d in h.doors)
+                {
+                    if (d != null && d.isActiveAndEnabled && !ShortcutDoors.IsLocked(d) && ShortcutSync.VotedDown.Contains(id)) d.Open();
+                }
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't reopen the main hatch: " + e.Message);
+            }
+            finally
+            {
+                DoorSync.Applying = false;
+            }
         }
 
         private static readonly HashSet<string> SharedContainers = new HashSet<string> { "Scripting", "Entities", "Props", "Dev" };
