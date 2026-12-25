@@ -353,6 +353,8 @@ namespace Crew.World
         }
 
         private const float MainHatchReach = 6f;
+
+        internal static bool UnderHeldHatch(Component zone) => zone != null && HeldHatches.Any(h => h != null && zone.transform.IsChildOf(h.transform));
         internal static readonly HashSet<UT_SimpleAnimatorController> HeldHatches = new HashSet<UT_SimpleAnimatorController>();
         private static readonly HashSet<UT_SimpleAnimatorController> shutHatches = new HashSet<UT_SimpleAnimatorController>();
         private static readonly Dictionary<string, List<UT_SimpleAnimatorController>> mainHatches = new Dictionary<string, List<UT_SimpleAnimatorController>>();

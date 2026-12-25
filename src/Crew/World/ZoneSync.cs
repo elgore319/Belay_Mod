@@ -281,6 +281,11 @@ namespace Crew.World
         [HarmonyPrefix]
         private static bool Prefix(UT_TriggerZone __instance, Collider other)
         {
+            // Under the vote-held Silos hatch the climbers are "below a shut hatch", which would set the mass on them
+            if (ShortcutGate.UnderHeldHatch(__instance))
+            {
+                return false;
+            }
             if (!ZoneSync.Live || ZoneSync.Instance == null || other == null || DoorSync.Applying)
             {
                 return true;
