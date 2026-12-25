@@ -1,0 +1,23 @@
+waitflag lit
+wait 3
+waitgame 90
+wait 3
+lookteam 2.5
+wait 2
+shot i1-client-sees-light
+team
+flag csawlight
+waitflag hostdead
+die
+wait 4
+flag cdead
+waitflag restarted
+wait 5
+whoami
+team
+shot i2-client-above-host
+wait 2
+shot i3-client-above-host
+flag cchecked
+waitflag quit
+quit
