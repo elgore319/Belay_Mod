@@ -1,0 +1,1 @@
+# room kind x y z yaw   (position and yaw relative to the room, kind is vote or pod)

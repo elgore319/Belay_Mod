@@ -54,6 +54,7 @@ namespace Crew
             host.AddComponent<Bot.TestBot>();
             host.AddComponent<Dev.PlacementPhotos>();
             host.AddComponent<Dev.DevScript>();
+            host.AddComponent<Dev.PlacementEditor>();
             // Unattended runs launch without focus, and the game pauses without it
             if (System.IO.File.Exists(System.IO.Path.Combine(Paths.ConfigPath, "Crew.devscript"))
                 || System.IO.File.Exists(System.IO.Path.Combine(Paths.ConfigPath, "Crew.phototour")))

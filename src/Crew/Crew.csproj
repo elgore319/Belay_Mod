@@ -66,6 +66,10 @@
     <InternalsVisibleTo Include="CrewDevTools" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="World\Placements.txt" LogicalName="Crew.Placements.txt" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(ModSite)' == 'true'">
     <Compile Remove="UI\Updater.cs" />
   </ItemGroup>

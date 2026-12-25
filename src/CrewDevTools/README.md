@@ -6,6 +6,7 @@ What it adds:
 
 - The dev menu, **Ctrl + Shift + F9**: Teleport (god mode, fly, teleport), Tilesets, Bots.
 - Test bots (Bots page) and the bot POV window (F8).
+- The placement editor (Place page): load a terminal room, pick up its vote terminal or biochamber with G, set it down with G and lock it with L. Locked spots are saved to `BepInEx/config/Crew.placements`. Copy that file's lines into `src/Crew/World/Placements.txt` to ship them in Crew.
 - The local test client: a second copy of the game on the same PC that joins your game without Steam (Bots page > "Open test client window"; F9 in that window toggles autopilot).
 
 ## Build
