@@ -859,7 +859,11 @@ namespace Crew.World
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)]
         private static bool Animate(UT_SimpleAnimatorController __instance, string s)
-            => s == null || s.EndsWith(":false", System.StringComparison.OrdinalIgnoreCase) || !ShortcutDoors.IsLocked(__instance);
+        {
+            // A held hatch only opens by "close:false"
+            if (s != null && ShortcutGate.HeldHatches.Contains(__instance)) return !s.Equals("close:false", System.StringComparison.OrdinalIgnoreCase);
+            return s == null || s.EndsWith(":false", System.StringComparison.OrdinalIgnoreCase) || !ShortcutDoors.IsLocked(__instance);
+        }
     }
 
     [DefaultExecutionOrder(10000)]

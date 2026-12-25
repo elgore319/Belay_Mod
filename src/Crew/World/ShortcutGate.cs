@@ -323,7 +323,7 @@ namespace Crew.World
 
         private static string RoomName(M_Level level) => level != null ? level.name.Replace("(Clone)", "").Trim() : "";
 
-        // The hatch over the level exit is a door in the next piece, so look for it again until it's loaded
+        // The round hatch over the exit is the next level's SiloDoor, so look for it again until it's loaded
         private static void HoldMainWay(string id, M_Level level)
         {
             Transform exit = level != null ? level.GetLevelExit() : null;
@@ -335,18 +335,48 @@ namespace Crew.World
             {
                 h = (new List<UT_Door>(), null);
                 mainHolds[id] = h;
+                mainHatches[id] = new List<UT_SimpleAnimatorController>();
                 Plugin.Log.LogInfo($"Holding the main way in {level.name} shut until the team votes: {id}");
             }
-            foreach (UT_Door d in Object.FindObjectsByType<UT_Door>(FindObjectsSortMode.None))
+            List<UT_SimpleAnimatorController> hatches = mainHatches[id];
+            foreach (UT_SimpleAnimatorController a in Object.FindObjectsByType<UT_SimpleAnimatorController>(FindObjectsSortMode.None))
             {
-                if (d == null || h.doors.Contains(d) || !RealDoor(d) || (d.transform.position - exit.position).sqrMagnitude > MainHatchReach * MainHatchReach) continue;
-                h.doors.Add(d);
-                ShortcutDoors.Hold(new[] { d }, new Component[0]);
-                Plugin.Log.LogInfo($"Holding the main hatch shut: {d.transform.parent?.name}/{d.name}");
+                if (a == null || hatches.Contains(a) || !a.name.StartsWith("SiloDoor") || (a.transform.position - exit.position).sqrMagnitude > MainHatchReach * MainHatchReach) continue;
+                hatches.Add(a);
+                HeldHatches.Add(a);
+                Plugin.Log.LogInfo($"Holding the main hatch shut: {a.transform.parent?.name}/{a.name}");
+            }
+            foreach (UT_SimpleAnimatorController a in hatches)
+            {
+                if (a != null && !shutHatches.Contains(a) && a.isActiveAndEnabled) SetHatch(a, shut: true);
             }
         }
 
         private const float MainHatchReach = 6f;
+        internal static readonly HashSet<UT_SimpleAnimatorController> HeldHatches = new HashSet<UT_SimpleAnimatorController>();
+        private static readonly HashSet<UT_SimpleAnimatorController> shutHatches = new HashSet<UT_SimpleAnimatorController>();
+        private static readonly Dictionary<string, List<UT_SimpleAnimatorController>> mainHatches = new Dictionary<string, List<UT_SimpleAnimatorController>>();
+
+        private static void SetHatch(UT_SimpleAnimatorController a, bool shut)
+        {
+            bool held = HeldHatches.Remove(a);
+            DoorSync.Applying = true;
+            try
+            {
+                a.SetAnimatorBool(shut ? "close:true" : "close:false");
+                if (shut) shutHatches.Add(a);
+                else shutHatches.Remove(a);
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Couldn't move the main hatch: " + e.Message);
+            }
+            finally
+            {
+                DoorSync.Applying = false;
+                if (held) HeldHatches.Add(a);
+            }
+        }
 
         private static void LetMainWayGo(string id)
         {
@@ -355,6 +385,15 @@ namespace Crew.World
                 return;
             }
             mainHolds.Remove(id);
+            if (mainHatches.TryGetValue(id, out List<UT_SimpleAnimatorController> hatches))
+            {
+                mainHatches.Remove(id);
+                foreach (UT_SimpleAnimatorController a in hatches)
+                {
+                    HeldHatches.Remove(a);
+                    if (a != null && shutHatches.Contains(a) && ShortcutSync.VotedDown.Contains(id)) SetHatch(a, shut: false);
+                }
+            }
             ShortcutDoors.Unhold(h.doors, new Component[0]);
             if (h.seal != null) Object.Destroy(h.seal);
             DoorSync.Applying = true;
