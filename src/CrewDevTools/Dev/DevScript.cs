@@ -17,6 +17,7 @@ namespace Crew.Dev
         private bool running;
         private readonly HashSet<string> seen = new HashSet<string>();
         private readonly List<string> fresh = new List<string>();
+        private readonly Dictionary<string, int> sinceFlush = new Dictionary<string, int>();
 
         private void FlushNew()
         {
@@ -27,6 +28,11 @@ namespace Crew.Dev
                     Say("  NEW ERROR: " + e);
                 }
                 fresh.Clear();
+                foreach (KeyValuePair<string, int> e in sinceFlush)
+                {
+                    Say($"  {e.Value}x {e.Key}");
+                }
+                sinceFlush.Clear();
             }
         }
 
@@ -46,6 +52,8 @@ namespace Crew.Dev
                     lock (seen)
                     {
                         string key = text.Length > 160 ? text.Substring(0, 160) : text;
+                        sinceFlush.TryGetValue(key, out int count);
+                        sinceFlush[key] = count + 1;
                         if (!seen.Contains(key) && seen.Count < 2000)
                         {
                             seen.Add(key);

@@ -1298,8 +1298,10 @@ namespace Crew.Bot
             try
             {
                 string exe = BepInEx.Paths.ExecutablePath;
+                // Own Unity log, so the copy doesn't rotate away the host's Player.log
+                string log = System.IO.Path.Combine(Application.persistentDataPath, "Player-testclient.log");
                 System.Diagnostics.ProcessStartInfo start = new System.Diagnostics.ProcessStartInfo(exe,
-                    LoopbackLink.CommandLineFlag + " -screen-fullscreen 0 -window-mode windowed -screen-width 960 -screen-height 540")
+                    LoopbackLink.CommandLineFlag + " -screen-fullscreen 0 -window-mode windowed -screen-width 960 -screen-height 540 -logFile \"" + log + "\"")
                 {
                     UseShellExecute = false,
                     WorkingDirectory = System.IO.Path.GetDirectoryName(exe),
