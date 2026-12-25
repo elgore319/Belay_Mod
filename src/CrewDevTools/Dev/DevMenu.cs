@@ -1,6 +1,5 @@
 using HarmonyLib;
 using System.Collections.Generic;
-using Crew.Net;
 using Crew.Players;
 using Steamworks;
 using UnityEngine;
@@ -31,107 +30,6 @@ namespace Crew.Dev
             }
             TilesetPicker.Tick();
             TickPendingTeleport(player);
-            TickShortcutTrip(player);
-        }
-
-        private static readonly (string label, string room, string path)[] Shortcuts =
-        {
-            ("Expulsion chute", "Campaign_Interlude_Silo_To_Pipeworks_01", "ChuteEntrance/Scripting/Tangled Sink Generator"),
-            ("Rotten duct", "M3_Habitation_Shaft_Intro", "Scripting/Trigger - Shortcut Generator"),
-            ("Hadal diver", "Campaign_Interlude_Habitation_To_Abyss_01", "Exterior/HadalDiver"),
-            ("Prison hot zone", "Campaign_Interlude_Abyss_To_Nest_01_Prison", "Scripting/Subregion Generators/Hot Zone Generator"),
-            ("Lost Pier fissure", "M4_Abyss_Endless_Start_01", "ENV_DeltaFissure/FX_DeltaFissure_01/Lost Pier Trigger"),
-        };
-
-        private static (string room, string path, string label) trip;
-        private static float tripUntil;
-
-        private static void DrawShortcuts(ENT_Player player)
-        {
-            GUILayout.Space(4);
-            GUILayout.Label("Shortcuts (loads the room on its own if it isn't here)");
-            foreach ((string label, string room, string path) in Shortcuts)
-            {
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(label);
-                if (GUILayout.Button("Go", GUILayout.Width(50)))
-                {
-                    M_Level level = LoadedLevel(room);
-                    if (level != null)
-                    {
-                        Teleport(player, NearShortcut(level, path), "At the " + label);
-                    }
-                    else if (!NetSession.Instance.InLobby || NetSession.Instance.IsHost)
-                    {
-                        trip = (room, path, label);
-                        tripUntil = Time.unscaledTime + 60f;
-                        DevScript.LoadLevel(room);
-                    }
-                    else
-                    {
-                        Done("Only the lobby host can load " + room);
-                    }
-                }
-                GUILayout.EndHorizontal();
-            }
-        }
-
-        private static void TickShortcutTrip(ENT_Player player)
-        {
-            if (trip.room == null)
-            {
-                return;
-            }
-            if (Time.unscaledTime > tripUntil)
-            {
-                trip = default;
-                return;
-            }
-            if (player == null || player.dead || !CL_GameManager.IsInGame())
-            {
-                return;
-            }
-            M_Level level = LoadedLevel(trip.room);
-            if (level == null)
-            {
-                return;
-            }
-            Teleport(player, NearShortcut(level, trip.path), "At the " + trip.label);
-            trip = default;
-        }
-
-        private static M_Level LoadedLevel(string room)
-        {
-            foreach (M_Level level in Object.FindObjectsByType<M_Level>(FindObjectsSortMode.None))
-            {
-                if (level != null && level.gameObject.activeInHierarchy && level.name.Replace("(Clone)", "").Trim() == room)
-                {
-                    return level;
-                }
-            }
-            return null;
-        }
-
-        // A few metres short of the trigger, on the floor, so arriving doesn't set it off
-        private static Vector3 NearShortcut(M_Level level, string path)
-        {
-            Transform t = level.transform.Find(path);
-            if (t == null)
-            {
-                return LevelStart(level);
-            }
-            Vector3 start = LevelStart(level);
-            Vector3 back = Vector3.ProjectOnPlane(start - t.position, Vector3.up);
-            back = back.sqrMagnitude > 0.01f ? back.normalized : Vector3.forward;
-            foreach (float d in new[] { 4f, 6f, 8f, 3f })
-            {
-                Vector3 from = t.position + back * d + Vector3.up * 3f;
-                if (Physics.Raycast(from, Vector3.down, out RaycastHit hit, 12f, ~0, QueryTriggerInteraction.Ignore))
-                {
-                    return hit.point + Vector3.up * 1f;
-                }
-            }
-            return start;
         }
 
         private static void TickPendingTeleport(ENT_Player player)
@@ -246,7 +144,6 @@ namespace Crew.Dev
 
             DrawTeammates(player);
             DrawVoteTerminals(player);
-            DrawShortcuts(player);
 
             GUILayout.Space(4);
             GUILayout.Label("Levels on this path (top is highest)");
