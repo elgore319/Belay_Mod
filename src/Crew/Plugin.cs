@@ -90,6 +90,7 @@ namespace Crew
             gameObject.AddComponent<VoteTerminal>();
             gameObject.AddComponent<Revive.BioChambers>();
             gameObject.AddComponent<AreaVote>();
+            gameObject.AddComponent<MapSync>();
             gameObject.AddComponent<ZoneSync>();
             gameObject.AddComponent<WorldEvents>();
             gameObject.AddComponent<HostSpawns>();
@@ -97,10 +98,12 @@ namespace Crew
             gameObject.AddComponent<LevelDamage>();
             gameObject.AddComponent<LevelLists>();
             gameObject.AddComponent<FlagSync>();
+            gameObject.AddComponent<LadderNightmareSync>();
             gameObject.AddComponent<MotherSync>();
             gameObject.AddComponent<ThrownSync>();
             gameObject.AddComponent<GrabSync>();
             gameObject.AddComponent<ItemFx>();
+            gameObject.AddComponent<ItemEffects>();
             gameObject.AddComponent<Blasts>();
             gameObject.AddComponent<LevelPulses>();
             gameObject.AddComponent<GantryCells>();
