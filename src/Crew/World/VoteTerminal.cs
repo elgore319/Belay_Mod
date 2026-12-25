@@ -458,8 +458,12 @@ namespace Crew.World
             return n;
         }
 
+        // Rooms where the original scoring already found the right spot
+        private static readonly HashSet<string> KeepFirstSpot = new HashSet<string> { "Campaign_Interlude_Silo_To_Pipeworks_01" };
+
         private void Place(M_Level level, OS_Computer_Interface anchor)
         {
+            bool keep = KeepFirstSpot.Contains(level.name);
             Transform root = PropRoot(anchor, level);
             Bounds bounds = BoundsOf(root);
             PlaceCheck.Scope = level;
@@ -495,10 +499,10 @@ namespace Crew.World
             string bestWhy = "";
             foreach (float k in new[] { 1f, -1f, 1.15f, -1.15f, 1.35f, -1.35f, 1.6f, -1.6f, 2f, -2f, 2.5f, -2.5f })
             {
-                foreach (float push in new[] { 0f, 0.25f, 0.5f, 0.75f })
+                foreach (float push in keep ? new[] { 0f } : new[] { 0f, 0.25f, 0.5f, 0.75f })
                 {
                     Vector3 shift = right * (width + 0.25f) * k - back * push;
-                    int score = Score(level, bounds, shift, own, seatOff, back, right, width, hadWall, wallGap, baseFloor, out float lift, out string why);
+                    int score = Score(level, bounds, shift, own, seatOff, back, right, width, hadWall, wallGap, baseFloor, keep, out float lift, out string why);
                     if (push > 0f) score += 1;
                     if (score < bestScore)
                     {
@@ -517,7 +521,7 @@ namespace Crew.World
                     break;
                 }
             }
-            if (bestScore > 1)
+            if (bestScore > 1 && !keep)
             {
                 Quaternion turn = Quaternion.AngleAxis(180f, Vector3.up);
                 Vector3? farSeat = seatOff != null ? turn * seatOff.Value : (Vector3?)null;
@@ -534,7 +538,7 @@ namespace Crew.World
                     foreach (float k in new[] { 0f, 0.5f, -0.5f, 1f, -1f })
                     {
                         Vector3 shift = farCenter - bounds.center - right * (width + 0.25f) * k;
-                        int score = Score(level, bounds, shift, own, farSeat, -back, -right, width, hadWall, wallGap, baseFloor, out float lift, out string why);
+                        int score = Score(level, bounds, shift, own, farSeat, -back, -right, width, hadWall, wallGap, baseFloor, false, out float lift, out string why);
                         if (score < bestScore)
                         {
                             shift += Vector3.up * lift;
@@ -596,7 +600,7 @@ namespace Crew.World
         }
 
         private static int Score(M_Level level, Bounds bounds, Vector3 shift, HashSet<Collider> own, Vector3? seatOff, Vector3 back,
-            Vector3 right, float width, bool hadWall, float wallGap, float baseFloor, out float lift, out string why)
+            Vector3 right, float width, bool hadWall, float wallGap, float baseFloor, bool keep, out float lift, out string why)
         {
             int score = 0;
             List<string> reasons = new List<string>();
@@ -622,10 +626,10 @@ namespace Crew.World
             int solid = PlaceCheck.Overlaps(center, half, Quaternion.identity, own);
             if (solid > 0)
             {
-                score += 25 * solid;
+                score += (keep ? 10 : 25) * solid;
                 reasons.Add($"{solid} things in the way");
             }
-            int props = PlaceCheck.PropsOverlapping(level, new Bounds(center, half * 2f), null);
+            int props = keep ? 0 : PlaceCheck.PropsOverlapping(level, new Bounds(center, half * 2f), null);
             if (props > 0)
             {
                 score += 25 * props;
@@ -646,24 +650,24 @@ namespace Crew.World
                 Vector3 seat = bounds.center + seatOff.Value + shift + Vector3.up * lift;
                 if (PlaceCheck.Overlaps(seat + Vector3.up * 0.25f, new Vector3(0.28f, 0.6f, 0.28f), Quaternion.identity, own) > 0)
                 {
-                    score += 15;
+                    score += keep ? 8 : 15;
                     reasons.Add("no room to sit");
                 }
-                if (PlaceCheck.NearDoor(level, seat, 1.4f))
+                if (PlaceCheck.NearDoor(level, seat, 1.4f, !keep))
                 {
-                    score += 12;
+                    score += keep ? 8 : 12;
                     reasons.Add("seat in a doorway");
                 }
                 int view = ViewBlockers(bounds, seat, shift + Vector3.up * lift, own);
                 if (view > 0)
                 {
-                    score += 30 * view;
+                    score += (keep ? 6 : 30) * view;
                     reasons.Add("screen blocked");
                 }
             }
-            if (PlaceCheck.NearDoor(level, center, 1.6f))
+            if (PlaceCheck.NearDoor(level, center, 1.6f, !keep))
             {
-                score += 12;
+                score += keep ? 8 : 12;
                 reasons.Add("in a doorway");
             }
             why = string.Join(", ", reasons);
