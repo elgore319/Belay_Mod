@@ -1,0 +1,26 @@
+clearflags
+log === RUN G: held light, whole team dead
+host
+client
+level M2_Pipeworks_Break_01
+wait 10
+items Flashlight
+flag lit
+waitflag csawlight
+log --- host dies then client dies
+die
+wait 6
+whoami
+flag hostdead
+waitflag cdead
+wait 15
+whoami
+team
+world
+shot g2-host-all-dead
+wait 20
+whoami
+shot g3-host-after
+flag quit
+wait 20
+quit
