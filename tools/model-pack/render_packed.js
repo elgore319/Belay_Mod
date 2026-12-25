@@ -46,7 +46,9 @@ const views = process.env.VIEWS ? JSON.parse(process.env.VIEWS) : [[200, 'Front'
   await tab.addScriptTag({ path: threePath });
   const cam = (process.env.CAM || '4.3,1.35,1.02').split(',').map(Number);
   const flat = process.env.FLAT === '1';
-  await tab.evaluate(({ m, views, W, H, cam, flat }) => {
+  // SELFLIT=1: lit mostly by its own texture, like the mod's materials in the game's dark levels.
+  const selfLit = process.env.SELFLIT === '1';
+  await tab.evaluate(({ m, views, W, H, cam, flat, selfLit }) => {
     const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
     renderer.setSize(W * views.length, H);
     renderer.setScissorTest(true);
@@ -73,7 +75,7 @@ const views = process.env.VIEWS ? JSON.parse(process.env.VIEWS) : [[200, 'Front'
     const at = name => { const k = m.bones.findIndex(b => b.name === name); return new THREE.Vector3().setFromMatrixPosition(world[k]); };
     const across = at('UpperLeg.R').sub(at('UpperLeg.L'));
     const yaw = Math.atan2(across.x, across.z) - Math.PI / 2; // right leg should point to +x (Unity), then facing is +z
-    const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, emissive: selfLit ? 0xffffff : 0x000000, emissiveMap: selfLit ? tex : null, emissiveIntensity: 0.55 }));
     g.computeBoundingBox();
     const bb = g.boundingBox, s = 1.8 / (bb.max.y - bb.min.y);
     const holder = new THREE.Group();
@@ -84,9 +86,9 @@ const views = process.env.VIEWS ? JSON.parse(process.env.VIEWS) : [[200, 'Front'
     views.forEach(([angle], i) => {
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(flat ? 0x8a8a8a : 0x16171a);
-      scene.add(new THREE.HemisphereLight(0xc8ccd6, 0x2a2420, 1.6));
+      scene.add(new THREE.HemisphereLight(0xc8ccd6, 0x2a2420, selfLit ? 0.25 : 1.6));
       if (flat) scene.add(new THREE.AmbientLight(0xffffff, 2.2));
-      const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(-2, 3, 3); scene.add(key);
+      const key = new THREE.DirectionalLight(0xffffff, selfLit ? 0.3 : 1.4); key.position.set(-2, 3, 3); scene.add(key);
       const rim = new THREE.DirectionalLight(0x99aaff, 0.6); rim.position.set(2, 2, -3); scene.add(rim);
       if (!flat) {
         const floor = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32), new THREE.MeshStandardMaterial({ color: 0x24262b }));
@@ -105,7 +107,7 @@ const views = process.env.VIEWS ? JSON.parse(process.env.VIEWS) : [[200, 'Front'
     labels.style.cssText = 'position:absolute;top:14px;left:0;display:flex;font:30px sans-serif;color:#ccd';
     labels.innerHTML = flat ? '' : views.map(v => `<div style="width:${W}px;text-align:center">${v[1]}</div>`).join('');
     document.body.appendChild(labels);
-  }, { m: model, views, W, H, cam, flat });
+  }, { m: model, views, W, H, cam, flat, selfLit });
   await tab.screenshot({ path: out });
   await browser.close();
   console.log('wrote ' + out);

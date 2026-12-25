@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <DefineConstants>$(DefineConstants);AVATAR_PREVIEW</DefineConstants>
+    <Src Condition="'$(Src)' == ''">..\..\..\src\Belay</Src>
+    <GameDir Condition="'$(GameDir)' == ''">/mnt/project-files/belay/gamedlls</GameDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Src)\Players\Avatar\MeshKit.cs" />
+    <Compile Include="$(Src)\Players\Avatar\AvatarDesign.cs" />
+    <Compile Include="$(Src)\Players\Avatar\LoreLooks.cs" />
+    <Compile Include="$(Src)\Players\Avatar\PixelTextures.cs" />
+    <Compile Include="$(Src)\Players\Avatar\CoatSkirt.cs" />
+    <Compile Include="$(Src)\Rope\RopeLook.cs" />
+    <Compile Include="$(Src)\Players\Avatar\SelfLit.cs" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(GameDir)/White Knuckle_Data/Managed/UnityEngine.CoreModule.dll" />
+  </ItemGroup>
+</Project>
