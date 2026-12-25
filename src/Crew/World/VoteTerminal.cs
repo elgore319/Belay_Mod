@@ -95,7 +95,7 @@ namespace Crew.World
             for (int i = at; i >= 0 && i > at - ShortcutSync.TerminalLookAhead; i--)
             {
                 M_Level l = branch.levelTracker[i]?.GetLevel();
-                if (l != null && (GameTerminalIn(l) != null || HasFor(l)))
+                if (l != null && ((GameTerminalIn(l) != null && !NoVote(l)) || HasFor(l)))
                 {
                     return true;
                 }
@@ -194,8 +194,20 @@ namespace Crew.World
             EnsureFor(level);
         }
 
+        // Rooms with a game terminal but no shortcut of their own; shortcuts past them get a terminal by the shortcut
+        private static readonly HashSet<string> NoVoteRoom = new HashSet<string> { "M1_Silos_SafeArea_01" };
+
+        private static bool NoVote(M_Level level)
+        {
+            return NoVoteRoom.Contains(level.name.Replace("(Clone)", "").Trim());
+        }
+
         private static bool Wants(M_Level level)
         {
+            if (NoVote(level))
+            {
+                return false;
+            }
             return DevHooks.Placing || ShortcutSync.ShortcutsAfter(level, true).Count > 0 || (InterludeGate.IsGatedRoom(level) && InterludeGate.HasWayOn(level));
         }
 
