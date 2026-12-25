@@ -26,7 +26,7 @@ namespace Crew.World
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)]
         private static bool Prefix(OS_Computer_Interface __instance) =>
-            TerminalGuard.Allow(__instance != null ? __instance.name : "?") && !ShortcutLockPatches.WaitsForVote(__instance);
+            TerminalGuard.Allow(__instance != null ? __instance.name : "?") && !ShortcutLockPatches.KeypadWaits(__instance);
     }
 
     [HarmonyPatch(typeof(OS_Manager), nameof(OS_Manager.Activate))]
