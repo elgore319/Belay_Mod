@@ -348,7 +348,7 @@ namespace Crew.Dev
                 want = hit.point - dir.normalized * 0.25f;
             }
             Camera main = Camera.main;
-            GameObject go = new GameObject("Belay_PhotoCam");
+            GameObject go = new GameObject("Crew_PhotoCam");
             RenderTexture rt = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
             Texture2D tex = new Texture2D(Width, Height, TextureFormat.RGB24, false);
             RenderTexture previous = RenderTexture.active;
