@@ -264,6 +264,7 @@ namespace Crew.World
                     List<UT_BranchGenerator> undecided = ShortcutGate.UndecidedIn(level);
                     if (undecided.Count > 0)
                     {
+                        if (template == null) TemplateFromAsset();
                         PlaceStandalone(level, undecided);
                     }
                     continue;
@@ -368,6 +369,72 @@ namespace Crew.World
             {
                 Plugin.Log.LogWarning("Couldn't keep a terminal copy for vote terminals: " + e.Message);
                 DropTemplate();
+            }
+        }
+
+        // Rooms whose terminal can stand in when a shortcut comes before any terminal this run (the very first level)
+        private static readonly string[] TemplateRooms = { "M1_Silos_SafeArea_01", "Campaign_Interlude_Silo_To_Pipeworks_01" };
+        private static float nextAssetTry;
+
+        private static void TemplateFromAsset()
+        {
+            if (Time.unscaledTime < nextAssetTry)
+            {
+                return;
+            }
+            nextAssetTry = Time.unscaledTime + 10f;
+            foreach (string room in TemplateRooms)
+            {
+                M_Level prefab = null;
+                try
+                {
+                    prefab = CL_AssetManager.GetLevelAsset(room)?.level;
+                }
+                catch (System.Exception)
+                {
+                }
+                if (prefab == null)
+                {
+                    continue;
+                }
+                foreach (OS_Computer_Interface t in prefab.GetComponentsInChildren<OS_Computer_Interface>(true))
+                {
+                    if (t == null || !SwitchedOn(t.transform, prefab.transform) || IsPrinter(t.transform, prefab.transform))
+                    {
+                        continue;
+                    }
+                    Transform root = PropRoot(t, prefab);
+                    Matrix4x4 toRoot = Matrix4x4.TRS(root.position, root.rotation, Vector3.one).inverse;
+                    Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
+                    foreach (MeshFilter mf in root.GetComponentsInChildren<MeshFilter>(true))
+                    {
+                        if (mf.sharedMesh == null) continue;
+                        Bounds mb = mf.sharedMesh.bounds;
+                        Matrix4x4 m = toRoot * mf.transform.localToWorldMatrix;
+                        for (int i = 0; i < 8; i++)
+                        {
+                            Vector3 corner = m.MultiplyPoint3x4(new Vector3((i & 1) == 0 ? mb.min.x : mb.max.x, (i & 2) == 0 ? mb.min.y : mb.max.y, (i & 4) == 0 ? mb.min.z : mb.max.z));
+                            min = Vector3.Min(min, corner);
+                            max = Vector3.Max(max, corner);
+                        }
+                    }
+                    if (float.IsInfinity(min.x))
+                    {
+                        continue;
+                    }
+                    templateMin = min;
+                    templateMax = max;
+                    templateSeat = t.playerPosition != null ? toRoot.MultiplyPoint3x4(t.playerPosition.position) : (min + max) * 0.5f + Vector3.forward;
+                    templateHolder = new GameObject("Crew_VoteTerminalTemplate");
+                    templateHolder.SetActive(false);
+                    DontDestroyOnLoad(templateHolder);
+                    template = Instantiate(root.gameObject, templateHolder.transform);
+                    template.name = root.name;
+                    template.transform.localPosition = Vector3.zero;
+                    template.transform.localRotation = root.rotation;
+                    Plugin.Log.LogInfo($"Kept a copy of {root.name} from {room} to place vote terminals before the first terminal");
+                    return;
+                }
             }
         }
 

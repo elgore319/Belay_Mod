@@ -590,6 +590,31 @@ namespace Crew.World
             }
         }
 
+        private static readonly Dictionary<string, M_Level> approvedLevels = new Dictionary<string, M_Level>();
+
+        internal static bool ApprovedIn(M_Level level)
+        {
+            if (level == null)
+            {
+                return false;
+            }
+            foreach (string id in Approved)
+            {
+                // A boarded diver leaves its level, so remember where it was approved
+                if (!approvedLevels.TryGetValue(id, out M_Level at) || at == null)
+                {
+                    UT_BranchGenerator g = FindGenerator(id);
+                    at = g != null ? (g.currentLevel ?? DiverLink.LevelOf(g)) : null;
+                    if (at != null) approvedLevels[id] = at;
+                }
+                if (at == level)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private static UT_BranchGenerator FindGenerator(string id)
         {
             if (generatorCache.TryGetValue(id, out UT_BranchGenerator cached) && cached != null)
@@ -1166,6 +1191,7 @@ namespace Crew.World
                 deferred.Clear();
                 ShortcutDoors.Clear();
                 Approved.Clear();
+                approvedLevels.Clear();
                 VotedDown.Clear();
                 myVotes.Clear();
                 ShortcutGate.Clear();
