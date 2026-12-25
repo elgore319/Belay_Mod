@@ -33,6 +33,11 @@ namespace Crew.Dev
         private void Awake()
         {
             file = Path.Combine(BepInEx.Paths.ConfigPath, TestLink.LaunchedAsClient ? "Crew.devscript.client" : "Crew.devscript");
+            if (File.Exists(file))
+            {
+                // Unattended runs start without focus, and the game pauses when it isn't in front
+                Application.runInBackground = true;
+            }
             Application.logMessageReceivedThreaded += (text, stack, type) =>
             {
                 if ((type == LogType.Error || type == LogType.Exception) && !text.Contains("rich presence") && !text.StartsWith("LOCALIZATION ERROR"))
@@ -272,6 +277,34 @@ namespace Crew.Dev
                 case "lobbyleave":
                     NetSession.Instance.LeaveLobby();
                     break;
+                case "findtype":
+                    FindType(arg);
+                    break;
+                case "vote":
+                    Vote(arg);
+                    break;
+                case "lever":
+                    Lever(arg);
+                    yield return new WaitForSecondsRealtime(1f);
+                    break;
+                case "enter":
+                    Enter(arg);
+                    yield return new WaitForSecondsRealtime(2f);
+                    break;
+                case "leave":
+                    World.MapSync.LeaveLocalChamber();
+                    yield return new WaitForSecondsRealtime(2f);
+                    break;
+                case "team":
+                    Team();
+                    break;
+                case "lookteam":
+                    LookTeam(arg);
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    break;
+                case "world":
+                    WorldReport();
+                    break;
                 case "quit":
                     Say("Quitting the game");
                     Application.Quit();
@@ -280,6 +313,134 @@ namespace Crew.Dev
                     Say("Unknown step " + verb);
                     break;
             }
+        }
+
+        private static string Where(Component c) => c.name + "@" + c.transform.position.ToString("F0") + (c.gameObject.activeInHierarchy ? "" : " (inactive)");
+
+        private static IEnumerable<Component> OfType(string typeName, bool inactiveToo)
+        {
+            Type type = HarmonyLib.AccessTools.TypeByName(typeName);
+            if (type == null)
+            {
+                return Enumerable.Empty<Component>();
+            }
+            return Resources.FindObjectsOfTypeAll(type).OfType<Component>()
+                .Where(c => c != null && c.gameObject.scene.IsValid() && (inactiveToo || c.gameObject.activeInHierarchy));
+        }
+
+        // "findtype UT_ChamberLoader" lists every object with that component, loaded but inactive ones too
+        private static void FindType(string typeName)
+        {
+            List<Component> hits = OfType(typeName, true).Take(40).ToList();
+            Say($"findtype {typeName}: {hits.Count} " + string.Join(", ", hits.Select(h => World.ButtonSync.ObjectId(h) + " " + Where(h))));
+        }
+
+        // "vote Hadal yes" votes on every shortcut whose id contains the text
+        private static void Vote(string arg)
+        {
+            string[] parts = arg.Split(' ');
+            bool yes = parts.Length < 2 || parts[1] != "no";
+            int n = 0;
+            foreach (UT_BranchGenerator g in OfType("UT_BranchGenerator", true).OfType<UT_BranchGenerator>())
+            {
+                string id = World.ButtonSync.ObjectId(g);
+                if (id.IndexOf(parts[0], StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    continue;
+                }
+                World.ShortcutSync.Instance?.CastVote(id, yes);
+                Say($"Voted {(yes ? "shortcut" : "normal path")} on {id}");
+                n++;
+            }
+            if (n == 0)
+            {
+                Say("No shortcut matches " + parts[0]);
+            }
+        }
+
+        // "lever Prop_Lever_01_Flip 1" pulls the lever into a snap point the way a player's pull does
+        private static void Lever(string arg)
+        {
+            string[] parts = arg.Split(' ');
+            int index = parts.Length > 1 ? int.Parse(parts[1]) : 1;
+            CL_HoldLever lever = OfType("CL_HoldLever", true).OfType<CL_HoldLever>()
+                .FirstOrDefault(l => World.ButtonSync.ObjectId(l).IndexOf(parts[0], StringComparison.OrdinalIgnoreCase) >= 0);
+            if (lever == null)
+            {
+                Say("No lever matches " + parts[0]);
+                return;
+            }
+            string id = World.ButtonSync.ObjectId(lever);
+            Say($"Lever {id}: active={lever.gameObject.activeInHierarchy} enabled={lever.enabled} locked={lever.locked} snaps={lever.snapPoints?.Length}");
+            if (lever.locked || lever.snapPoints == null || index >= lever.snapPoints.Length)
+            {
+                return;
+            }
+            HarmonyLib.AccessTools.Method(typeof(World.InteractionSync), "ApplyLeverSnap")
+                .Invoke(World.InteractionSync.Instance, new object[] { id, index, false, 0f });
+            World.InteractionSync.Instance.SendLeverSnap(lever, index);
+            Say($"Pulled into snap {index}: active now {lever.snapPoints[index].isActive}");
+        }
+
+        // "enter Bazaar" walks into the first room loader whose id contains the text
+        private static void Enter(string part)
+        {
+            UT_ChamberLoader loader = OfType("UT_ChamberLoader", true).OfType<UT_ChamberLoader>()
+                .Where(l => World.ButtonSync.ObjectId(l).IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0)
+                .OrderBy(l => ENT_Player.playerObject == null ? 0f : Vector3.Distance(l.transform.position, ENT_Player.playerObject.transform.position))
+                .FirstOrDefault();
+            if (loader == null)
+            {
+                Say("No room loader matches " + part);
+                return;
+            }
+            loader.EnterChamber();
+            Say($"Entered {World.ButtonSync.ObjectId(loader)}: in a room = {World.MapSync.LocalInChamber}");
+        }
+
+        private static void Team()
+        {
+            ENT_Player me = ENT_Player.playerObject;
+            List<Players.RemotePlayer> remotes = Players.PlayerSync.Instance?.Remotes.Values.Where(r => r != null).ToList() ?? new List<Players.RemotePlayer>();
+            Say($"team: me at {me?.transform.position.ToString("F1")} in room={World.MapSync.LocalInChamber}, {remotes.Count} teammate(s)");
+            foreach (Players.RemotePlayer r in remotes)
+            {
+                bool shown = HarmonyLib.Traverse.Create(r).Field("wasVisible").GetValue<bool>();
+                int lit = r.GetComponentsInChildren<Renderer>(false).Count(x => x.enabled);
+                float d = me == null ? -1f : Vector3.Distance(me.transform.position, r.transform.position);
+                Say($"  {NetSession.NameOf(r.SteamId)}: visible={shown} renderers on={lit} sameMap={World.MapSync.SameMap(r.SteamId)} theirRoom={World.MapSync.InChamber(r.SteamId)} dead={r.Latest.Dead} at {r.transform.position.ToString("F1")} dist {d:F1}");
+            }
+        }
+
+        // "lookteam" turns to face the first teammate; "lookteam 3" also steps to 3 m from them
+        private static void LookTeam(string arg)
+        {
+            ENT_Player me = ENT_Player.playerObject;
+            Players.RemotePlayer r = Players.PlayerSync.Instance?.Remotes.Values.FirstOrDefault(x => x != null);
+            if (me == null || r == null)
+            {
+                Say("No teammate to look at");
+                return;
+            }
+            Vector3 target = r.transform.position + Vector3.up * 1f;
+            Vector3 pos = me.transform.position;
+            if (!string.IsNullOrEmpty(arg))
+            {
+                float dist = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture);
+                Vector3 away = Vector3.ProjectOnPlane(pos - r.transform.position, Vector3.up).normalized;
+                if (away == Vector3.zero) away = Vector3.forward;
+                pos = r.transform.position + away * dist + Vector3.up * 0.5f;
+            }
+            Vector3 flat = Vector3.ProjectOnPlane(target - pos, Vector3.up);
+            me.Teleport(pos, Quaternion.LookRotation(flat == Vector3.zero ? Vector3.forward : flat));
+            Say($"Looking at {NetSession.NameOf(r.SteamId)} from {pos.ToString("F1")}");
+        }
+
+        // Every level piece loaded here, in height order, so host and client logs can be compared
+        private static void WorldReport()
+        {
+            List<Component> levels = OfType("M_Level", false).OrderBy(l => l.transform.position.y).ToList();
+            Say($"world: {levels.Count} level(s): " + string.Join(", ", levels.Select(l => l.name.Replace("(Clone)", "") + "@" + Players.WorldSpace.ToShared(l.transform.position).ToString("F0"))));
         }
 
         private IEnumerator Shot(string name)
@@ -450,13 +611,31 @@ namespace Crew.Dev
                     continue;
                 }
                 int before = errors;
-                Inventory inv = Inventory.instance;
-                inv.DropItemFromHand(ENT_Player.playerObject.transform.position + Vector3.up, 1, false, true);
-                inv.AddItemToHand(obj.itemData.GetClone(), 1);
+                if (!Hold(obj))
+                {
+                    FlushNew();
+                    continue;
+                }
                 yield return new WaitForSecondsRealtime(1.5f);
                 yield return Shot("item-" + prefab.name);
                 Say($"item {prefab.name}: errors {errors - before}");
                 FlushNew();
+            }
+        }
+
+        private static bool Hold(Item_Object obj)
+        {
+            try
+            {
+                Inventory inv = Inventory.instance;
+                inv.DropItemFromHand(ENT_Player.playerObject.transform.position + Vector3.up, 1, false, true);
+                inv.AddItemToHand(obj.itemData.GetClone(), 1);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Say($"item {obj.name}: can't hold ({e.GetType().Name}: {e.Message})");
+                return false;
             }
         }
     }
