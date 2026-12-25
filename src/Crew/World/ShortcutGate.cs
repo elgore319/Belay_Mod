@@ -32,6 +32,7 @@ namespace Crew.World
         private static readonly (string level, string generator)[] MainWay =
         {
             ("Abyss_To_Nest_01_Prison", "Infested Labs Generator"),
+            ("Abyss_To_Nest_01_Prison", "Hot Zone Generator"),
             ("S3_BodyCavity_", null),
             ("M5_Nest_I4_Skip_To_", null),
             ("M3_Habitation_Lab_", "Ladder Branch Generator"),
