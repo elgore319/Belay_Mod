@@ -860,6 +860,13 @@ namespace Crew.World
         [HarmonyPriority(Priority.First)]
         private static bool Animate(UT_SimpleAnimatorController __instance, string s)
         {
+            // A hatch we reopened by hand plays its next close at normal speed
+            if (ShortcutGate.ReopenedHatches.TryGetValue(__instance, out float speed))
+            {
+                ShortcutGate.ReopenedHatches.Remove(__instance);
+                Animator anim = __instance.GetComponentInChildren<Animator>();
+                if (anim != null) anim.speed = speed;
+            }
             // A held hatch only opens by "close:false"
             if (s != null && ShortcutGate.HeldHatches.Contains(__instance)) return !s.Equals("close:false", System.StringComparison.OrdinalIgnoreCase);
             return s == null || s.EndsWith(":false", System.StringComparison.OrdinalIgnoreCase) || !ShortcutDoors.IsLocked(__instance);
