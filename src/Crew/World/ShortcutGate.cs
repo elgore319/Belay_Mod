@@ -213,6 +213,11 @@ namespace Crew.World
             }
         }
 
+        internal static bool KeypadShutIn(M_Level level)
+        {
+            return level != null && GensIn(level).Any(g => IsVotable(g) && Offered(g) && !ShortcutSync.Approved.Contains(ButtonSync.ObjectId(g)));
+        }
+
         internal static List<UT_BranchGenerator> UndecidedIn(M_Level level)
         {
             List<UT_BranchGenerator> list = new List<UT_BranchGenerator>();
