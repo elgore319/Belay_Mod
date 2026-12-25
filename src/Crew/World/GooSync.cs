@@ -332,6 +332,12 @@ namespace Crew.World
                     savedFrameMult = ___speedMultFrameStorage;
                     ___speedMultFrameStorage *= pace;
                 }
+                // The mass doesn't rush the team while the main way is shut for a vote
+                if (ShortcutGate.MainHeld && ___speedMultFrameStorage > 1f)
+                {
+                    if (float.IsNaN(savedFrameMult)) savedFrameMult = ___speedMultFrameStorage;
+                    ___speedMultFrameStorage = 1f;
+                }
                 if (hostDistance > 0.5f)
                 {
                     float mult = lowestDistance / hostDistance;
