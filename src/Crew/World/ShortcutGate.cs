@@ -304,14 +304,10 @@ namespace Crew.World
         }
 
         // The coded door into the shortcut room, so nobody gets shut in there when the team picks the main way
-        private static readonly Dictionary<string, string> FirstDoor = new Dictionary<string, string>
-        {
-            ["M1_Intro_01"] = "Entities/Props/Door_Vent_01/Door_Habitation_Room_01",
-            ["Campaign_Interlude_Silo_To_Pipeworks_01"] = "ChuteEntrance/Door_Vent_01/Door_Habitation_Room_01",
-        };
+        private static readonly HashSet<string> FirstDoorRooms = new HashSet<string> { "M1_Silos_Cold_Intro_01", "M1_Intro_01", "Campaign_Interlude_Silo_To_Pipeworks_01" };
 
         // Rooms where the main way stays shut until the team has voted
-        private static readonly HashSet<string> MainShutUntilVote = new HashSet<string> { "M1_Intro_01" };
+        private static readonly HashSet<string> MainShutUntilVote = new HashSet<string> { "M1_Silos_Cold_Intro_01", "M1_Intro_01" };
 
         private static readonly Dictionary<string, (List<UT_Door> doors, GameObject seal)> mainHolds = new Dictionary<string, (List<UT_Door>, GameObject)>();
 
@@ -404,10 +400,12 @@ namespace Crew.World
                     HashSet<Component> chain = Wiring.ShortcutChain(g, level);
                     hold.Doors.AddRange(chain.OfType<UT_Door>().Where(RealDoor));
                     hold.Movers.AddRange(chain.Where(c => c is UT_PathMover || c is UT_Platform || c is UT_SimpleAnimatorController));
-                    if (FirstDoor.TryGetValue(RoomName(level), out string firstPath))
+                    if (FirstDoorRooms.Contains(RoomName(level)))
                     {
-                        UT_Door first = level.transform.Find(firstPath)?.GetComponent<UT_Door>();
-                        if (first != null && !hold.Doors.Contains(first)) hold.Doors.Add(first);
+                        foreach (UT_Door first in level.GetComponentsInChildren<UT_Door>(true))
+                        {
+                            if (first.transform.parent != null && first.transform.parent.name == "Door_Vent_01" && !hold.Doors.Contains(first)) hold.Doors.Add(first);
+                        }
                     }
                     Transform root = ShortcutDoors.ShortcutRoot(g, level.transform);
                     if (root != g.transform && !SharedContainers.Contains(root.name))
