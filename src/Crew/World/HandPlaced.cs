@@ -5,7 +5,8 @@ using UnityEngine;
 
 namespace Crew.World
 {
-    // Spots picked by hand in the dev pack's placement editor. Rooms listed here skip the automatic search.
+    // Spots picked by hand in the dev pack's placement editor. Rooms listed here skip the automatic search,
+    // and only rooms with a vote spot get a vote terminal beside their game terminal.
     internal static class HandPlaced
     {
         internal const string Vote = "vote";
@@ -41,6 +42,16 @@ namespace Crew.World
             position = level.transform.TransformPoint(spot.Position);
             rotation = Quaternion.Euler(0f, level.transform.eulerAngles.y + spot.Yaw, 0f);
             return true;
+        }
+
+        internal static bool Has(M_Level level, string kind)
+        {
+            if (level == null)
+            {
+                return false;
+            }
+            string key = Key(level, kind);
+            return Local.ContainsKey(key) || Shipped().ContainsKey(key);
         }
 
         internal static Spot ToLocal(M_Level level, Transform t)
