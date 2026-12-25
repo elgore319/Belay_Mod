@@ -127,7 +127,7 @@ namespace Crew.World
             foreach (KeyValuePair<string, Dictionary<ulong, bool>> pair in votes)
             {
                 int yes = voters.Count(v => pair.Value.TryGetValue(v.Value, out bool y) && y);
-                if (yes * 2 > voters.Count)
+                if (yes == voters.Count)
                 {
                     Plugin.Log.LogInfo($"Team voted to move on ({yes} of {voters.Count}): {pair.Key}");
                     done.Add(pair.Key);

@@ -140,7 +140,9 @@ namespace Crew.World
             }
             kinds[key] = kind;
             bool inArea = all.Contains("tram") || all.Contains("hadal");
-            if ((kind == GateKind.Elevator || kind == GateKind.Gathered) && !inArea)
+            // A tram out of an interlude room is that room's way on
+            bool tramOut = all.Contains("tram") && !all.Contains("hadal") && IsGatedRoom(level) && kind != GateKind.Free;
+            if (((kind == GateKind.Elevator || kind == GateKind.Gathered) && !inArea) || tramOut)
             {
                 wayOn.Add(key);
             }
