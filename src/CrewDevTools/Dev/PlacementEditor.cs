@@ -20,7 +20,8 @@ namespace Crew.Dev
 
         private static readonly (string room, string label)[] Rooms =
         {
-            ("M1_Silos_Cold_Intro_01", "Game start (Tangled Sink shortcut)"),
+            ("M1_Silos_Cold_Intro_01", "Game start, cold (Tangled Sink shortcut)"),
+            ("M1_Silos_Intro_01", "Game start (Tangled Sink shortcut)"),
             ("M1_Silos_SafeArea_01", "Silo safe area"),
             ("Campaign_Interlude_Silo_To_Pipeworks_01", "Silo to Pipeworks (Expulsion chute shortcut)"),
             ("Campaign_Interlude_Sink_To_Pipeworks_01", "Sink to Pipeworks"),

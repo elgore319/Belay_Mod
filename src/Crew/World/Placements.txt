@@ -11,6 +11,7 @@ Campaign_Interlude_Silo_To_Pipeworks_01 pod -3.499 52.759 25.915 0
 Campaign_Interlude_Silo_To_Pipeworks_01 vote 3.408 52.759 25.645 360
 Campaign_Interlude_Sink_To_Pipeworks_01 pod 27.945 2 -4.345 330.3
 M1_Silos_Cold_Intro_01 vote 2.365 14.21 6.478 178.3
+M1_Silos_Intro_01 vote 1.669 14.21 7.044 194.4
 M1_Silos_SafeArea_01 pod 7.611 0.154 -4.421 300.9
 M2_Pipeworks_Break_01 pod -6.549 16.133 -11.939 180
 M3_Habitation_Lab_Lobby pod -25.28 2.3 74.975 90
