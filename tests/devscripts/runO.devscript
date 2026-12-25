@@ -1,0 +1,38 @@
+clearflags
+log === RUN O: Hadal diver boarding discovery (host only)
+host
+level Campaign_Interlude_Habitation_To_Abyss_01
+wait 6
+vote Hadal yes
+wait 3
+tpto Prop_Lever_01_Flip
+lever Prop_Lever_01 1
+wait 5
+find HadalDiver
+find Pull
+find Activate
+find Enter
+find Domain
+find Trigger
+find Zone
+findtype UT_SoftParentZone
+findtype DEN_HadalDiver_Segment
+find Tail
+tpto Activate 0
+wait 4
+whoami
+shot o1-at-pull
+find Enter
+tpto Enter 0
+wait 6
+whoami
+shot o2-at-enter
+wait 30
+whoami
+world
+shot o3
+wait 40
+whoami
+world
+shot o4
+quit
