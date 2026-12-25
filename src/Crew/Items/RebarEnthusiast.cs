@@ -76,7 +76,8 @@ namespace Crew.Items
                     return;
                 }
                 perk = perk ?? Build(template);
-                db.perkAssets.Add(perk);
+                // Kept at the front: a reroll throws if the list's last perk is one the terminal filters out
+                db.perkAssets.Insert(0, perk);
                 Plugin.Log.LogInfo("Added the Rebar Enthusiast perk (looks based on " + template.id + ")");
             }
             catch (System.Exception e)
@@ -638,7 +639,7 @@ namespace Crew.Items
                 }
                 if (perk != null && __result?.perkAssets != null && !__result.perkAssets.Contains(perk))
                 {
-                    __result.perkAssets.Add(perk);
+                    __result.perkAssets.Insert(0, perk);
                 }
             }
 
