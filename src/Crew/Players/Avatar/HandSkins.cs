@@ -24,8 +24,15 @@ namespace Crew.Players.Avatar
             {
                 if (enabled == null && Plugin.Instance != null)
                 {
-                    enabled = Plugin.Instance.Config.Bind("Avatars", "ShowHandSkins", true,
-                        "Draw teammates' hands with the glove cosmetics they have equipped.");
+                    try
+                    {
+                        enabled = Plugin.Instance.Config.Bind("Avatars", "ShowHandSkins", true,
+                            "Draw teammates' hands with the glove cosmetics they have equipped.");
+                    }
+                    catch (System.IO.IOException)
+                    {
+                        // Config file locked by another program; use the default and try again next time
+                    }
                 }
                 return enabled == null || enabled.Value;
             }

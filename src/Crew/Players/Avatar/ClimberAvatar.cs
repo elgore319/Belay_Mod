@@ -22,8 +22,15 @@ namespace Crew.Players.Avatar
             {
                 if (heldItems == null && Plugin.Instance != null)
                 {
-                    heldItems = Plugin.Instance.Config.Bind("Avatars", "ShowHeldItems", true,
-                        "Show the item each teammate is holding in their avatar's hand.");
+                    try
+                    {
+                        heldItems = Plugin.Instance.Config.Bind("Avatars", "ShowHeldItems", true,
+                            "Show the item each teammate is holding in their avatar's hand.");
+                    }
+                    catch (System.IO.IOException)
+                    {
+                        // Config file locked by another program; use the default and try again next time
+                    }
                 }
                 return heldItems == null || heldItems.Value;
             }
@@ -35,8 +42,15 @@ namespace Crew.Players.Avatar
             {
                 if (headlamps == null && Plugin.Instance != null)
                 {
-                    headlamps = Plugin.Instance.Config.Bind("Avatars", "Headlamps", true,
-                        "Teammates' helmet lamps light the area in front of them.");
+                    try
+                    {
+                        headlamps = Plugin.Instance.Config.Bind("Avatars", "Headlamps", true,
+                            "Teammates' helmet lamps light the area in front of them.");
+                    }
+                    catch (System.IO.IOException)
+                    {
+                        // Config file locked by another program; use the default and try again next time
+                    }
                 }
                 return headlamps == null || headlamps.Value;
             }
