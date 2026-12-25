@@ -816,7 +816,34 @@ namespace Crew.World
         [HarmonyPatch(typeof(App_Unlocker), "CheckAuthorize")]
         [HarmonyPatch(typeof(App_Unlocker), "Unlock")]
         [HarmonyPrefix]
-        private static bool CodeTerminal(App_Unlocker __instance) => !ShortcutGate.UndecidedIn(__instance.GetComponentInParent<M_Level>()).Any(ShortcutGate.Offered);
+        private static bool CodeTerminal(App_Unlocker __instance) => !WaitsForVote(__instance);
+
+        // Code entry waits while a shortcut vote is open in its room; the vote terminal itself is ours
+        internal static bool WaitsForVote(Component terminal)
+        {
+            if (terminal == null || terminal.GetComponentsInParent<Transform>(true).Any(t => t.name.StartsWith("Crew_VoteTerminal"))) return false;
+            // A terminal's screen isn't always parented under its level, so fall back to where the player stands
+            M_Level level = terminal.GetComponentInParent<M_Level>();
+            if (level == null && ENT_Player.playerObject != null) level = WorldCatchUp.LevelAt(ENT_Player.playerObject.transform.position);
+            if (!ShortcutGate.UndecidedIn(level).Any(ShortcutGate.Offered)) return false;
+            if (refusedIn.Add(level.name)) Plugin.Log.LogInfo("The code keypad waits for the shortcut vote in " + level.name);
+            return true;
+        }
+
+        private static readonly HashSet<string> refusedIn = new HashSet<string>();
+
+        // Only the keypad beside the coded vent door, not every console in the room
+        internal static bool KeypadWaits(OS_Computer_Interface computer)
+        {
+            M_Level level = computer != null ? computer.GetComponentInParent<M_Level>() : null;
+            if (level == null) return false;
+            Vector3 at = computer.transform.position;
+            bool byCodedDoor = level.GetComponentsInChildren<UT_Door>(true)
+                .Any(d => d.transform.parent != null && d.transform.parent.name == "Door_Vent_01" && (d.transform.position - at).sqrMagnitude < KeypadReach * KeypadReach);
+            return byCodedDoor && WaitsForVote(computer);
+        }
+
+        private const float KeypadReach = 6f;
 
         [HarmonyPatch(typeof(UT_PathMover), nameof(UT_PathMover.StartMove))]
         [HarmonyPrefix]
@@ -832,7 +859,11 @@ namespace Crew.World
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)]
         private static bool Animate(UT_SimpleAnimatorController __instance, string s)
-            => s == null || s.EndsWith(":false", System.StringComparison.OrdinalIgnoreCase) || !ShortcutDoors.IsLocked(__instance);
+        {
+            // A held hatch only opens by "close:false"
+            if (s != null && ShortcutGate.HeldHatches.Contains(__instance)) return !s.Equals("close:false", System.StringComparison.OrdinalIgnoreCase);
+            return s == null || s.EndsWith(":false", System.StringComparison.OrdinalIgnoreCase) || !ShortcutDoors.IsLocked(__instance);
+        }
     }
 
     [DefaultExecutionOrder(10000)]
