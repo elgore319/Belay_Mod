@@ -1,0 +1,40 @@
+clearflags
+log === RUN P: Hadal diver pull timing (host only)
+host
+level Campaign_Interlude_Habitation_To_Abyss_01
+wait 6
+vote Hadal yes
+wait 3
+tpto Prop_Lever_01_Flip
+lever Prop_Lever_01 1
+wait 10
+find Tail
+whoami
+shot p1-diver-arriving
+wait 4
+find Tail
+invoke DEN_HadalDiver PullPlayerToTail
+wait 3
+whoami
+shot p2-after-pull-14s
+wait 5
+invoke DEN_HadalDiver PullPlayerToTail
+wait 3
+whoami
+shot p3-after-pull-22s
+invoke DEN_HadalDiver BeginDive
+wait 5
+whoami
+shot p4
+wait 20
+whoami
+world
+shot p5
+wait 30
+whoami
+world
+shot p6
+wait 30
+whoami
+world
+quit
