@@ -84,6 +84,7 @@ namespace Crew.World
 
         private static readonly Dictionary<int, GateKind> kinds = new Dictionary<int, GateKind>();
         private static readonly HashSet<int> wayOn = new HashSet<int>();
+        private static readonly HashSet<int> tramWay = new HashSet<int>();
 
         private const float ElevatorReach = 8f;
 
@@ -145,6 +146,10 @@ namespace Crew.World
             if (((kind == GateKind.Elevator || kind == GateKind.Gathered) && !inArea) || tramOut)
             {
                 wayOn.Add(key);
+            }
+            if (tramOut)
+            {
+                tramWay.Add(key);
             }
             Plugin.Log.LogInfo($"Interlude control {ButtonSync.ObjectId(control)}: {kind} ({all})");
             return kind;
@@ -243,6 +248,11 @@ namespace Crew.World
                 return false;
             }
             if (wayOn.Contains(control.GetInstanceID()) && AreaVote.Holds(level))
+            {
+                return true;
+            }
+            // The team took this room's shortcut, so the tram on is shut
+            if (tramWay.Contains(control.GetInstanceID()) && ShortcutSync.ApprovedIn(level))
             {
                 return true;
             }
