@@ -20,6 +20,7 @@ namespace Crew.Dev
 
         private static readonly (string room, string label)[] Rooms =
         {
+            ("M1_Intro_01", "Game start, Tangled Sink shortcut"),
             ("M1_Silos_SafeArea_01", "Silo safe area"),
             ("Campaign_Interlude_Silo_To_Pipeworks_01", "Silo to Pipeworks"),
             ("Campaign_Interlude_Sink_To_Pipeworks_01", "Sink to Pipeworks"),
@@ -29,7 +30,8 @@ namespace Crew.Dev
             ("M3_Habitation_Lab_Lobby", "Habitation lab lobby"),
             ("Campaign_Interlude_Habitation_To_Abyss_01", "Habitation to Abyss"),
             ("Campaign_Interlude_Duct_To_Abyss_01", "Duct to Abyss"),
-            ("Campaign_Interlude_Abyss_To_Nest_01_Prison", "Abyss to Nest, prison"),
+            ("M4_Abyss_Endless_Start_01", "Abyss start, Lost Pier fissure"),
+            ("Campaign_Interlude_Abyss_To_Nest_01_Prison", "Abyss to Nest, prison (hot zone shortcut)"),
             ("Campaign_Interlude_Abyss_To_Nest_01_SafeArea", "Abyss to Nest, safe area"),
             ("Campaign_Interlude_Diver_To_Nest_SafeArea_01", "Diver to Nest"),
             ("Campaign_Interlude_Nest_To_Core_01_SafeArea", "Nest to Core"),
