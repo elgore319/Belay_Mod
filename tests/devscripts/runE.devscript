@@ -1,0 +1,37 @@
+clearflags
+log === RUN E: pods up close, sweep errors
+host
+level M3_Habitation_Lab_Lobby
+wait 8
+find BioChamber
+tpto BioChamber 2.5
+wait 2
+shot e1-lablobby-pod
+whoami
+level Campaign_Interlude_Nest_To_Core_01_SafeArea
+wait 8
+find BioChamber
+tpto BioChamber 2.5
+wait 2
+shot e2-nestcore-pod
+whoami
+level Campaign_Interlude_Chute_To_Habitation
+wait 8
+find BioChamber
+tpto BioChamber 2.5
+wait 2
+shot e3-chute-pod
+level Campaign_Interlude_Abyss_To_Nest_01_Prison
+wait 8
+find BioChamber
+tpto BioChamber 2.5
+wait 2
+shot e4-prison-pod
+log --- interludes with errors last time
+level Campaign_Interlude_Pipeworks_To_Habitation_01
+wait 10
+whoami
+level Campaign_Interlude_Diver_To_Nest_SafeArea_01
+wait 10
+whoami
+quit
