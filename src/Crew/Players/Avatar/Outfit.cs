@@ -84,6 +84,7 @@ namespace Crew.Players.Avatar
 
         private static ConfigEntry<int> headgear, jacket, hat, pants, pack, look;
         private static string published;
+        private static float nextBindTry;
         private static float nextPublish;
         private static readonly Dictionary<ulong, KeyValuePair<float, Outfit>> cache = new Dictionary<ulong, KeyValuePair<float, Outfit>>();
 
@@ -93,17 +94,28 @@ namespace Crew.Players.Avatar
             {
                 return true;
             }
-            if (Plugin.Instance == null)
+            if (Plugin.Instance == null || Time.unscaledTime < nextBindTry)
             {
                 return false;
             }
-            ConfigFile config = Plugin.Instance.Config;
-            headgear = config.Bind("Outfit", "Headgear", 0, "What your climber wears on their head (0 helmet, 1 beanie, 2 hood up, 3 balaclava).");
-            jacket = config.Bind("Outfit", "JacketColor", 0, "Jacket color (0 = your lobby color).");
-            hat = config.Bind("Outfit", "HeadgearColor", 0, "Helmet or beanie color (0 = your lobby color).");
-            pants = config.Bind("Outfit", "TrousersColor", 0, "Trousers color (0 = standard).");
-            pack = config.Bind("Outfit", "PackColor", 0, "Backpack color (0 = standard).");
-            look = config.Bind("Outfit", "Look", 0, "Lore look (0 climber, 1 Delta Labs researcher, 2 Pipeworks maintenance, 3 pier worker, 4 Habitation scavenger, 5 Chimney expedition, 6 infested, 7 denizen).");
+            try
+            {
+                ConfigFile config = Plugin.Instance.Config;
+                headgear = config.Bind("Outfit", "Headgear", 0, "What your climber wears on their head (0 helmet, 1 beanie, 2 hood up, 3 balaclava).");
+                jacket = config.Bind("Outfit", "JacketColor", 0, "Jacket color (0 = your lobby color).");
+                hat = config.Bind("Outfit", "HeadgearColor", 0, "Helmet or beanie color (0 = your lobby color).");
+                pants = config.Bind("Outfit", "TrousersColor", 0, "Trousers color (0 = standard).");
+                pack = config.Bind("Outfit", "PackColor", 0, "Backpack color (0 = standard).");
+                look = config.Bind("Outfit", "Look", 0, "Lore look (0 climber, 1 Delta Labs researcher, 2 Pipeworks maintenance, 3 pier worker, 4 Habitation scavenger, 5 Chimney expedition, 6 infested, 7 denizen).");
+            }
+            catch (System.IO.IOException e)
+            {
+                // Another copy of the game can hold the config file open; try again later
+                Plugin.Log.LogWarning("Couldn't read the outfit settings: " + e.Message);
+                headgear = null;
+                nextBindTry = Time.unscaledTime + 2f;
+                return false;
+            }
             return true;
         }
 
