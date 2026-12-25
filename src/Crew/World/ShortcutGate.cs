@@ -213,6 +213,11 @@ namespace Crew.World
             }
         }
 
+        internal static bool KeypadShutIn(M_Level level)
+        {
+            return level != null && GensIn(level).Any(g => IsVotable(g) && Offered(g) && !ShortcutSync.Approved.Contains(ButtonSync.ObjectId(g)));
+        }
+
         internal static List<UT_BranchGenerator> UndecidedIn(M_Level level)
         {
             List<UT_BranchGenerator> list = new List<UT_BranchGenerator>();
@@ -353,7 +358,11 @@ namespace Crew.World
 
         private const float MainHatchReach = 6f;
 
-        internal static bool UnderHeldHatch(Component zone) => zone != null && HeldHatches.Any(h => h != null && zone.transform.IsChildOf(h.transform));
+        // Only the hatch's "locked out" trigger, which sets the mass on anyone below it; its close trigger works as normal
+        internal static bool UnderHeldHatch(Component zone) => zone != null && zone.name.StartsWith(LockedOutTrigger)
+            && HeldHatches.Any(h => h != null && zone.transform.IsChildOf(h.transform));
+
+        private const string LockedOutTrigger = "FailuretoAscendTrigger";
         internal static readonly HashSet<UT_SimpleAnimatorController> HeldHatches = new HashSet<UT_SimpleAnimatorController>();
         private static readonly HashSet<UT_SimpleAnimatorController> shutHatches = new HashSet<UT_SimpleAnimatorController>();
         private static readonly Dictionary<string, List<UT_SimpleAnimatorController>> mainHatches = new Dictionary<string, List<UT_SimpleAnimatorController>>();
@@ -371,11 +380,23 @@ namespace Crew.World
                 SetHatch(a, shut: false);
                 return;
             }
+            // Our shut set off the hatch's slam and locked-out pieces; put them back as they were before it closed
+            foreach (Transform t in a.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.StartsWith(LockedOutTrigger) || t.name.StartsWith("DamageZone")) t.gameObject.SetActive(false);
+            }
             a.StartCoroutine(PlayBackwards(a, anim));
-            AudioSource sound = a.GetComponentsInChildren<AudioSource>(true).FirstOrDefault(x => x.clip != null);
-            if (sound != null) sound.Play();
+            AudioSource sound = a.GetComponent<AudioSource>();
+            if (sound != null && sound.clip != null)
+            {
+                // Just the latch at the end of the close sound, not the warning beeps
+                sound.Play();
+                sound.time = Mathf.Min(LatchSoundAt, sound.clip.length - 0.1f);
+            }
             Plugin.Log.LogInfo("Reopened the main hatch: " + a.name);
         }
+
+        private const float LatchSoundAt = 2.6f;
 
         private static IEnumerator PlayBackwards(UT_SimpleAnimatorController a, Animator anim)
         {

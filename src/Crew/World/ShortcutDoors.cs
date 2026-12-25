@@ -818,15 +818,15 @@ namespace Crew.World
         [HarmonyPrefix]
         private static bool CodeTerminal(App_Unlocker __instance) => !WaitsForVote(__instance);
 
-        // Code entry waits while a shortcut vote is open in its room; the vote terminal itself is ours
+        // Code entry only works once the team has voted for the shortcut; the vote terminal itself is ours
         internal static bool WaitsForVote(Component terminal)
         {
             if (terminal == null || terminal.GetComponentsInParent<Transform>(true).Any(t => t.name.StartsWith("Crew_VoteTerminal"))) return false;
             // A terminal's screen isn't always parented under its level, so fall back to where the player stands
             M_Level level = terminal.GetComponentInParent<M_Level>();
             if (level == null && ENT_Player.playerObject != null) level = WorldCatchUp.LevelAt(ENT_Player.playerObject.transform.position);
-            if (!ShortcutGate.UndecidedIn(level).Any(ShortcutGate.Offered)) return false;
-            if (refusedIn.Add(level.name)) Plugin.Log.LogInfo("The code keypad waits for the shortcut vote in " + level.name);
+            if (!ShortcutGate.KeypadShutIn(level)) return false;
+            if (refusedIn.Add(level.name)) Plugin.Log.LogInfo("The code keypad stays off until the team takes the shortcut in " + level.name);
             return true;
         }
 
