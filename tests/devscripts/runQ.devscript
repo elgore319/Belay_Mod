@@ -1,0 +1,51 @@
+clearflags
+log === RUN Q: Mass after out-of-bounds reset (host only)
+host
+level Campaign_Interlude_Habitation_To_Abyss_01
+wait 6
+whoami
+findtype DEN_DeathFloor
+vote Hadal yes
+wait 3
+tpto Prop_Lever_01_Flip
+lever Prop_Lever_01 1
+wait 22
+invoke DEN_HadalDiver BeginDive
+wait 8
+whoami
+findtype DEN_DeathFloor
+wait 8
+whoami
+findtype DEN_DeathFloor
+wait 8
+whoami
+findtype DEN_DeathFloor
+wait 8
+whoami
+findtype DEN_DeathFloor
+wait 8
+whoami
+findtype DEN_DeathFloor
+wait 8
+whoami
+findtype DEN_DeathFloor
+wait 8
+whoami
+findtype DEN_DeathFloor
+wait 8
+whoami
+findtype DEN_DeathFloor
+wait 8
+whoami
+findtype DEN_DeathFloor
+wait 8
+whoami
+findtype DEN_DeathFloor
+wait 8
+whoami
+findtype DEN_DeathFloor
+wait 8
+whoami
+findtype DEN_DeathFloor
+shot q1-end
+quit
