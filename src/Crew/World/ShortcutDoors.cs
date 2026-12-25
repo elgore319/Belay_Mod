@@ -816,21 +816,21 @@ namespace Crew.World
         [HarmonyPatch(typeof(App_Unlocker), "CheckAuthorize")]
         [HarmonyPatch(typeof(App_Unlocker), "Unlock")]
         [HarmonyPrefix]
-        private static bool CodeTerminal(App_Unlocker __instance)
+        private static bool CodeTerminal(App_Unlocker __instance) => !WaitsForVote(__instance);
+
+        // Game terminals in a room with a shortcut vote open stay off until it's decided; the vote terminal itself is ours
+        internal static bool WaitsForVote(Component terminal)
         {
-            // The terminal's screen isn't parented under its level, so go by where the player stands
-            M_Level level = __instance.GetComponentInParent<M_Level>();
+            if (terminal == null || terminal.GetComponentsInParent<Transform>(true).Any(t => t.name.StartsWith("Crew_VoteTerminal"))) return false;
+            // A terminal's screen isn't always parented under its level, so fall back to where the player stands
+            M_Level level = terminal.GetComponentInParent<M_Level>();
             if (level == null && ENT_Player.playerObject != null) level = WorldCatchUp.LevelAt(ENT_Player.playerObject.transform.position);
-            if (!ShortcutGate.UndecidedIn(level).Any(ShortcutGate.Offered)) return true;
-            if (!codeRefused)
-            {
-                codeRefused = true;
-                Plugin.Log.LogInfo("Code terminal waits for the shortcut vote in " + level.name);
-            }
-            return false;
+            if (!ShortcutGate.UndecidedIn(level).Any(ShortcutGate.Offered)) return false;
+            if (refusedIn.Add(level.name)) Plugin.Log.LogInfo("Game terminals wait for the shortcut vote in " + level.name);
+            return true;
         }
 
-        private static bool codeRefused;
+        private static readonly HashSet<string> refusedIn = new HashSet<string>();
 
         [HarmonyPatch(typeof(UT_PathMover), nameof(UT_PathMover.StartMove))]
         [HarmonyPrefix]
