@@ -30,7 +30,7 @@ namespace Crew.Dev
             ("M3_Habitation_Lab_Lobby", "Habitation lab lobby"),
             ("Campaign_Interlude_Habitation_To_Abyss_01", "Habitation to Abyss (Hadal diver shortcut)"),
             ("Campaign_Interlude_Duct_To_Abyss_01", "Duct to Abyss"),
-            ("Campaign_Interlude_Abyss_To_Nest_01_Prison", "Abyss to Nest, prison (Hot zone shortcut)"),
+            ("Campaign_Interlude_Abyss_To_Nest_01_Prison", "Abyss to Nest, prison"),
             ("Campaign_Interlude_Abyss_To_Nest_01_SafeArea", "Abyss to Nest, safe area"),
             ("Campaign_Interlude_Diver_To_Nest_SafeArea_01", "Diver to Nest"),
             ("Campaign_Interlude_Nest_To_Core_01_SafeArea", "Nest to Core"),
