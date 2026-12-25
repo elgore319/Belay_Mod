@@ -4,10 +4,10 @@ host
 client
 wait 5
 sweep M6_Core_
-level M4_Abyss_Transit_04
-level M5_Nest_Infested_05
-level MX_Chimney_Crystal_01
-level M5_Nest_Trough_Endless_End_01
+sweep M4_Abyss_Transit_04
+sweep M5_Nest_Infested_05
+sweep MX_Chimney_Crystal_01
+sweep M5_Nest_Trough_Endless_End_01
 wait 10
 flag quit
 wait 20
