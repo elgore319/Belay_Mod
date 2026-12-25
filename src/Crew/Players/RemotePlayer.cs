@@ -160,7 +160,7 @@ namespace Crew.Players
             nameTagRenderer.enabled = readable;
             nameShadowRenderer.enabled = readable;
             string label = distance > 15f ? DisplayName + "  " + Mathf.RoundToInt(distance) + "m" : DisplayName;
-            Quaternion facing = Quaternion.LookRotation(fromCam);
+            Quaternion facing = cam.transform.rotation;
             Vector3 lift = Vector3.up * (size * 1.5f);
 
             nameTag.transform.SetPositionAndRotation(anchor + lift, facing);
