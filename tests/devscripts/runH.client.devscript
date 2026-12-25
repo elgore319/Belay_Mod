@@ -1,0 +1,19 @@
+waitflag inlvl
+wait 3
+waitgame 90
+wait 3
+whoami
+flag cin
+waitflag hostdead
+die
+wait 4
+flag cdead
+waitflag restarted
+wait 5
+whoami
+team
+world
+shot h2-client-after-restart
+flag cchecked
+waitflag quit
+quit
